@@ -1,12 +1,14 @@
 # Native profile alternatives
 
 `ProfileA.json` is a native v2 import profile mapped from the user-supplied SQL Prompt
-ProfileA exports and all 16 settings screenshots. It uses width 160, four spaces,
+ProfileA exports and all 16 settings screenshots, refined against 2026 Git files
+in Functions/Tables/Triggers/Types/Views. The refined profile requires Visual Studio
+0.2.7 or SSMS 0.6.6; import it again to update a saved profile. It uses width 160, four spaces,
 leading commas and opt-in shared layout policies. Install the newly built VSIX before
 importing this profile: older versions do not recognize the added rules. Import JSON on
 the Profiles page, save as ProfileA, and optionally select it as the default. Project
 configuration takes precedence. The [mapping and limitations](../../docs/sql-prompt-profile-a-profile.md)
-and [local corpus audit](../../docs/sql-prompt-profile-a-validation.md) distinguish native settings
+and [current local corpus audit](../../docs/sql-prompt-profile-a-additional-validation.md) distinguish native settings
 from verified output matches. This does not add a generic SQL Prompt style-file importer.
 
 
