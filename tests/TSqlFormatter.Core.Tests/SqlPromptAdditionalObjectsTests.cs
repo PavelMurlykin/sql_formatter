@@ -21,6 +21,109 @@ public sealed class SqlPromptAdditionalObjectsTests
     }
 
     [Theory]
+    [InlineData("TOP (2)")]
+    [InlineData("DISTINCT")]
+    public void Query_modifiers_use_the_configured_list_indent_even_after_comments(string modifier)
+    {
+        var options = Profile.With(rules: Profile.Rules.With("layout.listIndent",
+            RuleValue.FromIndent(new IndentRule(true, 2))));
+        var text = Verify($"SELECT {modifier} id, label -- keep\n, code FROM dbo.items;", options);
+        Assert.Contains($"{modifier}\n        id\n        , label -- keep\n        , code", text);
+    }
+
+    [Fact]
+    public void Parentheses_at_the_start_of_a_list_item_preserve_its_indent()
+    {
+        var text = Verify("SELECT ((1 + 2)) * -- keep\n    (3) AS a, b, -- last\n    SUM(c) OVER () FROM dbo.items;");
+        Assert.Contains("SELECT\n    ((1 + 2)) * -- keep", text);
+        Assert.Contains("\n    , b, -- last\n      SUM(c)", text);
+    }
+
+    [Fact]
+    public void Scalar_subquery_stays_with_its_comma_and_protected_item_sets_the_list_column()
+    {
+        const string region = "-- SQL Prompt formatting off\n                id\n                -- SQL Prompt formatting on";
+        var text = Verify("SELECT 1 AS id, (SELECT\n                " + region +
+            "\n, label FROM dbo.items FOR JSON PATH) AS details;");
+        Assert.Contains("\n    , (\n", text);
+        Assert.Contains(region + "\n                , label", text);
+        Assert.Contains("\n      ) AS details;", text);
+    }
+
+    [Fact]
+    public void Comment_alignment_preserves_headers_and_does_not_pad_commas()
+    {
+        var text = Verify("-- header\nSELECT id, -- id\n    label, -- label\n    code -- last\nFROM dbo.items;");
+        Assert.StartsWith("-- header\n", text);
+        Assert.Contains("id, -- id\n    label, -- label\n    code -- last", text);
+        var later = Verify("SELECT id, code, -- keep\n label FROM dbo.items;");
+        Assert.Contains("\n    , code, -- keep\n      label", later);
+    }
+
+    [Theory]
+    [InlineData("CREATE TABLE dbo.items")]
+    [InlineData("CREATE TABLE #items")]
+    [InlineData("DECLARE @items TABLE")]
+    [InlineData("CREATE TYPE dbo.items AS TABLE")]
+    public void Computed_as_is_aligned_with_types_without_padding_the_expression(string header)
+    {
+        var source = header + "\n(\n    id INT NOT NULL\n        , code VARCHAR(20) NULL\n    , long_computed_name AS id * 2\n);";
+        var options = Profile.With(rules: Profile.Rules.With("layout.parenthesesCompact",
+            RuleValue.FromThreshold(new ThresholdRule(false, 120))));
+        var lines = Verify(source, options).Split('\n');
+        var id = Assert.Single(lines.Where(l => l.Contains("INT ", StringComparison.Ordinal)));
+        var code = Assert.Single(lines.Where(l => l.Contains("VARCHAR", StringComparison.Ordinal)));
+        var computed = Assert.Single(lines.Where(l => l.Contains("AS id * 2", StringComparison.Ordinal)));
+        Assert.StartsWith("    , code", code);
+        Assert.Equal(id.IndexOf("INT", StringComparison.Ordinal), code.IndexOf("VARCHAR", StringComparison.Ordinal));
+        Assert.Equal(id.IndexOf("INT", StringComparison.Ordinal), computed.IndexOf("AS id", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Multiline_constraint_keeps_the_whole_column_list_expanded()
+    {
+        var text = Verify("CREATE TABLE dbo.items (\n    id INT NOT NULL,\n    label VARCHAR(10) NULL\n    CONSTRAINT UQ_items_label UNIQUE (label)\n);");
+        Assert.Contains("dbo.items\n(\n    id", text);
+        Assert.Contains("\n    , label", text);
+        Assert.EndsWith("\n);\n", text);
+    }
+
+    [Fact]
+    public void Trigger_block_and_execute_as_option_have_independent_boundaries()
+    {
+        var text = Verify(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "ProfileA", "Modules.sql")));
+        Assert.StartsWith("-- Reject updates\nCREATE TRIGGER", text);
+        Assert.Contains("AFTER UPDATE AS\nBEGIN\n    ROLLBACK;\nEND;", text);
+        Assert.Contains("WITH EXECUTE AS CALLER -- use current permissions\nBEGIN", text);
+        var withAs = Verify("CREATE FUNCTION dbo.f() RETURNS INT WITH EXECUTE AS CALLER AS BEGIN RETURN 1; END;");
+        Assert.Contains("WITH EXECUTE AS CALLER\nAS\nBEGIN", withAs);
+    }
+
+    [Theory]
+    [InlineData("'a\n  b'")]
+    [InlineData("N'a\r\n  b''c'")]
+    [InlineData("N'a\rb'")]
+    public void Multiline_literals_are_exact_while_surrounding_types_are_formatted(string literal)
+    {
+        var source = "DECLARE @id int;\nSELECT " + literal + ", @id;";
+        var formatter = new ScriptDomSqlFormatter();
+        var result = formatter.Format(source, Profile, new FormatRequest());
+        Assert.True(result.ParseSucceeded);
+        Assert.Contains("DECLARE @id INT;", result.Text);
+        Assert.Contains(literal, result.Text);
+        Assert.Contains("\r\n    , @id;", result.Text);
+        Assert.Equal(result.Text, formatter.Format(result.Text, Profile, new FormatRequest()).Text);
+    }
+
+    [Fact]
+    public void Profile_does_not_add_a_leading_blank_line_to_an_empty_file()
+    {
+        var result = new ScriptDomSqlFormatter().Format("", Profile, new FormatRequest());
+        Assert.False(result.Changed);
+        Assert.Equal("", result.Text);
+    }
+
+    [Theory]
     [InlineData("inherit", true)]
     [InlineData("always", true)]
     [InlineData("multiple", true)]

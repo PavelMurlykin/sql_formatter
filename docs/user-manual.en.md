@@ -345,7 +345,7 @@ indentation and the left margin respectively. 5 means five spaces regardless of
 For profiles using space offsets or enabled syntax rules, the engine normalizes interacting nested rules to a
 stable result, with a limit of eight passes. If layout fails to stabilize or tokens
 change beyond the permitted casing and syntax edits, it preserves the original SQL with warning
-TSF3006/TSF3007. Multiline literals also cause whole-file preservation. These cases
+TSF3006/TSF3007. Multiline literal text stays intact. These cases
 are counted separately from style matches. The [report](sql-complete-working-profiles.md)
 includes the DatasetC and DatasetD comparison and reproduction commands. External SQL
 is never modified or executed. Exports and projects may reflect different settings versions.
@@ -509,7 +509,7 @@ For subqueries in JSON v2, `subquery.useSelectFormatting` defaults to `true`: ne
 {"version":2,"rules":{"subquery.useSelectFormatting":false,"subquery.list.stackColumns":"on","subquery.list.stackMode":"onePerLine","subquery.breakAfterOpen":"always"}}
 ```
 
-Five `subquery.singleLine.*` groups cover `allAnySomeExists`, `cteQueries`, `fromList`, `inOperator`, and `other`. Each has Boolean `any` and `whenFitsMargin`, plus threshold objects `maxWords` and `maxCharacters` such as `{"enabled":true,"value":10}`. One satisfied condition is enough: `any` compacts regardless of the right margin; `whenFitsMargin` requires the line to fit `general.maxLineLength`; thresholds require the word/character count to be **less than** the given value. For example, `{"version":2,"rules":{"subquery.useSelectFormatting":false,"subquery.singleLine.inOperator.whenFitsMargin":true}}`. A subquery with comments is not flattened; if any script token has an embedded newline in a literal or quoted identifier, the entire script is left unchanged to preserve its contents. Changed SQL is reparsed and checked for the same token sequence. Body indent currently applies to space indentation, not tabs.
+Five `subquery.singleLine.*` groups cover `allAnySomeExists`, `cteQueries`, `fromList`, `inOperator`, and `other`. Each has Boolean `any` and `whenFitsMargin`, plus threshold objects `maxWords` and `maxCharacters` such as `{"enabled":true,"value":10}`. One satisfied condition is enough: `any` compacts regardless of the right margin; `whenFitsMargin` requires the line to fit `general.maxLineLength`; thresholds require the word/character count to be **less than** the given value. For example, `{"version":2,"rules":{"subquery.useSelectFormatting":false,"subquery.singleLine.inOperator.whenFitsMargin":true}}`. A subquery with comments is not flattened. By default a newline in a literal or quoted identifier prevents formatting of the script. The ProfileA section explains when code around a literal can be formatted. Changed SQL is reparsed and checked for the same token sequence. Body indent currently applies to space indentation, not tabs.
 
 For a nested query with `subquery.useSelectFormatting:false`, independent groups are available: `subquery.from.*`, `subquery.join.*`, `subquery.where.*`, `subquery.groupBy.*`, `subquery.having.*`, `subquery.orderBy.*`, `subquery.cte.*`, and `subquery.for.*`. Names after the prefix match the `select.*` rules described above: separate `breakBefore`/`breakAfter`, local indents, list stacking, and `AND`/`OR` wrapping. For example, `{"version":2,"rules":{"subquery.useSelectFormatting":false,"subquery.where.breakAfter":"always","subquery.from.stackList":"on","subquery.from.stackMode":"onePerLine"}}`. CTE rules affect its header and column list, while `subquery.for.*` affects valid `FOR XML` in a scalar subquery. `ORDER BY` in a derived subquery needs a valid context such as `TOP`; `OPTION (...)` inside a scalar/derived subquery or CTE definition is not valid T-SQL, by the agreed decision, the eight matching SQL Complete parameters are classified as not applicable to T-SQL, so `subquery.option.*` is not offered. If a nested query body contains a comment, structural layout of that body is conservatively skipped and the original comment is retained.
 
@@ -1116,7 +1116,7 @@ WHERE
     a = 1;
 ```
 
-Rules apply to parsed UPDATE/DELETE statements, including stored code, TOP, variable table targets, JOIN/APPLY, and nested joins. `delete.target.*` controls the `DELETE [FROM] target` header, while `delete.from.*` controls the separate source FROM. `where.*` can change the boundary before `CURRENT OF` but does not rewrite the cursor. `output.*` controls the OUTPUT projection, including OUTPUT INTO and both OUTPUT clauses of one statement; INTO target columns are not part of that projection. OPTION retains hints and their order. Comments and literals are not rewritten; gaps adjacent to comments are skipped, while other safe boundaries may change. Edits are checked by reparsing and comparing tokens. Multiline literals/quoted identifiers block rewriting of the entire script. Invalid SQL stays unchanged. XML numeric modes are not imported; without new overrides, JSON v1 and earlier output are retained. Use VS/SSMS All settings or a configuration file.
+Rules apply to parsed UPDATE/DELETE statements, including stored code, TOP, variable table targets, JOIN/APPLY, and nested joins. `delete.target.*` controls the `DELETE [FROM] target` header, while `delete.from.*` controls the separate source FROM. `where.*` can change the boundary before `CURRENT OF` but does not rewrite the cursor. `output.*` controls the OUTPUT projection, including OUTPUT INTO and both OUTPUT clauses of one statement; INTO target columns are not part of that projection. OPTION retains hints and their order. Comments and literals are not rewritten; gaps adjacent to comments are skipped, while other safe boundaries may change. Edits are checked by reparsing and comparing tokens. By default a newline in a literal or quoted identifier prevents formatting of the script. Invalid SQL stays unchanged. XML numeric modes are not imported; without new overrides, JSON v1 and earlier output are retained. Use VS/SSMS All settings or a configuration file.
 
 ## OUTPUT
 
@@ -1204,7 +1204,7 @@ ON
     t.id = s.id WHEN MATCHED THEN DELETE;
 ```
 
-In this example, the branch stays on the condition's line: header settings do not control WHEN/THEN or actions — use the separate branch rules below. Use the SC-18 rules below for OUTPUT/OPTION/TOP. Header/source settings also work with CTEs, TOP, additional branch conditions, and stored code, without changing expressions or action order. Comments and literals are not rewritten; gaps adjacent to comments are skipped, while other safe boundaries may change. Edits are checked by reparsing and comparing tokens. Multiline literals/quoted identifiers block rewriting of the entire script; invalid SQL stays unchanged. XML numeric modes are not imported; JSON v1 and earlier output without new overrides are retained. Use VS/SSMS All settings or a configuration file.
+In this example, the branch stays on the condition's line: header settings do not control WHEN/THEN or actions — use the separate branch rules below. Use the SC-18 rules below for OUTPUT/OPTION/TOP. Header/source settings also work with CTEs, TOP, additional branch conditions, and stored code, without changing expressions or action order. Comments and literals are not rewritten; gaps adjacent to comments are skipped, while other safe boundaries may change. Edits are checked by reparsing and comparing tokens. By default a newline in a literal or quoted identifier prevents formatting of the script. Invalid SQL stays unchanged. XML numeric modes are not imported; JSON v1 and earlier output without new overrides are retained. Use VS/SSMS All settings or a configuration file.
 
 ## MERGE branches (SC-17)
 
@@ -1234,7 +1234,7 @@ Example `.tsqlformatter.json` used by CLI and adapters:
 }}
 ```
 
-UPDATE/INSERT/DELETE branch order, tokens, comments and literal contents are preserved. DELETE uses the shared THEN action indent. Without new overrides, including JSON v1, previous output is unchanged. Invalid SQL and scripts containing multiline literals are not rewritten; gaps adjacent to comments are skipped. OUTPUT/OPTION/TOP settings are described in the SC-18 section below. Use VS/SSMS All settings or a configuration file.
+UPDATE/INSERT/DELETE branch order, tokens, comments and literal contents are preserved. DELETE uses the shared THEN action indent. Without new overrides, including JSON v1, previous output is unchanged. Invalid SQL stays unchanged. By default this also applies to scripts containing multiline literals. Gaps adjacent to comments are skipped. OUTPUT/OPTION/TOP settings are described in the SC-18 section below. Use VS/SSMS All settings or a configuration file.
 
 ## TOP, OUTPUT and OPTION in MERGE (SC-18)
 
@@ -1464,6 +1464,23 @@ and the available line width after any preceding text. A subquery exactly 55 cha
 long already expands. An internal comment also prevents compaction.
 A closing parenthesis on its own line aligns with the opening parenthesis.
 
+In this build, ProfileA also uses `layout.listIndent` after `SELECT TOP`
+and `SELECT DISTINCT`. A leading comma stays on the same line as the opening
+parenthesis of a subquery. If a comment follows the first comma, the list uses
+trailing commas. A single space separates a comma from a trailing comment.
+Standalone comments are independent of trailing comment alignment. In multiline
+table definitions, a computed column's `AS` lines up with the other columns' data
+types. In trigger bodies, `BEGIN` and `END` start in the same column. The words
+`EXECUTE AS` stay together in module options.
+
+Whole-document formatting can change code around a multiline string literal,
+for example by changing `int` to `INT`. Reparsing verifies the exact literal text,
+including spaces and line endings. This requires a `layout.listFirstItem` value
+other than `inherit` and at least one of the two syntax rules below. ProfileA
+meets both conditions. Selection and current-statement formatting leave documents
+containing such literals unchanged. A multiline quoted identifier still prevents
+formatting of the whole document.
+
 In VS 0.2.15 / SSMS 0.6.14 the profile also enables
 `syntax.removeOptionalBrackets=true` and `syntax.addSemicolons=true`. On
 **Formatting → Global → Basics → SQL syntax**, use **Remove optional square brackets**
@@ -1487,10 +1504,11 @@ select it as active and click **Save**: installing a VSIX does not update saved 
 snapshots. If a nearby `.tsqlformatter.json` exists, add the rules there or update that
 configuration too; it takes precedence over the IDE profile.
 
-The profile preserves `-- SQL Prompt formatting off/on` regions. Object and user-defined
-type casing is preserved; database definition casing cannot be resolved. Multiline
-literal files are preserved entirely. Complex constructs and multiline comment patterns
-can differ from SQL Prompt; identical output is not claimed.
+The profile preserves `-- SQL Prompt formatting off/on` regions. If the first SELECT
+list item is protected, builds from the current source use its position to indent
+the other items. Object and user-defined type casing is preserved. Casing cannot be
+resolved from database definitions. Complex constructs and multiline comment patterns
+can differ from SQL Prompt.
 See the [settings mapping and comparison command](sql-prompt-profile-a-profile.md) and
 [audit of files changed in Git during 2026](sql-prompt-profile-a-validation.md).
 
