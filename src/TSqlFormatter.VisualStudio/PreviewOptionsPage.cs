@@ -109,7 +109,7 @@ internal sealed class PreviewControl : UserControl
         }
 
         status.Text = "Formatting preview…";
-        _ = Task.Run(() => new ScriptDomSqlFormatter().Format(sql, options, new FormatRequest()))
+        _ = Task.Run(() => new ScriptDomSqlFormatter().Format(sql, options, FormatRequest.ForFile("preview.sql")))
             .ContinueWith(completed =>
             {
                 if (IsDisposed || currentRevision != revision) return;

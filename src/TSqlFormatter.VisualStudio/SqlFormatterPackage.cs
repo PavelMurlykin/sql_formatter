@@ -240,7 +240,7 @@ public sealed class SqlFormatterPackage : AsyncPackage
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(DisposalToken);
             timeout.CancelAfter(TimeSpan.FromSeconds(2));
             var configured = JoinableTaskFactory.Run(async () => await Task.Run(() =>
-                FormatConfigured(editor.Path, source, new FormatRequest(), defaults, timeout.Token), timeout.Token));
+                FormatConfigured(editor.Path, source, FormatRequest.ForFile(editor.Path), defaults, timeout.Token), timeout.Token));
             if (configured.Error != null)
                 NotifyFormat($"Save formatting skipped: {configured.Error.Code}: {configured.Error.Message}", true);
             else if (configured.Result is { } result)
@@ -777,7 +777,7 @@ public sealed class SqlFormatterPackage : AsyncPackage
         {
             FormattingOptions defaults = CreateIdeOptions();
             var configured = await Task.Run(() => FormatConfigured(
-                editor.Path, source, new FormatRequest(), defaults, DisposalToken,
+                editor.Path, source, FormatRequest.ForFile(editor.Path), defaults, DisposalToken,
                 selection is { } span ? new SqlTextSpan(span.Start, span.Length) : (SqlTextSpan?)null), DisposalToken);
             await JoinableTaskFactory.SwitchToMainThreadAsync(DisposalToken);
             if (configured.Error != null)

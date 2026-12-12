@@ -119,7 +119,7 @@ public static class SqlFormatterCli
         }
 
         var result = new ScriptDomSqlFormatter().Format(
-            source, options, new FormatRequest(), cancellationToken);
+            source, options, isFile ? FormatRequest.ForFile(args[0]) : new FormatRequest(), cancellationToken);
         foreach (var diagnostic in result.Diagnostics)
             await error.WriteLineAsync($"{diagnostic.Code}: {diagnostic.Message}");
 

@@ -96,6 +96,8 @@ public sealed class RuleCatalog
             RuleValue.FromBoolean(false)),
         new RuleDescriptor("syntax.removeOptionalBrackets", "SQL syntax", RuleValue.FromBoolean(false)),
         new RuleDescriptor("syntax.addSemicolons", "SQL syntax", RuleValue.FromBoolean(false)),
+        new RuleDescriptor("syntax.addFinalGo", "SQL syntax", RuleValue.FromBoolean(false)),
+        new RuleDescriptor("syntax.removeRedundantParentheses", "SQL syntax", RuleValue.FromBoolean(false)),
         SpacingRule("spacing.arithmeticOperators"),
         SpacingRule("spacing.beforeComma"),
         SpacingRule("spacing.afterComma"),

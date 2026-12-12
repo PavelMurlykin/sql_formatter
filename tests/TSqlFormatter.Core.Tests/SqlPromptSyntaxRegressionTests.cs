@@ -26,10 +26,77 @@ public sealed class SqlPromptSyntaxRegressionTests
         // FM0251, CV0201, NM0259 and CS0844. The "o" in the alias is Cyrillic.
         var text = Format(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Adir", "Boundaries.sql")));
         Assert.Contains("WITH ids", text);
-        Assert.Contains("c\u043ede", text);
-        Assert.Equal(3, text.Split("catch", StringSplitOptions.None).Length - 1);
+        Assert.Contains("i.item_id;\r\n\r\nWITH ids", text);
+        Assert.Contains("[c\u043ede]", text);
+        Assert.Equal(3, text.Split("[catch]", StringSplitOptions.None).Length - 1);
         Assert.Equal(2, text.Split("PRINT 'ok'", StringSplitOptions.None).Length - 1);
         Assert.Contains("-- keep this branch", text);
+    }
+
+    [Theory]
+    [InlineData("SELECT 1\n;WITH", "SELECT 1;\r\n\r\nWITH")]
+    [InlineData("SELECT 1 -- explain\n;WITH", "SELECT 1; -- explain")]
+    [InlineData("SELECT 1 /* note */\n;WITH", "SELECT 1; /* note */")]
+    [InlineData(";WITH", "WITH")]
+    [InlineData("SELECT 1;\nGO\n;WITH", "GO\r\n\r\nWITH")]
+    [InlineData("SELECT 1;\n;WITH", "SELECT 1;\r\n\r\nWITH")]
+    [InlineData("retry: ;WITH", "retry:")]
+    [InlineData("IF @n = 0 SELECT 0 ELSE SELECT 1\n;WITH", "SELECT 1;")]
+    [InlineData("BEGIN TRY SELECT 1 END TRY BEGIN CATCH THROW END CATCH\n;WITH", "END CATCH;")]
+    public void Separators_belong_to_the_preceding_executable_statement(string prefix, string expected)
+    {
+        var text = Format(prefix + " ids AS (SELECT 2 AS id) SELECT id FROM ids;");
+        Assert.Contains(expected, text);
+        Assert.DoesNotContain(";WITH", text);
+        Assert.DoesNotContain("retry:;", text);
+        Assert.DoesNotContain(";;", text);
+        Assert.DoesNotContain(text.Split('\n'), line => line.Trim() == ";");
+        Assert.Contains("WITH ids", text);
+    }
+
+    [Theory]
+    [InlineData("BEGIN ;SELECT 1 END;", "SELECT 1;")]
+    [InlineData("BEGIN;\n;THROW 50000, 'stop', 1; END;", "BEGIN;\r\n    THROW 50000")]
+    [InlineData("BEGIN\n;THROW 50000, 'stop', 1; END;", "BEGIN;\r\n    THROW 50000")]
+    [InlineData("BEGIN; THROW; END;", "BEGIN;\r\n    THROW;")]
+    [InlineData(";THROW 50000, 'stop', 1;", ";THROW 50000")]
+    [InlineData("SELECT 1;\n;MERGE dbo.a AS a USING dbo.b AS b ON a.id = b.id WHEN MATCHED THEN DELETE;", "DELETE;")]
+    public void Empty_separators_do_not_become_a_statement_on_their_own(string source, string expected)
+    {
+        var text = Format(source);
+        Assert.Contains(expected, text);
+        Assert.DoesNotContain(text.Split('\n'), line => line.Trim() == ";");
+    }
+
+    [Theory]
+    [InlineData("INT DEFAULT ((1))", "DEFAULT 1")]
+    [InlineData("VARCHAR(8) DEFAULT('AB')", "DEFAULT 'AB'")]
+    [InlineData("VARCHAR(8) DEFAULT (HOST_NAME())", "DEFAULT HOST_NAME()")]
+    [InlineData("DATE DEFAULT (CONVERT(DATE, GETDATE()))", "DEFAULT CONVERT(DATE, GETDATE())")]
+    [InlineData("INT DEFAULT (1 + 2) * 3", "DEFAULT (1 + 2) * 3")]
+    [InlineData("INT DEFAULT (/* pinned */ 1)", "/* pinned */")]
+    [InlineData("INT DEFAULT (dbo.next_id())", "DEFAULT (dbo.next_id())")]
+    public void Default_parentheses_are_removed_only_for_verified_atoms(string column, string expected)
+    {
+        var text = Format("CREATE TABLE dbo.t (id " + column + ");");
+        Assert.Contains(expected, text);
+        if (column.Contains("pinned")) Assert.Matches(@"\(\s*/\* pinned \*/\s*1\s*\)", text);
+    }
+
+    [Fact]
+    public void Window_function_factor_retains_arithmetic_precedence_and_exact_names()
+    {
+        const string sql = "SELECT n - (ROW_NUMBER() OVER (ORDER BY n)) * 2 AS grp FROM dbo.t;";
+        var text = Format(sql);
+        Assert.Contains("n - ROW_NUMBER() OVER (ORDER BY n) * 2", text);
+        Assert.Contains("(n - ROW_NUMBER() OVER (ORDER BY n)) * 2",
+            Format(sql.Replace("n - (ROW_NUMBER", "(n - ROW_NUMBER")));
+        var parser = new ScriptDomSqlParser();
+        var original = parser.Parse(sql, SqlDialectVersion.Auto);
+        Assert.False(SqlTokenSafety.PreservesTokens(original, parser.Parse(text.Replace("* 2", "* 3"), SqlDialectVersion.Auto), Profile));
+        var disabled = Profile.With(rules: Profile.Rules.With("syntax.removeRedundantParentheses", RuleValue.FromBoolean(false)));
+        Assert.False(SqlTokenSafety.PreservesTokens(original, parser.Parse(text, SqlDialectVersion.Auto), disabled));
+        Assert.Contains("(ROW_NUMBER()", new ScriptDomSqlFormatter().Format(sql, disabled, new FormatRequest()).Text);
     }
 
     [Theory]
@@ -195,6 +262,131 @@ public sealed class SqlPromptSyntaxRegressionTests
         const string source = "IF @var = 1\nBEGIN\n\tSELECT 1\nEND\n\tELSE IF @var = 2\n\tBEGIN\n\t\tSELECT 2\n\tEND\n\t\tELSE IF @var = 3\n\t\tBEGIN\n\t\t\tSELECT 3\n\t\tEND";
         const string expected = "IF @var = 1\nBEGIN\n    SELECT 1;\nEND;\nELSE IF @var = 2\nBEGIN\n    SELECT 2;\nEND;\nELSE IF @var = 3\nBEGIN\n    SELECT 3;\nEND;";
         Assert.Equal(expected, Format(source).Replace("\r\n", "\n").TrimEnd());
+    }
+
+    [Fact]
+    public void Expression_selection_keeps_parentheses_elsewhere_in_the_same_query()
+    {
+        const string prefix = "SELECT (ROW_NUMBER() OVER (ORDER BY n)) * 2, ";
+        const string expression = "i+1";
+        const string suffix = " FROM dbo.t;";
+        var result = new EditorSqlFormatter().Format(prefix + expression + suffix, Profile,
+            new SqlTextSpan(prefix.Length, expression.Length));
+        Assert.Empty(result.Diagnostics);
+        Assert.Equal(prefix + "i + 1" + suffix, result.Text);
+    }
+
+    [Theory]
+    [InlineData("create table [dbo].[t] (id int default (1));", "DEFAULT 1")]
+    [InlineData("select 1 -- note\n;with c as (SELECT 2 AS x) select x from c;", "SELECT 1; -- note")]
+    [InlineData("SELECT (ROW_NUMBER() OVER (ORDER BY n)) * 2 FROM dbo.t;", "SELECT ROW_NUMBER()")]
+    public void Complete_selection_validates_syntax_edits_inside_the_span_only(string sql, string expected)
+    {
+        const string prefix = "SELECT 0;\r\n";
+        const string suffix = "\r\nCREATE TABLE dbo.other (n INT DEFAULT (2));";
+        var result = new EditorSqlFormatter().Format(prefix + sql + suffix, Profile, new SqlTextSpan(prefix.Length, sql.Length));
+        Assert.Empty(result.Diagnostics);
+        Assert.StartsWith(prefix, result.Text);
+        Assert.EndsWith(suffix, result.Text);
+        Assert.Contains(expected, result.Edits.Single().NewText);
+        Assert.DoesNotContain("GO", result.Text);
+    }
+
+    [Fact]
+    public void Final_go_requires_a_complete_sql_file_and_an_explicit_profile_setting()
+    {
+        const string sql = "select 1";
+        var formatter = new ScriptDomSqlFormatter();
+        var file = FormatRequest.ForFile("db/entry.SQL");
+        var plain = formatter.Format(sql, Profile, new FormatRequest());
+        Assert.Equal("SELECT 1;\r\n", plain.Text);
+        Assert.Equal(plain.Text, formatter.Format(sql, Profile, FormatRequest.ForFile("snippet.txt")).Text);
+        Assert.Equal(plain.Text, formatter.Format(sql, Profile, FormatRequest.ForFile(null)).Text);
+        Assert.DoesNotContain("GO", formatter.Format(sql, FormattingOptions.Default, file).Text);
+        var off = Profile.With(rules: Profile.Rules.With("syntax.addFinalGo", RuleValue.FromBoolean(false)));
+        Assert.Equal(plain.Text, formatter.Format(sql, off, file).Text);
+        Assert.Equal("SELECT 1;\r\nGO\r\n", formatter.Format(sql, Profile, file).Text);
+        var parser = new ScriptDomSqlParser();
+        Assert.False(SqlTokenSafety.PreservesTokens(parser.Parse(sql, SqlDialectVersion.Auto),
+            parser.Parse("SELECT 1;\r\nGO\r\n", SqlDialectVersion.Auto), Profile));
+        var selection = new SqlTextSpan(0, sql.Length);
+        foreach (var result in new[]
+        {
+            formatter.Format(sql, Profile, new FormatRequest(FormatScope.Selection, selection)),
+            formatter.Format(sql, Profile, new FormatRequest(FormatScope.Statement, new SqlTextSpan(2, 0))),
+            new EditorSqlFormatter().Format(sql, Profile, selection)
+        })
+        {
+            Assert.True(result.Changed);
+            Assert.DoesNotContain("GO", result.Text);
+        }
+    }
+
+    [Theory]
+    [InlineData("SELECT 1; -- end", "SELECT 1; -- end\r\nGO\r\n")]
+    [InlineData("SELECT 1;\n/* end */\n", "/* end */\r\nGO\r\n")]
+    [InlineData("SELECT 1;\nGO\n\n", "SELECT 1;\r\nGO\r\n")]
+    [InlineData("SELECT 1;\nGO -- end", "GO -- end\r\n")]
+    [InlineData("SELECT 1;\nGO\n-- end", "-- end\r\n")]
+    [InlineData("SELECT N'a\nGO\nb';", "N'a\nGO\nb';\r\nGO\r\n")]
+    [InlineData("SELECT 1;\nGO\nSELECT 2", "SELECT 2;\r\nGO\r\n")]
+    public void File_ending_is_idempotent_and_does_not_duplicate_go(string sql, string suffix)
+    {
+        var formatter = new ScriptDomSqlFormatter();
+        var request = FormatRequest.ForFile("object.sql");
+        var result = formatter.Format(sql, Profile, request);
+        Assert.True(result.ParseSucceeded);
+        Assert.Empty(result.Diagnostics);
+        Assert.EndsWith(suffix, result.Text);
+        Assert.False(formatter.Format(result.Text, Profile, request).Changed);
+        var parsed = new ScriptDomSqlParser().Parse(result.Text, SqlDialectVersion.Auto);
+        Assert.Equal(sql.Contains("SELECT 2") ? 2 : 1, parsed.Tokens.Count(t => t.TokenType == TSqlTokenType.Go));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("-- no statements")]
+    [InlineData("  \n\t")]
+    [InlineData("SELECT 1;\n-- SQL Prompt formatting off\nselect  2")]
+    [InlineData("-- SQL Prompt formatting off\nselect  1\n-- SQL Prompt formatting on")]
+    public void Empty_and_protected_tails_do_not_receive_a_batch_separator(string sql)
+    {
+        var result = new ScriptDomSqlFormatter().Format(sql, Profile, FormatRequest.ForFile("object.sql"));
+        Assert.DoesNotContain("GO", result.Text);
+        if (sql.Contains("off")) Assert.Contains(sql.Substring(sql.IndexOf("-- SQL", StringComparison.Ordinal)), result.Text);
+    }
+
+    [Fact]
+    public void Unsupported_batch_repeat_count_is_reported_and_left_intact()
+    {
+        const string sql = "select 1\nGO 2\n";
+        var result = new ScriptDomSqlFormatter().Format(sql, Profile, FormatRequest.ForFile("object.sql"));
+        Assert.False(result.ParseSucceeded);
+        Assert.Equal(sql, result.Text);
+        Assert.Contains(result.Diagnostics, d => d.Severity == FormatterDiagnosticSeverity.Error);
+    }
+
+    [Fact]
+    public void Syntax_controls_roundtrip_and_preview_the_same_file_as_the_editor()
+    {
+        var imported = new SettingsEditorModel();
+        imported.Import(new SettingsEditorModel(Profile).Export());
+        foreach (var key in new[] { "syntax.addFinalGo", "syntax.removeRedundantParentheses" })
+        {
+            Assert.False(FormattingOptions.Default.Rules.Get(key).Boolean);
+            Assert.True(imported.Options.Rules.Get(key).Boolean);
+            var field = imported.Fields.Single(f => f.RuleKey == key);
+            foreach (var ru in new[] { true, false })
+            {
+                var presentation = new SettingsPresentation(ru);
+                Assert.Equal("global.basics", presentation.PageId(field));
+                Assert.NotEmpty(presentation.Title(field));
+                var preview = SettingsPreview.Format(presentation.Example(field), imported.Options);
+                Assert.Empty(preview.Diagnostics);
+                Assert.Contains("DEFAULT 1", preview.Result!.Text);
+                Assert.EndsWith("\r\nGO\r\n", preview.Result.Text);
+            }
+        }
     }
 
     [Fact]

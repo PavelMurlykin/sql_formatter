@@ -35,6 +35,8 @@
   "rules": {
     "syntax.removeOptionalBrackets": true,
     "syntax.addSemicolons": true,
+    "syntax.addFinalGo": true,
+    "syntax.removeRedundantParentheses": true,
     "textCase.keyword": "upper",
     "textCase.builtin": "upper",
     "textCase.dataType": "upper",

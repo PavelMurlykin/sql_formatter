@@ -1476,7 +1476,8 @@ types. In trigger bodies, `BEGIN` and `END` start in the same column. The words
 Whole-document formatting can change code around a multiline string literal,
 for example by changing `int` to `INT`. Reparsing verifies the exact literal text,
 including spaces and line endings. This requires a `layout.listFirstItem` value
-other than `inherit` and at least one of the two syntax rules below. ADIR_SQL_Main
+other than `inherit` and at least one of `syntax.removeOptionalBrackets`,
+`syntax.addSemicolons` or `syntax.removeRedundantParentheses`. ADIR_SQL_Main
 meets both conditions. Selection and current-statement formatting leave documents
 containing such literals unchanged. A multiline quoted identifier still prevents
 formatting of the whole document.
@@ -1493,16 +1494,45 @@ enabled independently.
 After bracket removal, the selected identifier/alias casing applies;
 ADIR_SQL_Main preserves the original name casing.
 
+Builds from the current source add two settings to the same section. Both are off
+by default and enabled in `examples/profiles/ADIR_SQL_Main.json`.
+
+- **End SQL files with GO** (`syntax.addFinalGo`). Whole-file formatting of a
+  `.sql` file in the editor, VS format on save and CLI file input use a final
+  `GO` with one CRLF. A missing separator goes on its own line after the code
+  and trailing comments. A comment following an existing `GO` stays in place.
+  No duplicate separator is added. TeamTools may still report FL0308 in this case.
+  Empty files, comment-only files, protected script endings, selections, current
+  statements, pasted text and standard input do not get a `GO`. The CLI preserves
+  the presence or absence of a UTF-8 BOM. In the API, use `FormatRequest.ForFile(path)`
+  for files and `new FormatRequest()` for query text. The preview shows file
+  formatting. The parser does not support repeat counts such as `GO 2`.
+  Standard formatting leaves the document unchanged on a parse error.
+- **Remove redundant parentheses in DEFAULT and around ROW_NUMBER()**
+  (`syntax.removeRedundantParentheses`). For example, `DEFAULT ((1))` becomes
+  `DEFAULT 1`. The rule covers numeric and string literals, `HOST_NAME()`,
+  `CONVERT(DATE, GETDATE())` and grouping around `ROW_NUMBER() OVER (...)` on the
+  left of a multiplication. Parentheses enclosing comments stay in place.
+  Reparsing checks the tokens and expression structure.
+
+In the new build, `syntax.addSemicolons` attaches a separator before `WITH` to
+the preceding statement and keeps a required separator before `THROW`.
+The formatter retains square brackets around `[catch]`, `[try]`, `[throw]` and
+names mixing Latin and Cyrillic letters. If RD0249 remains, check the declaration
+and references before renaming the identifier.
+
 `code.if.breakAfterElseIf=never` keeps `ELSE IF` on one line and every branch in the
 chain at the original IF column. A genuinely nested IF in the body retains its indent.
 Find this setting in the IF section of the Blocks and variables page; `inherit` uses
 `code.if.breakAfterElse`, while `always` wraps IF. Formatting an expression or WHERE
 selection does not terminate its enclosing statement outside the selection.
 
-Import **release/ADIR_SQL_Main.json** again, replace the profile with the same name,
-select it as active and click **Save**: installing a VSIX does not update saved profile
-snapshots. If a nearby `.tsqlformatter.json` exists, add the rules there or update that
-configuration too; it takes precedence over the IDE profile.
+Use **release/ADIR_SQL_Main.json** with VS 0.2.15, SSMS 0.6.14 and CLI 0.1.0-preview.8.
+These versions do not recognize the two new keys. For a build from the current
+source, use **examples/profiles/ADIR_SQL_Main.json**. After installing the VSIX,
+import the matching JSON again, replace the profile with the same name, select
+it as active and click **Save**. Update any nearby `.tsqlformatter.json` as well.
+It takes precedence over the IDE profile.
 
 The profile preserves `-- SQL Prompt formatting off/on` regions. If the first SELECT
 list item is protected, builds from the current source use its position to indent

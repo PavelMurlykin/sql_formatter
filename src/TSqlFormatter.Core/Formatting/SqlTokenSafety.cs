@@ -55,6 +55,16 @@ public static class SqlTokenSafety
         return true;
     }
 
+    internal static bool PreservesScriptEnding(SqlParseResult before, SqlParseResult after)
+    {
+        if (!before.ParseSucceeded || !after.ParseSucceeded) return false;
+        var original = before.Tokens.Where(Meaningful).Select(t => (t.TokenType, t.Text)).ToArray();
+        var result = after.Tokens.Where(Meaningful).Select(t => (t.TokenType, t.Text)).ToArray();
+        return original.SequenceEqual(result) || result.Length == original.Length + 1
+            && result[result.Length - 1] == (TSqlTokenType.Go, "GO")
+            && original.SequenceEqual(result.Take(original.Length));
+    }
+
     private static bool Meaningful(TSqlParserToken token) => token.TokenType is not
         (TSqlTokenType.WhiteSpace or TSqlTokenType.EndOfFile);
 }

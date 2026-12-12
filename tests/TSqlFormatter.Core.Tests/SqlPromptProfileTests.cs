@@ -45,7 +45,6 @@ public sealed class SqlPromptProfileTests
         File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Adir", "Queries.sql")),
         File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Adir", "Values.sql")),
         File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Adir", "Casts.sql")),
-        File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Adir", "Lists.sql")),
         // CV0838 outside a multiline literal. Compare the literal byte for byte, allowing type casing changes.
         File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Adir", "Literal.sql")),
         "SELECT Id, Name FROM dbo.Items WHERE Id > 0 AND Name IS NOT NULL ORDER BY Id, Name;",
@@ -84,6 +83,19 @@ public sealed class SqlPromptProfileTests
         var after = parser.Parse(first.Text, SqlDialectVersion.Auto);
         Assert.True(after.ParseSucceeded);
         Assert.Equal(Tokens(parser.Parse(source, SqlDialectVersion.Auto)), Tokens(after));
+    }
+
+    [Fact]
+    public void List_terminator_precedes_the_last_comment_without_reordering_any_other_tokens()
+    {
+        var source = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Adir", "Lists.sql"));
+        var formatter = new ScriptDomSqlFormatter();
+        var formatted = formatter.Format(source, Profile, new FormatRequest());
+        var expected = source.Replace("\r\n", "\n").Replace(") -- combined\n;", "); -- combined");
+        var parser = new ScriptDomSqlParser();
+        Assert.Contains("); -- combined\r\nGO", formatted.Text);
+        Assert.Equal(Tokens(parser.Parse(expected, SqlDialectVersion.Auto)), Tokens(parser.Parse(formatted.Text, SqlDialectVersion.Auto)));
+        Assert.Equal(formatted.Text, formatter.Format(formatted.Text, Profile, new FormatRequest()).Text);
     }
 
     [Fact]

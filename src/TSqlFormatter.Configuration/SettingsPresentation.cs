@@ -109,7 +109,7 @@ public sealed class SettingsPresentation
     public string Example(SettingsField field)
     {
         string key = GroupId(field);
-        if (key.StartsWith("syntax", StringComparison.Ordinal)) return "USE [WorkDb]\nGO\nSELECT [Id], [Group] FROM [dbo].[Items]\nEXEC [dbo].[ReadItems]";
+        if (key.StartsWith("syntax", StringComparison.Ordinal)) return "USE [WorkDb]\nGO\nCREATE TABLE dbo.Items (Id INT DEFAULT (1))\nSELECT [Id], [Group] FROM [dbo].[Items]\nEXEC [dbo].[ReadItems]";
         if (key.StartsWith("code.if", StringComparison.Ordinal)) return "IF @id = 1 BEGIN SELECT 1 END ELSE IF @id = 2 BEGIN SELECT 2 END ELSE BEGIN SELECT 3 END";
         if (key.StartsWith("select.singleLine", StringComparison.Ordinal)) return "SELECT Id, Name FROM dbo.Items WHERE Id > 0;";
         if (key.StartsWith("textCase", StringComparison.Ordinal) || key.StartsWith("spacing", StringComparison.Ordinal))
@@ -148,6 +148,8 @@ public sealed class SettingsPresentation
 syntax|Синтаксис SQL|SQL syntax
 removeOptionalBrackets|Удалять необязательные квадратные скобки|Remove optional square brackets
 addSemicolons|Добавлять точку с запятой после операторов|Terminate statements with semicolons
+addFinalGo|Завершать SQL-файлы командой GO|End SQL files with GO
+removeRedundantParentheses|Удалять лишние скобки в DEFAULT и у ROW_NUMBER()|Remove redundant parentheses in DEFAULT and around ROW_NUMBER()
 breakAfterElseIf|Перенос между ELSE и IF|Line break between ELSE and IF
 navigation.global|Общие|Global
 navigation.queries|Запросы|Queries

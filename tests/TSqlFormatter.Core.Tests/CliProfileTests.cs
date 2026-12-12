@@ -64,6 +64,32 @@ public sealed class CliProfileTests
     }
 
     [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Script_write_preserves_utf8_bom_and_agrees_with_save_and_preview(bool bom)
+    {
+        using var tree = new TemporaryTree();
+        const string source = "select N'строка'";
+        var path = tree.Write("object.sql", source);
+        File.WriteAllText(path, source, new System.Text.UTF8Encoding(bom));
+        var profile = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "NativeProfiles", "ADIR_SQL_Main.json"));
+        tree.Write(".tsqlformatter.json", profile);
+        var config = new SqlFormatterConfigurationResolver().ResolveForSqlFile(path, FormattingOptions.Default);
+        var save = new ScriptDomSqlFormatter().Format(source, config.Options!, FormatRequest.ForFile(path));
+        Assert.Equal("SELECT N'строка';\r\nGO\r\n", save.Text);
+        Assert.Equal(save.Text, SettingsPreview.Format(source, FormattingOptions.Default, path).Result!.Text);
+        Assert.Equal(save.Text, (await RunAsync(new[] { path }, "")).Output);
+        Assert.Equal(1, (await RunAsync(new[] { path, "--check" }, "")).Code);
+        Assert.Equal(0, (await RunAsync(new[] { tree.Root, "--write" }, "")).Code);
+        Assert.Equal(save.Text, File.ReadAllText(path));
+        var bytes = File.ReadAllBytes(path);
+        Assert.Equal(bom, bytes.AsSpan().StartsWith(System.Text.Encoding.UTF8.Preamble));
+        Assert.Equal(0, (await RunAsync(new[] { path, "--check" }, "")).Code);
+        Assert.Equal(0, (await RunAsync(new[] { path, "--write" }, "")).Code);
+        Assert.Equal(bytes, File.ReadAllBytes(path));
+    }
+
+    [Theory]
     [InlineData("--profile", "Unknown", "TSF2000")]
     [InlineData("--profile", "--check", "TSF9000")]
     [InlineData("--profile", "Expanded", "--profile", "Compact", "TSF9000")]
