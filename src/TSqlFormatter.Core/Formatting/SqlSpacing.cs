@@ -63,10 +63,13 @@ internal static class SqlSpacing
                         && IsArithmetic(token.Text));
                     if (op is not null) arithmetic.Add(op.Offset);
                 }
-                if (fragment is FunctionCall call && call.FunctionName is not null)
+                // ScriptDom represents CAST, TRY_CAST and IIF separately from FunctionCall.
+                // Include their outer pair when an inner CASE or SELECT was compacted.
+                if (fragment is FunctionCall { FunctionName: not null } or CastCall or TryCastCall or IIfCall)
                 {
-                    var nameEnd = call.FunctionName.StartOffset + call.FunctionName.FragmentLength;
-                    var callEnd = call.StartOffset + call.FragmentLength;
+                    var nameEnd = fragment is FunctionCall call
+                        ? call.FunctionName.StartOffset + call.FunctionName.FragmentLength : fragment.StartOffset;
+                    var callEnd = fragment.StartOffset + fragment.FragmentLength;
                     var openIndex = Array.FindIndex(tokens, token => token.Offset >= nameEnd
                         && token.Offset < callEnd && token.Text == "(");
                     if (openIndex < 0) continue;

@@ -111,6 +111,142 @@ public sealed class SqlPromptAdditionalObjectsTests
     }
 
     [Fact]
+    public void Return_select_and_nested_joins_use_their_own_statement_columns()
+    {
+        var text = Verify(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "ProfileA", "Queries.sql")));
+        Assert.Contains("    RETURN SELECT\n               item_id", text);
+        Assert.Contains("\n           FROM dbo.items\n           WHERE owner_id", text);
+        Assert.Contains("-- visible label\n    FROM dbo.labels AS l\n    INNER JOIN dbo.languages AS t\n        ON", text);
+        Assert.Contains("\n) AS b\n    ON b.item_id", text);
+    }
+
+    [Theory]
+    [InlineData(55)]
+    [InlineData(120)]
+    [InlineData(160)]
+    public void Subquery_threshold_is_exclusive_even_in_a_short_outer_statement(int limit)
+    {
+        var options = Profile.With(general: new GeneralOptions(200), rules: Profile.Rules
+            .With("layout.subqueryCompact", RuleValue.FromThreshold(new ThresholdRule(true, limit)))
+            .With("layout.dmlCompact", RuleValue.FromThreshold(new ThresholdRule(true, 200))));
+        const string prefix = "(SELECT id FROM dbo.items WHERE code = '";
+        const string suffix = "')";
+        foreach (int length in new[] { limit - 1, limit, limit + 1 })
+        {
+            var query = prefix + new string('x', length - prefix.Length - suffix.Length) + suffix;
+            var text = Verify("SELECT 1 WHERE EXISTS " + query + ";", options);
+            Assert.Equal(length < limit, text.Contains(query, StringComparison.Ordinal));
+            if (length >= limit) Assert.Contains("EXISTS\n(\n    SELECT id\n    FROM dbo.items\n    WHERE", text);
+        }
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(0)]
+    [InlineData(1)]
+    public void Subquery_width_includes_the_prefix_on_the_same_line(int delta)
+    {
+        const string header = "IF NOT EXISTS (SELECT id FROM dbo.items WHERE id = 1)";
+        var options = Profile.With(general: new GeneralOptions(header.Length + delta));
+        var text = Verify(header + " RETURN;", options);
+        Assert.Equal(delta >= 0, text.StartsWith(header, StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData(119)]
+    [InlineData(120)]
+    [InlineData(121)]
+    public void In_list_uses_the_parentheses_threshold_for_the_entire_list(int length)
+    {
+        var list = "'a', '" + new string('x', length - 7) + "'";
+        var text = Verify("SELECT id FROM dbo.items WHERE code IN (" + list + ");");
+        Assert.Equal(length < 120, text.Contains("IN (" + list + ")", StringComparison.Ordinal));
+        if (length >= 120) Assert.Contains("IN\n(\n    'a'\n    , '", text);
+    }
+
+    [Theory]
+    [InlineData(55)]
+    [InlineData(120)]
+    [InlineData(160)]
+    public void Cast_and_xml_subqueries_have_no_inner_padding(int limit)
+    {
+        var options = Profile.With(rules: Profile.Rules.With("layout.subqueryCompact",
+            RuleValue.FromThreshold(new ThresholdRule(true, limit))));
+        var text = Verify(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "ProfileA", "Casts.sql")), options);
+        Assert.Contains("CAST(CASE WHEN", text);
+        Assert.Equal(2, text.Split("FOR XML", StringSplitOptions.None).Length - 1);
+        Assert.DoesNotContain("CAST( ", text);
+        Assert.DoesNotContain(") )", text);
+        if (limit > 55) Assert.Equal(2, text.Split("CAST((SELECT", StringSplitOptions.None).Length - 1);
+    }
+
+    [Fact]
+    public void Nested_boolean_groups_keep_their_own_closing_lines_around_a_long_subquery()
+    {
+        var text = Verify("SELECT id FROM dbo.items WHERE flag = 1 AND (@id = id OR EXISTS "
+            + "(SELECT 1 FROM dbo.staging AS s WHERE s.id = id AND s.is_active = 1));");
+        Assert.Contains("AND\n    (\n        @id = id\n        OR EXISTS\n        (\n            SELECT", text);
+        Assert.Contains("\n        )\n    );", text);
+    }
+
+    [Fact]
+    public void Cte_after_a_leading_comma_keeps_the_with_anchor_and_protected_order_by()
+    {
+        const string region = "-- SQL Prompt formatting off\n    ORDER BY id\n    -- SQL Prompt formatting on";
+        var text = Verify("WITH a AS (SELECT id FROM dbo.items)\n     , b AS\n(\n    SELECT TOP (1) id FROM a\n    "
+            + region + "\n)\nSELECT id FROM b;");
+        Assert.Contains(", b AS\n(\n    SELECT TOP (1)", text);
+        Assert.Contains("\n    FROM a\n    " + region + "\n)", text);
+    }
+
+    [Fact]
+    public void Short_conditional_calls_compact_the_inner_expression_and_close_together()
+    {
+        var text = Verify("SET @result = COALESCE(\n    @value,\n    IIF(\n        CHARINDEX('/', @path) > 0,"
+            + "\n        LEFT(@path,\n            CHARINDEX('/', @path) - 1),\n        @fallback\n    ),\n    '');");
+        Assert.Contains("IIF(CHARINDEX('/', @path) > 0, LEFT(@path, CHARINDEX('/', @path) - 1), @fallback)", text);
+        Assert.Contains("IIF(CASE", Verify("SET @ok = IIF( CASE WHEN @id = 1 THEN 1 ELSE 0 END = 1, 1, 0);"));
+    }
+
+    [Fact]
+    public void Parenthesized_parameters_and_empty_windows_do_not_leave_partial_pairs()
+    {
+        var procedure = Verify("CREATE PROC dbo.p (\n    @name VARCHAR(20))\nAS\n    RETURN;");
+        Assert.Contains("dbo.p\n(\n    @name VARCHAR(20)\n)", procedure);
+        Assert.Contains("OVER ()", Verify("SELECT SUM(price) OVER () -- total\nFROM dbo.items;"));
+    }
+
+    [Fact]
+    public void Expanded_values_and_window_keep_paired_delimiters()
+    {
+        var values = Verify(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "ProfileA", "Values.sql")));
+        Assert.Contains("FROM\n(\n    VALUES\n        (1,", values);
+        Assert.Contains("\n        , (2,", values);
+        Assert.Contains("\n) AS v (id, label)", values);
+        var options = Profile.With(rules: Profile.Rules
+            .With("layout.parenthesesCompact", RuleValue.FromThreshold(new ThresholdRule(false, 120)))
+            .With("layout.dmlCompact", RuleValue.FromThreshold(new ThresholdRule(false, 100))));
+        var window = Verify("SELECT ROW_NUMBER() OVER (PARTITION BY dept ORDER BY id) AS rn FROM dbo.items;", options);
+        Assert.Contains("OVER\n(\n    PARTITION BY dept\n    ORDER BY id\n) AS rn", window);
+        var rows = Verify("INSERT dbo.items (id, code) VALUES (1, 'a'), (2, 'b');", options);
+        Assert.Contains("\n, (\n    2\n    , 'b'\n  );", rows);
+    }
+
+    [Theory]
+    [InlineData("INSERT dbo.dest (id) SELECT id FROM dbo.items WHERE id > 0;", "\nSELECT id\nFROM dbo.items\nWHERE")]
+    [InlineData("UPDATE i SET code = 'a' FROM dbo.items AS i WHERE id = 1;", "\nFROM dbo.items AS i\nWHERE")]
+    [InlineData("DELETE i FROM dbo.items AS i WHERE id = 1;", "\nFROM dbo.items AS i\nWHERE")]
+    [InlineData("MERGE dbo.items AS i USING dbo.src AS s ON i.id = s.id WHEN MATCHED THEN DELETE;", "\nUSING dbo.src AS s")]
+    public void Expanded_dml_anchors_clauses_to_the_statement(string source, string fragment)
+    {
+        var options = Profile.With(rules: Profile.Rules.With("layout.dmlCompact",
+            RuleValue.FromThreshold(new ThresholdRule(false, 100))));
+        var text = Verify(source, options);
+        Assert.Contains(fragment, text);
+        if (source.StartsWith("MERGE", StringComparison.Ordinal)) Assert.Contains("\nWHEN MATCHED", text);
+    }
+
+    [Fact]
     public void New_layout_settings_are_disabled_by_default_and_survive_profile_exchange()
     {
         Assert.Equal("inherit", FormattingOptions.Default.Rules.Get("layout.functionParameters").Choice);
