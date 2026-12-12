@@ -41,6 +41,13 @@ public sealed class SqlPromptProfileTests
 
     public static IEnumerable<object[]> Shapes() => new[]
     {
+        // FM0219, FM0220, FM0253, FM0255, RD0235 and comment alignment FM0223 / FM0231.
+        File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "ProfileA", "Queries.sql")),
+        File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "ProfileA", "Values.sql")),
+        File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "ProfileA", "Casts.sql")),
+        File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "ProfileA", "Lists.sql")),
+        // CV0838 outside a multiline literal. Compare the literal byte for byte, allowing type casing changes.
+        File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "ProfileA", "Literal.sql")),
         "SELECT Id, Name FROM dbo.Items WHERE Id > 0 AND Name IS NOT NULL ORDER BY Id, Name;",
         "CREATE PROCEDURE dbo.Items @id int, @name nvarchar(50) = NULL AS BEGIN DECLARE @short int = 1, @longer nvarchar(50) = '  Value  '; SELECT Id, Name FROM dbo.Items WHERE Id = @id; END;",
         "SELECT CASE WHEN Id = 1 THEN 'First' ELSE 'Other' END AS Name FROM dbo.Items;",

@@ -26,6 +26,7 @@
 
   <ItemGroup>
     <None Include="CrashCorpus\*.sql" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="ProfileA\*.sql" CopyToOutputDirectory="PreserveNewest" />
     <None Include="ValidCorpus\*.sql" CopyToOutputDirectory="PreserveNewest" />
     <None Include="SqlCompleteParity\*.tsv" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\TSqlFormatter.VisualStudio\Commands.vsct" Link="Menus\VisualStudio.vsct" CopyToOutputDirectory="PreserveNewest" />

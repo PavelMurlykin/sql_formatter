@@ -11,6 +11,16 @@ public sealed class SqlPromptAdditionalObjectsTests
         File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "NativeProfiles", "ProfileA.json")));
 
     [Theory]
+    [InlineData("Columns.sql", "AS YEAR(start_on)", "-- following year")] // FM0269, FM0471
+    [InlineData("Modules.sql", "-- Reject updates", "ROLLBACK;")] // FL0272, FM0218, FM0276
+    public void ProfileA_object_definitions_keep_expressions_blocks_and_comments(string file, string first, string second)
+    {
+        var text = Verify(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "ProfileA", file)));
+        Assert.Contains(first, text);
+        Assert.Contains(second, text);
+    }
+
+    [Theory]
     [InlineData("inherit", true)]
     [InlineData("always", true)]
     [InlineData("multiple", true)]
