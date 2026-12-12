@@ -755,7 +755,15 @@ internal static class ProfileLayout
             {
                 var tokens = parsed.Tokens.Where(t => t.TokenType is not (TSqlTokenType.WhiteSpace or TSqlTokenType.EndOfFile)).ToArray();
                 for (var i = 0; i + 1 < tokens.Length; i++)
-                    if (tokens[i].TokenType == TSqlTokenType.Go) SetGap(tokens[i].Offset + tokens[i].Text.Length, tokens[i + 1].Offset, batches);
+                {
+                    if (tokens[i].TokenType != TSqlTokenType.Go) continue;
+                    var end = i;
+                    while (end + 1 < tokens.Length && tokens[end + 1].Line == tokens[end].Line
+                        && tokens[end + 1].TokenType is TSqlTokenType.SingleLineComment or TSqlTokenType.MultilineComment)
+                        end++;
+                    if (end + 1 < tokens.Length)
+                        SetGap(tokens[end].Offset + tokens[end].Text.Length, tokens[end + 1].Offset, batches);
+                }
             }
             return KeywordCasing.Apply(parsed.Source, edits.Values.OrderBy(e => e.Span.StartOffset).ToArray(), cancellationToken);
             void SetGap(int start, int end, int blankLines)

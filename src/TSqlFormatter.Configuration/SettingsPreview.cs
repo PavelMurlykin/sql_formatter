@@ -31,7 +31,7 @@ public static class SettingsPreview
             source = "IDE draft" + (paths.Count > 0 ? " → " + string.Join(" → ", paths) : " (no project overrides)");
         }
         cancellationToken.ThrowIfCancellationRequested();
-        var result = new ScriptDomSqlFormatter().Format(sample, options, new FormatRequest(), cancellationToken);
+        var result = new ScriptDomSqlFormatter().Format(sample, options, FormatRequest.ForFile("preview.sql"), cancellationToken);
         return new SettingsPreviewResult(source, result, result.Diagnostics);
     }
 }

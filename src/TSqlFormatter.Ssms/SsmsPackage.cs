@@ -1128,9 +1128,10 @@ public sealed class SsmsPackage : AsyncPackage
             {
                 var config = new SqlFormatterConfigurationResolver().ResolveForSqlFile(editor.Path, defaults);
                 if (!config.Succeeded) return (Result: (FormatResult?)null, Error: config.Diagnostics[0]);
-                var result = scope == FormatScope.Statement
-                    ? new ScriptDomSqlFormatter().Format(source, config.Options!, new FormatRequest(scope, target), DisposalToken)
-                    : new EditorSqlFormatter().Format(source, config.Options!, target, DisposalToken);
+                var result = scope == FormatScope.Selection
+                    ? new EditorSqlFormatter().Format(source, config.Options!, target, DisposalToken)
+                    : new ScriptDomSqlFormatter().Format(source, config.Options!, scope == FormatScope.Document
+                        ? FormatRequest.ForFile(editor.Path) : new FormatRequest(scope, target), DisposalToken);
                 return (Result: result, Error: (FormatterDiagnostic?)null);
             }, DisposalToken);
             await JoinableTaskFactory.SwitchToMainThreadAsync(DisposalToken);

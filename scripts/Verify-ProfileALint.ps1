@@ -2,7 +2,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string] $Source,
-    [string] $Profile = "$PSScriptRoot/../release/ProfileA.json",
+    [string] $Profile = "$PSScriptRoot/../examples/profiles/ProfileA.json",
     [string] $Cli = "$PSScriptRoot/../src/TSqlFormatter.Cli/bin/Release/net10.0/TSqlFormatter.Cli.dll",
     [string] $VsExtension,
     [string] $EditorConfig,

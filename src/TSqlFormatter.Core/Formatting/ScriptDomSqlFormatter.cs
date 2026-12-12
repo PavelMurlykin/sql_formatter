@@ -22,6 +22,24 @@ public sealed class ScriptDomSqlFormatter : ISqlFormatter
         FormatRequest request,
         CancellationToken cancellationToken = default)
     {
+        var result = FormatSql(source, options, request, cancellationToken);
+        if (!request.IsScriptFile || !result.ParseSucceeded || result.Diagnostics.Count != 0
+            || !NativeRules.Get(options, "syntax.addFinalGo").Boolean) return result;
+
+        // Finish only after the SQL itself has stabilized. A GO must never enter
+        // statement, selection, clipboard or query formatting via a nested call.
+        var parsed = _parser.Parse(result.Text, request.Dialect, cancellationToken);
+        var script = SqlSyntaxPolicy.FinishScript(parsed, options);
+        if (script == result.Text) return result;
+        if (!SqlTokenSafety.PreservesScriptEnding(parsed, _parser.Parse(script, request.Dialect, cancellationToken)))
+            return Unchanged(source, true, new FormatterDiagnostic("TSF3007",
+                "The script terminator failed token validation. SQL was left unchanged.", FormatterDiagnosticSeverity.Warning));
+        return script == source ? Unchanged(source, true) : new FormatResult(script, true, true,
+            new[] { new TextEdit(new SqlTextSpan(0, source.Length), script) });
+    }
+
+    private FormatResult FormatSql(string source, FormattingOptions options, FormatRequest request, CancellationToken cancellationToken)
+    {
         var first = FormatOnce(source, options, request, cancellationToken);
         // Enclosing layout changes anchors; syntax edits can also change width thresholds.
         // Normalize these interacting passes to a bounded fixed point.

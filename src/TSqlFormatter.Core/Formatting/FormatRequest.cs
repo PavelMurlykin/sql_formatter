@@ -38,6 +38,12 @@ public sealed class FormatRequest
 
     public FormatScope Scope { get; }
 
+    /// <summary>Only a complete SQL script file accepts client-side batch separators.</summary>
+    public bool IsScriptFile { get; private set; }
+
+    public static FormatRequest ForFile(string? path, SqlDialectVersion dialect = SqlDialectVersion.Auto) =>
+        new FormatRequest(dialect: dialect) { IsScriptFile = path?.EndsWith(".sql", StringComparison.OrdinalIgnoreCase) == true };
+
     public SqlTextSpan? Selection { get; }
 
     public SqlDialectVersion Dialect { get; }

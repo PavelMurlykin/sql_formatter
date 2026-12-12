@@ -36,6 +36,11 @@ public sealed class EditorSqlFormatter
             // A clause/expression selection does not authorize new tokens at enclosing statement ends.
             var fragmentOptions = scoped.Rules.Catalog.TryGet("syntax.addSemicolons", out _)
                 ? scoped.With(rules: scoped.Rules.With("syntax.addSemicolons", RuleValue.FromBoolean(false))) : scoped;
+            // Token indexes must still correspond while extracting the selection.
+            // Apply grouping changes inside its mapped span below.
+            if (NativeRules.Get(fragmentOptions, "syntax.removeRedundantParentheses").Boolean)
+                fragmentOptions = fragmentOptions.With(rules: fragmentOptions.Rules.With("syntax.removeRedundantParentheses",
+                    RuleValue.FromBoolean(false)));
             var formatted = formatter.Format(source, fragmentOptions, new FormatRequest(), cancellationToken);
             if (!formatted.ParseSucceeded || formatted.Diagnostics.Any(d => d.Severity == FormatterDiagnosticSeverity.Error)) return Rejected(source, span);
             var before = Significant(original).ToArray();
