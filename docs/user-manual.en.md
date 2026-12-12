@@ -1456,6 +1456,14 @@ their separate normalization. Thresholds
 use `enabled/value` and a strict “shorter than” comparison. Existing profiles do not enable
 these changes automatically.
 
+In a build from the current source, `layout.parenthesesStyle=expandedToStatement`
+aligns multiline query clauses with the actual position of `SELECT`, including
+after `RETURN`. Nested `JOIN` and `APPLY` clauses align with their own `FROM`.
+A subquery must fit both the `layout.subqueryCompact` threshold (55 in ADIR_SQL_Main)
+and the available line width after any preceding text. A subquery exactly 55 characters
+long already expands. An internal comment also prevents compaction.
+A closing parenthesis on its own line aligns with the opening parenthesis.
+
 In VS 0.2.15 / SSMS 0.6.14 the profile also enables
 `syntax.removeOptionalBrackets=true` and `syntax.addSemicolons=true`. On
 **Formatting → Global → Basics → SQL syntax**, use **Remove optional square brackets**

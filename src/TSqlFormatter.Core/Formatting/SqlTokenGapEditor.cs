@@ -81,22 +81,18 @@ internal sealed class SqlTokenGapEditor
 
     public int GetLineIndent(int offset) => LineIndent(offset);
 
-    public int GetColumn(int offset)
-    {
-        var prefix = KeywordCasing.Apply(parsed.Source.Substring(0, offset),
-            edits.Values.Where(e => e.Span.EndOffset <= offset).OrderBy(e => e.Span.StartOffset).ToArray());
-        var start = prefix.LastIndexOfAny(new[] { '\r', '\n' }) + 1;
-        return prefix.Substring(start).Sum(c => c == '\t' ? options.Indent.Size : 1);
-    }
+    public int GetColumn(int offset) => LineIndent(offset, fullColumn: true);
 
     public void BeforeAtColumn(int offset, int column)
     {
         if (!indices.TryGetValue(offset, out var index) || index == 0) return;
         var left = tokens[index - 1];
-        if (IsComment(left) || IsComment(tokens[index])) return;
+        if (IsComment(tokens[index])) return;
         var start = left.Offset + left.Text.Length;
         var gap = parsed.Source.Substring(start, offset - start);
         if (!gap.All(char.IsWhiteSpace)) return;
+        // A trailing comment owns its line. Only change indentation after an existing break.
+        if (IsComment(left) && !gap.Contains('\n') && !gap.Contains('\r')) return;
         var newline = options.General.LineEnding switch
         { DocLineEnding.CrLf => "\r\n", DocLineEnding.Cr => "\r", _ => "\n" };
         edits[start] = new TextEdit(new SqlTextSpan(start, gap.Length), newline + new string(' ', Math.Max(0, column)));
@@ -167,7 +163,7 @@ internal sealed class SqlTokenGapEditor
         return indent.Column(baseIndent, options.Indent.Size);
     }
 
-    private int LineIndent(int offset)
+    private int LineIndent(int offset, bool fullColumn = false)
     {
         // Read the pending line backwards. Removed breaks must not hide a newly inline anchor.
         var chunks = new Stack<string>();
@@ -195,7 +191,7 @@ internal sealed class SqlTokenGapEditor
             foreach (var chunk in chunks)
                 foreach (var ch in chunk)
                 {
-                    if (ch is not (' ' or '\t')) return width;
+                    if (!fullColumn && ch is not (' ' or '\t')) return width;
                     width += ch == '\t' ? options.Indent.Size : 1;
                 }
             return width;
