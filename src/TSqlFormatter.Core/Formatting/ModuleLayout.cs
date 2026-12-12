@@ -49,7 +49,7 @@ internal static class ModuleLayout
                         lists.Apply(parts.Options, "routine.with", with.Offset, with.Offset);
                     }
                 }
-                var asKeyword = editor.FindLast(parts.AsStart, parts.BodyStart, Is("AS"));
+                var asKeyword = BodyAs(editor, parts);
                 if (asKeyword is not null)
                     Boundary(asKeyword.Offset, "routine.body.breakBeforeAs", "routine.body.asIndent", node.StartOffset);
                 if (parts.Body is not null)
@@ -109,7 +109,7 @@ internal static class ModuleLayout
             {
                 if (node is ProcedureStatementBodyBase routine && Parts(routine) is { } parts)
                 {
-                    var asKeyword = tokens.FindLast(parts.AsStart, parts.BodyStart, Is("AS"));
+                    var asKeyword = BodyAs(tokens, parts);
                     if (parts.Body is BeginEndBlockStatement { StatementList.Statements.Count: > 0 } block)
                         yield return new FragmentIndent(block.StatementList, block.StartOffset, Indent("routine.body.codeIndent"));
                     else if (routine.StatementList?.Statements.Count > 0)
@@ -150,6 +150,17 @@ internal static class ModuleLayout
         public int HeaderEnd { get; }
         public int AsStart { get; }
     }
+    private static TSqlParserToken? BodyAs(SqlTokenGapEditor editor, RoutineParts parts)
+    {
+        var keyword = editor.FindLast(parts.AsStart, parts.BodyStart, Is("AS"));
+        if (keyword is null) return null;
+        // ScriptDom may end the EXECUTE AS option at EXECUTE. A function can
+        // omit its body AS, leaving only the AS within the option.
+        var previous = editor.FindLast(parts.Name.StartOffset, keyword.Offset,
+            t => t.TokenType is not (TSqlTokenType.SingleLineComment or TSqlTokenType.MultilineComment));
+        return previous is not null && Is("EXECUTE")(previous) ? null : keyword;
+    }
+
     private static RoutineParts? Parts(ProcedureStatementBodyBase routine)
     {
         TSqlFragment? name = routine switch { FunctionStatementBody f => f.Name, ProcedureStatementBody p => p.ProcedureReference, _ => null };

@@ -97,11 +97,14 @@ public sealed class ScriptDomSqlFormatter : ISqlFormatter
                 : new FormatResult(source, false, false, diagnostics: diagnostics);
         }
 
-        // Structural docs can reindent embedded newlines inside a literal or quoted identifier.
-        // Preserve the whole source until such tokens have a token-aware rendering path.
+        // Structural docs can reindent newlines inside a token. Native document
+        // layout edits gaps and verifies the literal text again in SqlTokenSafety.
+        var tokenLayout = NativeRules.Get(options, "layout.listFirstItem").Choice != "inherit";
+        var canFormatAroundLiterals = tokenLayout && request.Scope == FormatScope.Document && SqlSyntaxPolicy.Enabled(options);
         if (parsed.Tokens.Any(token => token.TokenType is not
                 (TSqlTokenType.WhiteSpace or TSqlTokenType.EndOfFile
                     or TSqlTokenType.SingleLineComment or TSqlTokenType.MultilineComment)
+                && !(canFormatAroundLiterals && token.TokenType is (TSqlTokenType.AsciiStringLiteral or TSqlTokenType.UnicodeStringLiteral))
                 && token.Text.IndexOfAny(new[] { '\r', '\n' }) >= 0))
             return Unchanged(source, true);
 
@@ -124,7 +127,7 @@ public sealed class ScriptDomSqlFormatter : ISqlFormatter
         // Shared profile layout works directly on parser token gaps at every nesting level.
         // Avoid re-embedding opaque multiline text in structural docs on successive passes.
         // Literal space offsets use token gaps because Doc indentation is measured in levels.
-        var document = NativeRules.Get(options, "layout.listFirstItem").Choice != "inherit"
+        var document = tokenLayout
             || options.Rules.Overrides.Values.Any(v => v.Kind == RuleValueKind.Indent
                 && v.Indent.Style is "relativeSpaces" or "absoluteSpaces") ? new TextDoc(source)
             : new SqlDocBuilder(new ISqlFragmentDocBuilder[]

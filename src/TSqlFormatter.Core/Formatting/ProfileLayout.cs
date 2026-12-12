@@ -45,6 +45,8 @@ internal static class ProfileLayout
             var indent = NativeRules.Get(options, "layout.listIndent").Indent;
             var firstMode = Choice("listFirstItem");
             var fragments = Fragments(parsed).ToArray();
+            var protectedSpans = SqlSyntaxPolicy.ProtectedSpans(parsed, options);
+            var stackedQueryItems = new HashSet<int>();
             var pairIndices = parsed.Tokens.Where(t => t.TokenType == TSqlTokenType.LeftParenthesis)
                 .Select((t, i) => (t.Offset, Index: i)).ToDictionary(t => t.Offset, t => t.Index);
             foreach (var f in fragments)
@@ -54,6 +56,8 @@ internal static class ProfileLayout
                 {
                     case BeginEndBlockStatement block when firstMode != "inherit":
                         var blockAnchor = editor.GetLineIndent(block.StartOffset);
+                        if (expanded && editor.GetColumn(block.StartOffset) != blockAnchor)
+                            editor.BeforeAtColumn(block.StartOffset, blockAnchor);
                         foreach (var statement in block.StatementList.Statements)
                             editor.BeforeAtColumn(statement.StartOffset, blockAnchor + options.Indent.Size);
                         var endBlock = editor.FindLast(block.StartOffset, End(block), Is("END"));
@@ -131,6 +135,10 @@ internal static class ProfileLayout
                         break;
                     case ExecuteStatement execute when firstMode != "inherit" && execute.ExecuteSpecification?.ExecutableEntity is { Parameters.Count: > 0 } entity:
                         List(entity.Parameters.Cast<TSqlFragment>().ToArray(), execute.StartOffset, "always");
+                        break;
+                    case ExecuteAsClause clause when expanded:
+                        if (editor.Find(clause.StartOffset, End(clause), Is("EXECUTE")) is { } executeAs)
+                            editor.After(executeAs.Offset, "never", spaceMode: "insert");
                         break;
                     case UpdateSpecification u when firstMode != "inherit":
                         var set = editor.Find(u.StartOffset, u.SetClauses.FirstOrDefault()?.StartOffset ?? End(u), Is("SET"));
@@ -226,9 +234,13 @@ internal static class ProfileLayout
                         Case(expression);
                         break;
                     case CreateTableStatement t when Choice("parenthesesStyle") != "inherit" && t.Definition is { } definition:
-                        BracketList(t, definition.ColumnDefinitions.Cast<TSqlFragment>().Concat(definition.TableConstraints)
-                            .Concat(definition.Indexes).Concat(definition.SystemTimePeriod is { } period
-                                ? new TSqlFragment[] { period } : Array.Empty<TSqlFragment>()).OrderBy(f => f.StartOffset).ToArray(), t.StartOffset);
+                        Table(t, definition);
+                        break;
+                    case CreateTypeTableStatement t when expanded && t.Definition is { } definition:
+                        Table(t, definition);
+                        break;
+                    case DeclareTableVariableStatement t when expanded && t.Body?.Definition is { } definition:
+                        Table(t, definition);
                         break;
                     case ParenthesisExpression p when Choice("parenthesesStyle") != "inherit":
                         Parentheses(p, p.Expression);
@@ -310,24 +322,50 @@ internal static class ProfileLayout
                 if (items.Length == 0) return;
                 var stacked = force || mode == "always" || mode == "multiple" && items.Length > 1
                     || mode == "ifLong" && !FitsRange(anchor, End(items[items.Length - 1]), anchor);
+                if (expanded && stacked && queryList)
+                    stackedQueryItems.UnionWith(items.Select(item => item.StartOffset));
                 var previous = parsed.Tokens.LastOrDefault(t => t.Offset < items[0].StartOffset
                     && t.TokenType is not (TSqlTokenType.WhiteSpace or TSqlTokenType.EndOfFile));
-                var alignToSelect = expanded && queryList && stacked && !force && indent.Enabled;
+                var leading = stacked && !inlineSubsequent && NativeRules.Get(options, "stackedList.commaPlacement").Choice == "leading";
+                var alignToSelect = queryList && stacked && (expanded && indent.Enabled || force);
                 var listColumn = alignToSelect ? indent.Column(editor.GetColumn(anchor), options.Indent.Size) : 0;
+                if (alignToSelect && protectedSpans.Count > 0)
+                {
+                    // The directive pass will restore the original item. Align editable
+                    // lines to its column, allowing for the leading comma and space.
+                    var fixedIndex = Array.FindIndex(items, item => protectedSpans.Any(span =>
+                        item.StartOffset >= span.StartOffset && item.StartOffset < span.EndOffset));
+                    if (fixedIndex >= 0)
+                        listColumn = Math.Max(0, items[fixedIndex].StartColumn - 1 - (leading && fixedIndex > 0 ? 2 : 0));
+                }
                 editor.Before(items[0].StartOffset, stacked ? "always" : "never", stacked ? indent : null,
                     spaceMode: !stacked && previous?.Text == "(" ? "remove" : "inherit", anchorOffset: anchor);
                 if (alignToSelect) editor.BeforeAtColumn(items[0].StartOffset, listColumn);
-                if (force) editor.BeforeAtColumn(items[0].StartOffset, editor.GetColumn(anchor) + 7);
                 for (var i = 1; i < items.Length; i++)
                 {
                     var comma = editor.Find(End(items[i - 1]), items[i].StartOffset, t => t.Text == ",");
-                    if (comma is null) continue;
-                    var leading = stacked && !inlineSubsequent && NativeRules.Get(options, "stackedList.commaPlacement").Choice == "leading";
-                    editor.Before(comma.Offset, leading ? "always" : "never", leading ? indent : null, spaceMode: "remove", anchorOffset: anchor);
-                    editor.After(comma.Offset, stacked && !inlineSubsequent && !leading ? "always" : "never",
-                        stacked && !inlineSubsequent && !leading ? indent : null, "insert", anchor);
-                    if (force && leading) editor.BeforeAtColumn(comma.Offset, editor.GetColumn(anchor) + 7);
-                    if (alignToSelect && leading) editor.BeforeAtColumn(comma.Offset, listColumn);
+                    if (comma is null)
+                    {
+                        // SQL Server also accepts a table constraint without a separator.
+                        if (expanded && stacked && items[i] is ConstraintDefinition)
+                            editor.Before(items[i].StartOffset, "always", indent, anchorOffset: anchor);
+                        continue;
+                    }
+                    var commentAfterComma = expanded && stacked && !inlineSubsequent &&
+                        HasComment(parsed, comma.Offset, items[i].StartOffset);
+                    // A comma cannot cross a comment. If the first separator is
+                    // trailing, keep the same alignment for the remaining items.
+                    if (i == 1 && commentAfterComma) leading = false;
+                    var leadingHere = leading && !commentAfterComma;
+                    editor.Before(comma.Offset, leadingHere ? "always" : "never", leadingHere ? indent : null, spaceMode: "remove", anchorOffset: anchor);
+                    var breakAfter = stacked && !inlineSubsequent && !leadingHere;
+                    editor.After(comma.Offset, breakAfter ? "always" : "never", breakAfter ? indent : null, "insert", anchor);
+                    if (commentAfterComma)
+                    {
+                        var column = alignToSelect ? listColumn : indent.Column(editor.GetLineIndent(anchor), options.Indent.Size);
+                        editor.BeforeAtColumn(items[i].StartOffset, column + (leading ? 2 : 0));
+                    }
+                    else if (alignToSelect) editor.BeforeAtColumn(leadingHere ? comma.Offset : items[i].StartOffset, listColumn);
                 }
             }
             void Parentheses(TSqlFragment whole, TSqlFragment? content)
@@ -340,11 +378,14 @@ internal static class ProfileLayout
                 var threshold = Threshold(expanded && subquery ? "subqueryCompact" : "parenthesesCompact");
                 var previous = parsed.Tokens.LastOrDefault(t => t.Offset < open.Offset
                     && t.TokenType is not (TSqlTokenType.WhiteSpace or TSqlTokenType.EndOfFile));
-                if (expanded && previous is not null && (previous.Text != "(" || whole is ScalarSubquery))
+                // A parenthesized projection inherits its boundary from the list,
+                // including the very first item after SELECT or TOP.
+                var startsItem = stackedQueryItems.Contains(open.Offset);
+                if (expanded && !startsItem && previous is not null && (previous.Text != "(" || whole is ScalarSubquery))
                     editor.Before(open.Offset, "never", spaceMode: previous.Text == "(" ? "remove" : "insert");
                 var flat = expanded && (subquery || whole is InlineDerivedTable) ? Flat(parsed, whole) : Flat(parsed, content);
                 var compact = Choice("parenthesesStyle") == "compact" || threshold.Enabled && flat.Length < threshold.Value
-                    && (!expanded || !HasComment(parsed, open.Offset, close.Offset) && !TrailingComment(parsed, whole)
+                    && (!expanded || !ContainsNewline(flat) && !HasComment(parsed, open.Offset, close.Offset) && !TrailingComment(parsed, whole)
                         && editor.GetColumn(open.Offset) + flat.Length + (subquery || whole is InlineDerivedTable ? 0 : 2)
                             <= options.General.MaxLineWidth && !ContainsExpandedQuery(whole));
                 if (compact)
@@ -374,7 +415,7 @@ internal static class ProfileLayout
                         QueryBreak(open.Offset, previous.Offset, 1);
                     else if (expanded && whole is (QueryDerivedTable or InlineDerivedTable) && owner is not null)
                         QueryBreak(open.Offset, owner.StartOffset);
-                    else
+                    else if (!startsItem)
                         editor.Before(open.Offset, "always", Zero(), anchorOffset: expanded ? previous?.Offset ?? anchor : anchor);
                     editor.After(open.Offset, "always", indent, anchorOffset: open.Offset);
                     editor.Before(close.Offset, "always", Zero(), anchorOffset: open.Offset);
@@ -417,16 +458,30 @@ internal static class ProfileLayout
                 var end = editor.FindLast(expression.StartOffset, End(expression), Is("END"));
                 if (end is not null) editor.BeforeAtColumn(end.Offset, column);
             }
-            void BracketList(TSqlFragment whole, TSqlFragment[] items, int anchor, InlineDerivedTable? table = null)
+            void Table(TSqlStatement statement, TableDefinition definition)
+            {
+                var items = definition.ColumnDefinitions.Cast<TSqlFragment>().Concat(definition.TableConstraints)
+                    .Concat(definition.Indexes).Concat(definition.SystemTimePeriod is { } period
+                        ? new TSqlFragment[] { period } : Array.Empty<TSqlFragment>()).OrderBy(f => f.StartOffset).ToArray();
+                BracketList(statement, items, statement.StartOffset, tableDefinition: true);
+            }
+            void BracketList(TSqlFragment whole, TSqlFragment[] items, int anchor, InlineDerivedTable? table = null,
+                bool tableDefinition = false)
             {
                 if (items.Length == 0) return;
                 var open = editor.FindLast(whole.StartOffset, items[0].StartOffset, t => t.Text == "(");
                 var close = Closing(open, End(whole));
                 if (open is null || close is null) return;
                 var threshold = Threshold("parenthesesCompact");
-                var width = Flat(parsed, items[0].StartOffset, End(items[items.Length - 1])).Length;
+                var flat = Flat(parsed, items[0].StartOffset, End(items[items.Length - 1]));
+                var width = flat.Length;
                 var compact = Choice("parenthesesStyle") == "compact" || threshold.Enabled && width < threshold.Value
-                    && (!expanded || !HasComment(parsed, open.Offset, close.Offset));
+                    && (!expanded || !ContainsNewline(flat) && !HasComment(parsed, open.Offset, close.Offset));
+                // Joining only the gaps between columns would leave a split
+                // constraint or computed expression inside a half-compact table.
+                if (expanded && compact && tableDefinition &&
+                    items.Any(item => item.StartLine != item.ScriptTokenStream[item.LastTokenIndex].Line))
+                    compact = false;
                 if (whole is RowValue)
                 {
                     var previous = parsed.Tokens.LastOrDefault(t => t.Offset < open.Offset
@@ -534,6 +589,7 @@ internal static class ProfileLayout
                 if (key is null || keepMultiline.Any(offset => offset >= f.StartOffset && offset < End(f))) continue;
                 if (HasComment(parsed, f.StartOffset, End(f)) || TrailingComment(parsed, f)) continue;
                 var flat = Flat(parsed, f);
+                if (ContainsNewline(flat)) continue;
                 if (key == "function")
                 {
                     if (End(f) - f.StartOffset == flat.Length || f.StartOffset - LineStart(parsed.Source, f.StartOffset)
@@ -584,8 +640,24 @@ internal static class ProfileLayout
                 var group = new List<TSqlParserToken>();
                 foreach (var comment in comments)
                 {
-                    if (group.Count > 0 && LineNumber(parsed.Source, comment.Offset) != LineNumber(parsed.Source, group[group.Count - 1].Offset) + 1)
+                    var lineStart = LineStart(parsed.Source, comment.Offset);
+                    var gapStart = comment.Offset;
+                    while (gapStart > lineStart && parsed.Source[gapStart - 1] is ' ' or '\t') gapStart--;
+                    var standalone = gapStart == lineStart;
+                    var afterComma = !standalone && parsed.Source[gapStart - 1] == ',';
+                    if (group.Count > 0 && (standalone || afterComma || comment.Line != group[group.Count - 1].Line + 1))
                     { AlignComments(group); group.Clear(); }
+                    if (standalone)
+                    {
+                        if (lineStart == 0) Gap(0, comment.Offset, "");
+                        continue;
+                    }
+                    if (afterComma)
+                    {
+                        if (NativeRules.Get(options, "spacing.afterComma").Choice == "insert")
+                            Gap(gapStart, comment.Offset, " ");
+                        continue;
+                    }
                     group.Add(comment);
                 }
                 AlignComments(group);
@@ -594,43 +666,52 @@ internal static class ProfileLayout
 
             void Definitions(TSqlFragment[] definitions)
             {
-                var parts = definitions.Select(f => f switch
+                var parts = new List<(TSqlFragment Name, SqlTextSpan Type, TSqlFragment? Value, ColumnDefinition? Column)>();
+                foreach (var definition in definitions)
                 {
-                    DeclareVariableElement v => (Name: (TSqlFragment?)v.VariableName, Type: (TSqlFragment?)v.DataType, Value: (TSqlFragment?)v.Value),
-                    ColumnDefinition c => (Name: (TSqlFragment?)c.ColumnIdentifier, Type: (TSqlFragment?)c.DataType, Value: (TSqlFragment?)null),
-                    _ => (Name: (TSqlFragment?)null, Type: (TSqlFragment?)null, Value: (TSqlFragment?)null)
-                }).Where(p => p.Name is not null && p.Type is not null).ToArray();
-                if (parts.Length < 2 || parts.Select(p => LineNumber(parsed.Source, p.Name!.StartOffset)).Distinct().Count() != parts.Length) return;
-                var nameWidth = parts.Max(p => p.Name!.FragmentLength + (LeadingComma(p.Name.StartOffset) ? 2 : 0));
-                var typeWidth = parts.Max(p => p.Type!.FragmentLength);
-                var typeEnds = parts.ToDictionary(p => p.Type!.StartOffset, p =>
+                    if (definition is DeclareVariableElement { VariableName: { } name, DataType: { } variableType } v)
+                        parts.Add((name, new SqlTextSpan(variableType.StartOffset, variableType.FragmentLength), v.Value, null));
+                    if (definition is not ColumnDefinition { ColumnIdentifier: { } columnName } column) continue;
+                    if (column.DataType is { } type)
+                        parts.Add((columnName, new SqlTextSpan(type.StartOffset, type.FragmentLength), null, column));
+                    else if (column.ComputedColumnExpression is { } expression)
+                    {
+                        // AS occupies the type column, but the following expression is not a constraint.
+                        var keyword = parsed.Tokens.FirstOrDefault(t => t.Offset >= End(columnName)
+                            && t.Offset < expression.StartOffset && t.TokenType == TSqlTokenType.As);
+                        if (keyword is not null)
+                            parts.Add((columnName, new SqlTextSpan(keyword.Offset, keyword.Text.Length), null, null));
+                    }
+                }
+                if (parts.Count < 2 || parts.Select(p => p.Name.StartLine).Distinct().Count() != parts.Count) return;
+                var nameWidth = parts.Max(p => p.Name.StartColumn + p.Name.FragmentLength);
+                var typeWidth = parts.Max(p => p.Type.Length);
+                var alignTypes = definitions[0] is not ColumnDefinition || Flag("alignDdlTypes");
+                var typeEnds = parts.ToDictionary(p => p.Type.StartOffset, p =>
                 {
-                    var column = parsed.Source.Substring(LineStart(parsed.Source, p.Type!.StartOffset),
+                    var column = parsed.Source.Substring(LineStart(parsed.Source, p.Type.StartOffset),
                         p.Type.StartOffset - LineStart(parsed.Source, p.Type.StartOffset)).Sum(c => c == '\t' ? options.Indent.Size : 1);
-                    var gap = parsed.Source.Substring(End(p.Name!), p.Type.StartOffset - End(p.Name!));
-                    if (Flag("alignDdlTypes") && gap.All(c => c is ' ' or '\t'))
-                        column += nameWidth - p.Name!.FragmentLength - (LeadingComma(p.Name.StartOffset) ? 2 : 0) + 1
-                            - gap.Sum(c => c == '\t' ? options.Indent.Size : 1);
-                    return column + p.Type.FragmentLength;
+                    var gap = parsed.Source.Substring(End(p.Name), p.Type.StartOffset - End(p.Name));
+                    if (alignTypes && gap.All(c => c is ' ' or '\t')) column = nameWidth;
+                    return column + p.Type.Length;
                 });
                 var constraintColumn = typeEnds.Values.Max() + 1;
                 foreach (var p in parts)
                 {
-                    if (definitions[0] is not ColumnDefinition || Flag("alignDdlTypes"))
-                        Gap(End(p.Name!), p.Type!.StartOffset, new string(' ', nameWidth - p.Name!.FragmentLength - (LeadingComma(p.Name.StartOffset) ? 2 : 0) + 1));
-                    if (Flag("alignDdlConstraints") && definitions.FirstOrDefault(f => f.StartOffset == p.Name!.StartOffset) is ColumnDefinition column)
+                    if (alignTypes)
+                        Gap(End(p.Name), p.Type.StartOffset, new string(' ', nameWidth - p.Name.StartColumn - p.Name.FragmentLength + 1));
+                    if (Flag("alignDdlConstraints") && p.Column is { } column)
                     {
-                        var next = parsed.Tokens.FirstOrDefault(t => t.Offset >= End(p.Type!) && t.Offset < End(column)
+                        var next = parsed.Tokens.FirstOrDefault(t => t.Offset >= p.Type.EndOffset && t.Offset < End(column)
                             && t.TokenType is not (TSqlTokenType.WhiteSpace or TSqlTokenType.EndOfFile));
                         if (next is not null && next.TokenType is not (TSqlTokenType.SingleLineComment or TSqlTokenType.MultilineComment))
-                            Gap(End(p.Type!), next.Offset, new string(' ', constraintColumn - typeEnds[p.Type!.StartOffset]));
+                            Gap(p.Type.EndOffset, next.Offset, new string(' ', constraintColumn - typeEnds[p.Type.StartOffset]));
                     }
                     if (p.Value is null) continue;
-                    var equals = parsed.Tokens.FirstOrDefault(t => t.Offset >= End(p.Type!) && t.Offset < p.Value.StartOffset && t.Text == "=");
-                    if (equals is not null) Gap(End(p.Type!), equals.Offset, new string(' ', typeWidth - p.Type!.FragmentLength + 1));
+                    var equals = parsed.Tokens.FirstOrDefault(t => t.Offset >= p.Type.EndOffset && t.Offset < p.Value.StartOffset && t.Text == "=");
+                    if (equals is not null) Gap(p.Type.EndOffset, equals.Offset, new string(' ', typeWidth - p.Type.Length + 1));
                 }
             }
-            bool LeadingComma(int offset) => parsed.Source.Substring(LineStart(parsed.Source, offset), offset - LineStart(parsed.Source, offset)).Trim() == ",";
             void Gap(int start, int end, string replacement)
             {
                 var gap = parsed.Source.Substring(start, end - start);
@@ -640,12 +721,12 @@ internal static class ProfileLayout
             {
                 if (group.Count < 2) return;
                 var width = group.Max(t => t.Offset - LineStart(parsed.Source, t.Offset));
+                if (group.Any(t => width + t.Text.Length > options.General.MaxLineWidth)) return;
                 foreach (var t in group)
                 {
                     var lineStart = LineStart(parsed.Source, t.Offset);
                     var start = t.Offset;
                     while (start > lineStart && parsed.Source[start - 1] is ' ' or '\t') start--;
-                    if (width + t.Text.Length > options.General.MaxLineWidth) return;
                     Gap(start, t.Offset, new string(' ', width - (start - lineStart)));
                 }
             }
@@ -689,6 +770,7 @@ internal static class ProfileLayout
 
         string Whitespace(SqlParseResult parsed)
         {
+            if (parsed.Source.Length == 0) return parsed.Source;
             var edits = parsed.Tokens.Where(t => t.TokenType == TSqlTokenType.WhiteSpace)
                 .Select(t => new TextEdit(new SqlTextSpan(t.Offset, t.Text.Length), Regex.Replace(t.Text, @"\r\n|\r|\n", Newline(options))))
                 .Where(e => parsed.Source.Substring(e.Span.StartOffset, e.Span.Length) != e.NewText).ToArray();
@@ -761,6 +843,6 @@ internal static class ProfileLayout
     private static int LineStart(string text, int offset) => offset == 0 ? 0 : text.LastIndexOfAny(new[] { '\r', '\n' }, offset - 1) + 1;
     private static int LineIndent(string text, int offset, int size) => text.Substring(LineStart(text, offset), offset - LineStart(text, offset))
         .TakeWhile(c => c is ' ' or '\t').Sum(c => c == '\t' ? size : 1);
-    private static int LineNumber(string text, int offset) => text.Take(offset).Count(c => c == '\n');
+    private static bool ContainsNewline(string text) => text.IndexOf('\n') >= 0 || text.IndexOf('\r') >= 0;
     private static string Newline(FormattingOptions o) => o.General.LineEnding switch { DocLineEnding.CrLf => "\r\n", DocLineEnding.Cr => "\r", _ => "\n" };
 }
