@@ -20,6 +20,7 @@
   <ItemGroup>
     <Using Include="Xunit" />
     <None Include="parity-*.tsv" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\release\ADIR_SQL_Main.json" Link="ADIR_SQL_Main.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\TSqlFormatter.Core.Tests\SqlCompleteParity\corpus.tsv" Link="parity-inventory-corpus.tsv" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

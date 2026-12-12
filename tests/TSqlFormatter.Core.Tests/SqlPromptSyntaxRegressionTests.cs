@@ -11,6 +11,28 @@ public sealed class SqlPromptSyntaxRegressionTests
         File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "NativeProfiles", "ADIR_SQL_Main.json")));
 
     [Theory]
+    [InlineData("Schema.sql", "UQ_other", "dbo.trg_sample")] // NM0203, NM0961, NM0962, AM0291, RD0247, FL0308
+    [InlineData("Expressions.sql", "UNION ALL", "VARCHAR(12)")] // CS0942, RD0706
+    public void Adir_preserves_object_names_and_expression_contracts(string file, string first, string second)
+    {
+        var text = Format(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Adir", file)));
+        Assert.Contains(first, text);
+        Assert.Contains(second, text);
+    }
+
+    [Fact]
+    public void Adir_statement_boundaries_keep_both_branches_and_exact_identifier_spelling()
+    {
+        // FM0251, CV0201, NM0259 and CS0844. The "o" in the alias is Cyrillic.
+        var text = Format(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Adir", "Boundaries.sql")));
+        Assert.Contains("WITH ids", text);
+        Assert.Contains("c\u043ede", text);
+        Assert.Equal(3, text.Split("catch", StringSplitOptions.None).Length - 1);
+        Assert.Equal(2, text.Split("PRINT 'ok'", StringSplitOptions.None).Length - 1);
+        Assert.Contains("-- keep this branch", text);
+    }
+
+    [Theory]
     [InlineData("USE [WorkDb]", "USE WorkDb;")]
     [InlineData("SELECT [ItemId] FROM [WorkDb].[dbo].[Items]", "FROM WorkDb.dbo.Items;")]
     [InlineData("EXEC [WorkDb].[dbo].[ReadItems]", "EXEC WorkDb.dbo.ReadItems;")]
