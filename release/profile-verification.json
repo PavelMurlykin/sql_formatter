@@ -1,88 +1,92 @@
-﻿{
-    "date":  "2026-11-13",
-    "scope":  "Extracted-installer libraries: analysis/history, stage 10 environment/safety and stage 11 TSV/IN/INSERT/statistics; profile import, editor/store round trip, formatting, permitted casing/syntax edits, idempotence, identical outputs. Separate from installed-IDE UI validation.",
-    "profiles":  [
-                     {
-                         "file":  "ProfileA.json",
-                         "sha256":  "5a7ad3adca399496bba2d7f20f890c2e41e52c39e3474d3357591a56cd953dab"
-                     },
-                     {
-                         "file":  "ProfileB.json",
-                         "sha256":  "787f3e7ad6d38f267d54c1aa8cec3e7a6a5bf94f04900604871c305e8b5fc66e"
-                     },
-                     {
-                         "file":  "ProfileC.json",
-                         "sha256":  "c3e0322c1cfc8b18de89821deb881f6e92d867ba4c35c03b5ca050fef41a6e6b"
-                     }
-                 ],
-    "packages":  [
-                     {
-                         "host":  "VS2022",
-                         "file":  "TSqlFormatter.VS2022.vsix",
-                         "sha256":  "72273d088fa232ebe026092e9e1527941f298e73f0f062556053176acdbf38b2",
-                         "cases":  57,
-                         "architecture":  "x64",
-                         "result":  "passed",
-                         "identicalOutput":  true,
-                         "editorFeatures":  "passed: analysis settings/project overrides; unsaved close buffer; metadata; age/count retention; disabled history",
-                         "environmentSafety":  "passed: environment persistence/AND/PROD precedence/UNKNOWN/offline rules; legacy migration; independent DROP/TRUNCATE/unfiltered writes; positions; false positives; parse rejection",
-                         "queryResults":  {
-                                              "result":  "passed",
-                                              "profileCases":  9,
-                                              "identicalOutput":  true,
-                                              "features":  "quoted TSV; limits/rejections; numeric/text IN; INSERT headers/escaping/ISO dates/NULL; 1001-row batching; exact statistics/overflow"
-                                          }
-                     },
-                     {
-                         "host":  "VS2026",
-                         "file":  "TSqlFormatter.VS2026.vsix",
-                         "sha256":  "7d084b1abab7f0c5fcc87bb67654b8d41c6258b479a0422e9042b04857ff4ee6",
-                         "cases":  57,
-                         "architecture":  "x64",
-                         "result":  "passed",
-                         "identicalOutput":  true,
-                         "editorFeatures":  "passed: analysis settings/project overrides; unsaved close buffer; metadata; age/count retention; disabled history",
-                         "environmentSafety":  "passed: environment persistence/AND/PROD precedence/UNKNOWN/offline rules; legacy migration; independent DROP/TRUNCATE/unfiltered writes; positions; false positives; parse rejection",
-                         "queryResults":  {
-                                              "result":  "passed",
-                                              "profileCases":  9,
-                                              "identicalOutput":  true,
-                                              "features":  "quoted TSV; limits/rejections; numeric/text IN; INSERT headers/escaping/ISO dates/NULL; 1001-row batching; exact statistics/overflow"
-                                          }
-                     },
-                     {
-                         "host":  "SSMS20",
-                         "file":  "TSqlFormatter.SSMS20.vsix",
-                         "sha256":  "a2e803dbb9d1bda52bbaa009168886c1d564081ec4a18128b6c046c26c753cd8",
-                         "cases":  57,
-                         "architecture":  "x86",
-                         "result":  "passed",
-                         "identicalOutput":  true,
-                         "editorFeatures":  "passed: analysis settings/project overrides; unsaved close buffer; metadata; age/count retention; disabled history",
-                         "environmentSafety":  "passed: environment persistence/AND/PROD precedence/UNKNOWN/offline rules; legacy migration; independent DROP/TRUNCATE/unfiltered writes; positions; false positives; parse rejection",
-                         "queryResults":  {
-                                              "result":  "passed",
-                                              "profileCases":  9,
-                                              "identicalOutput":  true,
-                                              "features":  "quoted TSV; limits/rejections; numeric/text IN; INSERT headers/escaping/ISO dates/NULL; 1001-row batching; exact statistics/overflow"
-                                          }
-                     },
-                     {
-                         "host":  "SSMS22",
-                         "file":  "TSqlFormatter.SSMS22.vsix",
-                         "sha256":  "67550d8eb982e797e636aaf53825e738336737676867c05fc40e70c34ed8edc5",
-                         "cases":  57,
-                         "architecture":  "x64",
-                         "result":  "passed",
-                         "identicalOutput":  true,
-                         "editorFeatures":  "passed: analysis settings/project overrides; unsaved close buffer; metadata; age/count retention; disabled history",
-                         "environmentSafety":  "passed: environment persistence/AND/PROD precedence/UNKNOWN/offline rules; legacy migration; independent DROP/TRUNCATE/unfiltered writes; positions; false positives; parse rejection",
-                         "queryResults":  {
-                                              "result":  "passed",
-                                              "profileCases":  9,
-                                              "identicalOutput":  true,
-                                              "features":  "quoted TSV; limits/rejections; numeric/text IN; INSERT headers/escaping/ISO dates/NULL; 1001-row batching; exact statistics/overflow"
-                                          }
-                     }
-                 ]
+{
+  "date": "2026-12-13",
+  "scope": "Extracted-installer libraries: analysis/history, stage 10 environment/safety and stage 11 TSV/IN/INSERT/statistics; profile import, editor/store round trip, formatting, permitted casing/syntax edits, idempotence, identical outputs. Separate from installed-IDE UI validation.",
+  "profiles": [
+    {
+      "file": "ProfileA.json",
+      "sha256": "1fb2d9140b71e10428e213cc246fc6787cb112e04bebe216d9899713285ea5ab"
+    },
+    {
+      "file": "ProfileB.json",
+      "sha256": "787f3e7ad6d38f267d54c1aa8cec3e7a6a5bf94f04900604871c305e8b5fc66e"
+    },
+    {
+      "file": "ProfileC.json",
+      "sha256": "c3e0322c1cfc8b18de89821deb881f6e92d867ba4c35c03b5ca050fef41a6e6b"
+    }
+  ],
+  "packages": [
+    {
+      "host": "VS2022",
+      "file": "TSqlFormatter.VS2022.vsix",
+      "sha256": "68c6f570d0208295ebf941c44d0fadd38926a56b7a0ad88245a7bdb74227112f",
+      "cases": 57,
+      "architecture": "x64",
+      "result": "passed",
+      "identicalOutput": true,
+      "cliFileCases": 57,
+      "editorFeatures": "passed: analysis settings/project overrides; unsaved close buffer; metadata; age/count retention; disabled history",
+      "environmentSafety": "passed: environment persistence/AND/PROD precedence/UNKNOWN/offline rules; legacy migration; independent DROP/TRUNCATE/unfiltered writes; positions; false positives; parse rejection",
+      "queryResults": {
+        "result": "passed",
+        "profileCases": 9,
+        "identicalOutput": true,
+        "features": "quoted TSV; limits/rejections; numeric/text IN; INSERT headers/escaping/ISO dates/NULL; 1001-row batching; exact statistics/overflow"
+      }
+    },
+    {
+      "host": "VS2026",
+      "file": "TSqlFormatter.VS2026.vsix",
+      "sha256": "e0dd69ac9187cc88fd59c9a23a18045f0f47ee74b4241475808da13bd1f16a3e",
+      "cases": 57,
+      "architecture": "x64",
+      "result": "passed",
+      "identicalOutput": true,
+      "cliFileCases": 57,
+      "editorFeatures": "passed: analysis settings/project overrides; unsaved close buffer; metadata; age/count retention; disabled history",
+      "environmentSafety": "passed: environment persistence/AND/PROD precedence/UNKNOWN/offline rules; legacy migration; independent DROP/TRUNCATE/unfiltered writes; positions; false positives; parse rejection",
+      "queryResults": {
+        "result": "passed",
+        "profileCases": 9,
+        "identicalOutput": true,
+        "features": "quoted TSV; limits/rejections; numeric/text IN; INSERT headers/escaping/ISO dates/NULL; 1001-row batching; exact statistics/overflow"
+      }
+    },
+    {
+      "host": "SSMS20",
+      "file": "TSqlFormatter.SSMS20.vsix",
+      "sha256": "286db1f85f456a48523e85302ca811c973cd41cd42e99b95086152cade78eafd",
+      "cases": 57,
+      "architecture": "x86",
+      "result": "passed",
+      "identicalOutput": true,
+      "cliFileCases": 57,
+      "editorFeatures": "passed: analysis settings/project overrides; unsaved close buffer; metadata; age/count retention; disabled history",
+      "environmentSafety": "passed: environment persistence/AND/PROD precedence/UNKNOWN/offline rules; legacy migration; independent DROP/TRUNCATE/unfiltered writes; positions; false positives; parse rejection",
+      "queryResults": {
+        "result": "passed",
+        "profileCases": 9,
+        "identicalOutput": true,
+        "features": "quoted TSV; limits/rejections; numeric/text IN; INSERT headers/escaping/ISO dates/NULL; 1001-row batching; exact statistics/overflow"
+      }
+    },
+    {
+      "host": "SSMS22",
+      "file": "TSqlFormatter.SSMS22.vsix",
+      "sha256": "33d0ad04af0d11bd7ab2dcccae59f38987846de5fd2e7df6adad8459aa633777",
+      "cases": 57,
+      "architecture": "x64",
+      "result": "passed",
+      "identicalOutput": true,
+      "cliFileCases": 57,
+      "editorFeatures": "passed: analysis settings/project overrides; unsaved close buffer; metadata; age/count retention; disabled history",
+      "environmentSafety": "passed: environment persistence/AND/PROD precedence/UNKNOWN/offline rules; legacy migration; independent DROP/TRUNCATE/unfiltered writes; positions; false positives; parse rejection",
+      "queryResults": {
+        "result": "passed",
+        "profileCases": 9,
+        "identicalOutput": true,
+        "features": "quoted TSV; limits/rejections; numeric/text IN; INSERT headers/escaping/ISO dates/NULL; 1001-row batching; exact statistics/overflow"
+      }
+    }
+  ]
 }

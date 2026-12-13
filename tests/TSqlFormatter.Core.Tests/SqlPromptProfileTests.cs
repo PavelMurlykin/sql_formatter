@@ -23,7 +23,7 @@ public sealed class SqlPromptProfileTests
         Assert.Equal(160, Profile.General.MaxLineWidth);
         Assert.Equal("upper", Profile.Rules.Get("textCase.globalVariable").Choice);
         Assert.Equal(100, Profile.Rules.Get("layout.dmlCompact").Threshold.Value);
-        Assert.Equal(55, Profile.Rules.Get("layout.subqueryCompact").Threshold.Value);
+        Assert.Equal(160, Profile.Rules.Get("layout.subqueryCompact").Threshold.Value);
         Assert.Equal(78, Profile.Rules.Get("layout.caseCompact").Threshold.Value);
     }
 

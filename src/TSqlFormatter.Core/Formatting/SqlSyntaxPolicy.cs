@@ -132,6 +132,13 @@ internal static class SqlSyntaxPolicy
             if (allowedSpan is { } span && (token.Offset < span.StartOffset || token.Offset >= span.EndOffset)) continue;
             int start = left < 0 ? 0 : tokens[left].Offset + tokens[left].Text.Length;
             if (protectedSpans.Any(p => start < p.EndOffset && token.Offset >= p.StartOffset)) continue;
+            int after = i + 1;
+            while (after < tokens.Count && tokens[after].TokenType == TSqlTokenType.WhiteSpace) after++;
+            var last = i - 1;
+            while (last > left && tokens[last].TokenType == TSqlTokenType.WhiteSpace) last--;
+            // Moving or deleting this separator would join independent comment
+            // groups (CV0245), even when they are on different lines.
+            if (last > left && after < tokens.Count && Trivia(tokens[after])) continue;
             bool attachToBegin = false;
             if (left < 0 || tokens[left].TokenType is TSqlTokenType.Go or TSqlTokenType.Label
                 or TSqlTokenType.Begin or TSqlTokenType.Semicolon)
@@ -154,10 +161,6 @@ internal static class SqlSyntaxPolicy
             if (allowedSpan is { } boundary && start < boundary.StartOffset) continue;
             // ScriptDom assigns the separator in "statement\n;WITH" to the
             // preceding statement. Keep any intervening comments after it.
-            int after = i + 1;
-            while (after < tokens.Count && tokens[after].TokenType == TSqlTokenType.WhiteSpace) after++;
-            var last = i - 1;
-            while (last > left && tokens[last].TokenType == TSqlTokenType.WhiteSpace) last--;
             bool lineEnds = after == tokens.Count || tokens[after].TokenType == TSqlTokenType.EndOfFile
                 || tokens[after].Line > token.Line;
             var keepUntil = lineEnds || last == left ? tokens[last].Offset + tokens[last].Text.Length : token.Offset;

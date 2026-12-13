@@ -1,4 +1,8 @@
-param([string]$ReleaseDirectory = (Join-Path $PSScriptRoot '..\release'), [switch]$SkipBuild)
+param(
+    [string]$ReleaseDirectory = (Join-Path $PSScriptRoot '..\release'),
+    [switch]$SkipBuild,
+    [string]$Cli
+)
 
 $ErrorActionPreference = 'Stop'
 $repository = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
@@ -6,12 +10,13 @@ $release = [IO.Path]::GetFullPath($ReleaseDirectory)
 $project = Join-Path $repository 'tests\TSqlFormatter.ReleaseSmoke\TSqlFormatter.ReleaseSmoke.csproj'
 if (-not $SkipBuild) {
     foreach ($platform in @('AnyCPU', 'x86')) {
-        & dotnet build $project -c Release -p:Platform=$platform --no-restore
+        & dotnet build $project -c Release "-p:Platform=$platform" --no-restore
         if ($LASTEXITCODE -ne 0) { throw "Profile smoke build failed: $platform" }
     }
 }
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $profiles = @('ProfileA', 'ProfileB', 'ProfileC')
+if ($Cli) { $Cli = (Get-Item -LiteralPath $Cli).FullName }
 $baseline = @{}
 $queryResultBaseline = @{}
 $results = @()
@@ -35,6 +40,26 @@ foreach ($hostName in @('VS2022', 'VS2026', 'SSMS20', 'SSMS22')) {
     $log | Set-Content -LiteralPath (Join-Path $work 'verification.log') -Encoding UTF8
     $log | Write-Output
     if ($exitCode -ne 0) { throw "$hostName bundled profile verification failed. See $work" }
+    if ($Cli) {
+        # Isolate the CLI fixtures from repository settings. Use the same
+        # complete-file request and UTF-8 BOM as the .NET Framework harness.
+        Set-Content -LiteralPath "$output/input/.editorconfig" -Value 'root = true'
+        foreach ($name in $profiles) {
+            Copy-Item -LiteralPath "$release/$name.json" -Destination "$output/input/$name/.tsqlformatter.json"
+        }
+        & dotnet $Cli "$output/input" --write *> "$work/cli.log"
+        if ($LASTEXITCODE) { throw "$hostName CLI formatting failed. See $work/cli.log" }
+        $expectedFiles = @(Get-ChildItem -LiteralPath "$output/files" -Recurse -Filter '*.sql' -File)
+        if (!$expectedFiles.Count -or $expectedFiles.Count -ne @(Get-ChildItem -LiteralPath $output -Filter '*.sql' -File).Count) {
+            throw "$hostName incomplete file cases."
+        }
+        foreach ($expected in $expectedFiles) {
+            $actual = Join-Path "$output/input/$($expected.Directory.Name)" $expected.Name
+            if ((Get-FileHash -LiteralPath $expected.FullName).Hash -ne (Get-FileHash -LiteralPath $actual).Hash) {
+                throw "$hostName and CLI differ for $($expected.Directory.Name)/$($expected.Name). See $work"
+            }
+        }
+    }
     foreach ($file in Get-ChildItem -LiteralPath $output -Filter '*.sql') {
         $hash = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash
         if ($hostName -eq 'VS2022') { $baseline[$file.Name] = $hash }
@@ -55,6 +80,7 @@ foreach ($hostName in @('VS2022', 'VS2026', 'SSMS20', 'SSMS22')) {
         architecture = if ($hostName -eq 'SSMS20') { 'x86' } else { 'x64' }
         result = 'passed'
         identicalOutput = $true
+        cliFileCases = if ($Cli) { $expectedFiles.Count } else { 0 }
         editorFeatures = 'passed: analysis settings/project overrides; unsaved close buffer; metadata; age/count retention; disabled history'
         environmentSafety = 'passed: environment persistence/AND/PROD precedence/UNKNOWN/offline rules; legacy migration; independent DROP/TRUNCATE/unfiltered writes; positions; false positives; parse rejection'
         queryResults = [ordered]@{

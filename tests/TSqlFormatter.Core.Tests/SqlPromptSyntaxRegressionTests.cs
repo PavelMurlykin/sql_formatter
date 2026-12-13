@@ -55,6 +55,20 @@ public sealed class SqlPromptSyntaxRegressionTests
     }
 
     [Theory]
+    [InlineData("PRINT 'a'/* first */; -- second\nSELECT 2;")]
+    [InlineData("PRINT 'a' -- first\n; /* second */ SELECT 2;")]
+    [InlineData("/* first */; -- second\nSELECT 2;")]
+    public void Semicolon_keeps_independent_comment_groups_apart(string source)
+    {
+        var text = Format(source);
+        var first = text.IndexOf("first", StringComparison.Ordinal);
+        var second = text.IndexOf("second", StringComparison.Ordinal);
+        Assert.True(first >= 0 && second > first);
+        Assert.Contains(";", text[first..second]);
+        Assert.Equal(text, Format(text));
+    }
+
+    [Theory]
     [InlineData("BEGIN ;SELECT 1 END;", "SELECT 1;")]
     [InlineData("BEGIN;\n;THROW 50000, 'stop', 1; END;", "BEGIN;\r\n    THROW 50000")]
     [InlineData("BEGIN\n;THROW 50000, 'stop', 1; END;", "BEGIN;\r\n    THROW 50000")]

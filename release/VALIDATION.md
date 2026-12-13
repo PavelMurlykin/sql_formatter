@@ -1,6 +1,70 @@
-# Консолидированная поставка VS 0.2.15 / SSMS 0.6.14 — 2026-11-13
+# Проверка поставки ProfileA от 13 декабря 2026 года
 
-Текущие файлы в `release/` включают этапы **1–11**, в том числе TSV из буфера
+В `release/` находятся локальные preview-пакеты VS 2022 и 2026 **0.2.16**,
+SSMS 20 и 22 **0.6.15**, CLI **0.1.0-preview.9** для .NET 10 и три профиля.
+Сверены SHA-256 всех девяти файлов из [манифеста](release-manifest.json).
+[Инструкция по обновлению](README.ru.md) включает повторный импорт профиля.
+
+| Проверка | Результат |
+|---|---|
+| Сборка | `Build-Release.ps1 -SkipRestore` с установленным SDK 11.0.100 и локальными зависимостями. SDK 10 из `global.json` на машине отсутствовал. Целевые платформы сохранены. |
+| Автотесты | 1 677 проверок ядра, конфигурации и CLI, 150 golden-тестов. Пропущенных и упавших тестов нет. Пройдены тесты скрипта установки SSMS 20 и настроек на русском и английском в обеих темах. |
+| Четыре распакованных VSIX | Для каждого проверены три профиля, повторный импорт и сохранение, 57 сценариев форматирования, 9 сценариев обработки результатов и побайтное совпадение 57 полных файлов с CLI. [Машинный отчёт](profile-verification.json). |
+| CLI из nupkg | Локальная установка и проверка форматирования и анализа. Полный прогон проекта и 37 корректных примеров SQL 150 выполнен распакованным CLI с поставляемым JSON. |
+| ExternalAnalyzer 1.8.2928, SQL 150 | При штатных 530 правилах в копии 403 файлов после форматирования 0 ошибок и 0 предупреждений в каждом файле. Сверены 710 рекомендаций. Повторный запуск оставил все файлы без изменений. |
+
+### Установленная Visual Studio 2022
+
+В отдельном экспериментальном профиле VS 2022 проверены форматирование всего
+документа, выделения, отмена обеих правок и форматирование при сохранении.
+На файле синтетического проекта SSDT команда ExternalAnalyzer показала три замечания
+к регистру и одно к отсутствующему `GO`. После форматирования и сохранения
+в UTF-8 с BOM замечаний нет. С унаследованным `charset = utf-8` редактор
+снял BOM и ExternalAnalyzer сообщил об ошибочной кодировке. Для этого стиля
+используйте `charset = utf-8-bom` и `end_of_line = crlf` у `[*.sql]`.
+
+Проверка не включала установку VSIX в основной профиль. Запуск в установленных
+VS 2026, SSMS 20 и SSMS 22 не проверялся. Базы данных не развёртывались.
+
+### Ограничения внешнего набора
+
+Из 2 347 тестовых SQL ExternalAnalyzer полная проверка выполнена для 2 310.
+Для 8 исходников недоступен разбор, для 29 срабатывают исключения правил.
+Эти 37 проверок остались незавершёнными как до, так и после форматирования.
+По доступным результатам нет роста числа ошибок и предупреждений по правилу
+в отдельном файле. Отдельно проверены 37 корректных примеров SQL 150.
+Во всех 37 после форматирования 0 ошибок и 0 предупреждений.
+[Подробности проверки и причины ограничений](../docs/development/profile-a-linter-plan.ru.md).
+
+### English summary
+
+The **2026-12-13** preview includes VS **0.2.16**, SSMS **0.6.15** and CLI
+**0.1.0-preview.9**. All nine manifest hashes matched. The build used SDK
+11.0.100 with existing dependencies because the pinned .NET 10 SDK was unavailable.
+The CLI still targets .NET 10. All 1,677 core, configuration and CLI tests and
+150 golden tests passed. Each of the four extracted adapters produced byte-identical
+output to the CLI on 57 files across three profiles. Settings checks passed in
+both languages and themes.
+
+A separate installed VS 2022 test profile verified document and selection
+formatting, undo, format on save and the ExternalAnalyzer file command. Four findings
+cleared after formatting and saving with a UTF-8 BOM. Visual Studio can remove
+the BOM if `.editorconfig` specifies `charset = utf-8`. See the
+[installation guide](README.en.md). Installed VS 2026 and SSMS hosts were not tested.
+
+The packaged CLI and 530 active ExternalAnalyzer rules reported zero errors and warnings
+on each of 403 formatted project files. All 710 hints were reviewed. Of 2,347
+external test inputs, 2,310 completed. Eight parse failures and 29 rule failures
+remain incomplete. Separately, all 37 SQL 150 counterparts passed with zero
+errors and warnings. No database was deployed.
+
+---
+
+## Архив проверок предыдущих поставок
+
+## Консолидированная поставка VS 0.2.15 / SSMS 0.6.14 — 2026-11-13
+
+Файлы этой поставки включали этапы **1–11**, в том числе TSV из буфера
 обмена → IN/INSERT/статистика и исправленный предпросмотр. Реализация этапа 11 —
 коммит `d748473`; эта поставка закрывает локальную консолидацию и документацию
 этапа 12. Пакеты остаются локальными preview без публикации и цифровой подписи.
@@ -86,7 +150,7 @@ IN/INSERT/Undo/отмены/статистики без выполнения SQL
 
 ## English — current consolidated delivery
 
-The current **2026-11-13** delivery contains stages **1–11**: VS2022/VS2026
+The **2026-11-13** delivery contains stages **1–11**: VS2022/VS2026
 **0.2.15**, SSMS20/SSMS22 **0.6.14**, and repacked CLI **0.1.0-preview.8** with
 unchanged CLI behavior. Native profiles and the SSMS20 installer script are
 unchanged. This completes stage 12's local consolidation/documentation, without

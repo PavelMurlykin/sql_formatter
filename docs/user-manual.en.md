@@ -28,11 +28,11 @@ To use the parser in your C# project, add a reference to `src/TSqlFormatter.Core
 
 ## Local dotnet tool and CI examples
 
-The CLI packs as `TSqlFormatter.Tool` version `0.1.0-preview.8` with the `tsqlformat` command. Building needs a .NET 10 SDK and running needs a .NET 10 Runtime; a .NET 8 Runtime alone is insufficient. From the repository root, build and install into a Git-ignored directory (PowerShell):
+The CLI packs as `TSqlFormatter.Tool` version `0.1.0-preview.9` with the `tsqlformat` command. Building needs a .NET 10 SDK and running needs a .NET 10 Runtime; a .NET 8 Runtime alone is insufficient. From the repository root, build and install into a Git-ignored directory (PowerShell):
 
 ```powershell
 dotnet pack src/TSqlFormatter.Cli/TSqlFormatter.Cli.csproj -c Release -o release
-dotnet tool install TSqlFormatter.Tool --tool-path artifacts/tool-bin --source release --version 0.1.0-preview.8
+dotnet tool install TSqlFormatter.Tool --tool-path artifacts/tool-bin --source release --version 0.1.0-preview.9
 .\artifacts\tool-bin\tsqlformat.exe query.sql --check
 ```
 
@@ -44,7 +44,7 @@ The repository also has an active [GitHub Actions workflow](../.github/workflows
 
 ## Installers and local release
 
-Ready-made packages and profiles are in the repository-root `release/` directory: `TSqlFormatter.VS2022.vsix` and `TSqlFormatter.VS2026.vsix` version **0.2.15**, `TSqlFormatter.SSMS20.vsix` and `TSqlFormatter.SSMS22.vsix` version **0.6.14**, plus CLI `0.1.0-preview.8`. VS 2022 requires the 17.14 branch (x64); VS 2026 requires 18.x (x64); SSMS 20 is x86; SSMS 22 is x64. Running the extensions does not require the .NET 10 SDK.
+Ready-made packages and profiles are in the repository-root `release/` directory: `TSqlFormatter.VS2022.vsix` and `TSqlFormatter.VS2026.vsix` version **0.2.16**, `TSqlFormatter.SSMS20.vsix` and `TSqlFormatter.SSMS22.vsix` version **0.6.15**, plus CLI `0.1.0-preview.9`. VS 2022 requires the 17.14 branch (x64); VS 2026 requires 18.x (x64); SSMS 20 is x86; SSMS 22 is x64. Running the extensions does not require the .NET 10 SDK.
 
 Close the IDE before installation. For Visual Studio, open the corresponding VSIX. For SSMS 22, use the VSIX Installer from its installation directory. For SSMS 20, keep the VSIX beside `Install-SSMS20.ps1` and run `powershell -NoProfile -ExecutionPolicy Bypass -File .\Install-SSMS20.ps1` from that folder in an Administrator PowerShell. The script checks the generation and backs up an earlier installation when updating; the standard VSIX Installer does not work for this legacy shell. See the [installation guide](../release/README.en.md) for details and custom paths.
 
@@ -156,8 +156,8 @@ SSMS integration remains experimental. Tested generations, close scenarios and c
 
 ## VS and SSMS: environments and dangerous commands
 
-Stage 10 is included in the ready-made `release/` packages dated 2026-11-13:
-VS VSIX 0.2.15 / SSMS 0.6.14. Install the package matching your IDE generation
+Stage 10 is included in the ready-made `release/` packages dated 2026-12-13:
+VS VSIX 0.2.16 / SSMS 0.6.15. Install the package matching your IDE generation
 and restart the IDE; these features do not require a source build. Package
 contents and actual checks are recorded in [release validation](../release/VALIDATION.md).
 
@@ -208,8 +208,8 @@ appears in the dialog. Actual evidence and limits are in
 
 ## VS and SSMS: query results through the clipboard
 
-Stage 11 is included in the ready-made `release/` packages dated 2026-11-13:
-**VS 0.2.15 / SSMS 0.6.14**, stages 1–11. Install the VSIX for your IDE generation
+Stage 11 is included in the ready-made `release/` packages dated 2026-12-13:
+**VS 0.2.16 / SSMS 0.6.15**, stages 1–11. Install the VSIX for your IDE generation
 and restart the IDE; use the bundled installer script for SSMS20. A source build
 is unnecessary. [Package validation](../release/VALIDATION.md) is separate from
 [the VS2022 implementation check](development/stage-11-validation.md).
@@ -308,7 +308,7 @@ Both selectors list built-in styles and user profiles. Selecting one loads it in
 
 **Import profile…** accepts native JSON v1/v2 up to 1 MiB, including all rules/alignment, and suggests the file name as the profile name. Click **Save** after each import. **Export profile…** writes the current JSON snapshot immediately, prompting before overwriting; closing the window does not undo that file. SQL Complete/SQL Prompt XML/style files are not imported directly. User profiles are stored in per-user IDE settings; export `.tsqlformatter.json` beside SQL for the CLI. User profile names are not `--profile` IDs.
 
-This interface ships in VS **0.2.15** and SSMS **0.6.14** packages. Shared WinForms editor scenarios cover Russian/English and light/dark themes; this is separate from installed Visual Studio validation. See [UI validation](settings-ui-validation.md).
+This interface ships in VS **0.2.16** and SSMS **0.6.15** packages. Shared WinForms editor scenarios cover Russian/English and light/dark themes; this is separate from installed Visual Studio validation. See [UI validation](settings-ui-validation.md).
 
 ## ProfileB and ProfileC working profiles from SQL Complete
 
@@ -1438,7 +1438,7 @@ When parsing fails, `BuildDocument` also returns the unchanged source. You can r
 
 ### SQL Prompt ProfileA working profile
 
-`examples/profiles/ProfileA.json` is an importable native JSON v2 profile mapped from
+`release/ProfileA.json` is an importable native JSON v2 profile mapped from
 both SQL Prompt exports and 16 settings screenshots. Install the new VSIX build, open
 **SQL Formatter → Settings… → General → Import profile…**, select the file, save the profile as
 `ProfileA`, select it as the active profile and click **Save**. The nearest
@@ -1456,13 +1456,14 @@ their separate normalization. Thresholds
 use `enabled/value` and a strict “shorter than” comparison. Existing profiles do not enable
 these changes automatically.
 
-In a build from the current source, `layout.parenthesesStyle=expandedToStatement`
+The `layout.parenthesesStyle=expandedToStatement` option
 aligns multiline query clauses with the actual position of `SELECT`, including
 after `RETURN`. Nested `JOIN` and `APPLY` clauses align with their own `FROM`.
-A subquery must fit both the `layout.subqueryCompact` threshold (55 in ProfileA)
-and the available line width after any preceding text. A subquery exactly 55 characters
+A subquery must fit both the `layout.subqueryCompact` threshold (160 in ProfileA)
+and the available line width after any preceding text. A subquery exactly 160 characters
 long already expands. An internal comment also prevents compaction.
-A closing parenthesis on its own line aligns with the opening parenthesis.
+The `layout.parenthesesCompact` threshold remains 120. A closing parenthesis
+on its own line aligns with the opening parenthesis.
 
 In this build, ProfileA also uses `layout.listIndent` after `SELECT TOP`
 and `SELECT DISTINCT`. A leading comma stays on the same line as the opening
@@ -1482,7 +1483,7 @@ meets both conditions. Selection and current-statement formatting leave document
 containing such literals unchanged. A multiline quoted identifier still prevents
 formatting of the whole document.
 
-In VS 0.2.15 / SSMS 0.6.14 the profile also enables
+In VS 0.2.16 / SSMS 0.6.15 the profile also enables
 `syntax.removeOptionalBrackets=true` and `syntax.addSemicolons=true`. On
 **Formatting → Global → Basics → SQL syntax**, use **Remove optional square brackets**
 and **Terminate statements with semicolons**. For example, `USE [WorkDb]` becomes
@@ -1494,8 +1495,8 @@ enabled independently.
 After bracket removal, the selected identifier/alias casing applies;
 ProfileA preserves the original name casing.
 
-Builds from the current source add two settings to the same section. Both are off
-by default and enabled in `examples/profiles/ProfileA.json`.
+The same section includes two more settings. Both are off by default and
+are enabled in `release/ProfileA.json`.
 
 - **End SQL files with GO** (`syntax.addFinalGo`). Whole-file formatting of a
   `.sql` file in the editor, VS format on save and CLI file input use a final
@@ -1515,8 +1516,9 @@ by default and enabled in `examples/profiles/ProfileA.json`.
   left of a multiplication. Parentheses enclosing comments stay in place.
   Reparsing checks the tokens and expression structure.
 
-In the new build, `syntax.addSemicolons` attaches a separator before `WITH` to
+The `syntax.addSemicolons` option attaches a separator before `WITH` to
 the preceding statement and keeps a required separator before `THROW`.
+When comments appear on both sides of `;`, the separator stays between them.
 The formatter retains square brackets around `[catch]`, `[try]`, `[throw]` and
 names mixing Latin and Cyrillic letters. If RD0249 remains, check the declaration
 and references before renaming the identifier.
@@ -1527,24 +1529,27 @@ Find this setting in the IF section of the Blocks and variables page; `inherit` 
 `code.if.breakAfterElse`, while `always` wraps IF. Formatting an expression or WHERE
 selection does not terminate its enclosing statement outside the selection.
 
-Use **release/ProfileA.json** with VS 0.2.15, SSMS 0.6.14 and CLI 0.1.0-preview.8.
-These versions do not recognize the two new keys. For a build from the current
-source, use **examples/profiles/ProfileA.json**. After installing the VSIX,
-import the matching JSON again, replace the profile with the same name, select
-it as active and click **Save**. Update any nearby `.tsqlformatter.json` as well.
-It takes precedence over the IDE profile.
+Use **release/ProfileA.json** with VS 0.2.16, SSMS 0.6.15 and CLI 0.1.0-preview.9.
+Upgrade the extension or CLI before importing. Earlier versions do not recognize
+`syntax.addFinalGo` and `syntax.removeRedundantParentheses`. Reimport the JSON,
+replace the saved profile with the same name, select it as active and click
+**Save**. Update any project `.tsqlformatter.json` as well. Its settings take
+precedence over the IDE profile.
+
+If ExternalAnalyzer requires UTF-8 with a BOM, set `charset = utf-8-bom` and
+`end_of_line = crlf` in the `[*.sql]` section of `.editorconfig`.
+With `charset = utf-8`, Visual Studio can remove the BOM on save.
+Save the document before running the ExternalAnalyzer file check.
 
 The profile preserves `-- SQL Prompt formatting off/on` regions. If the first SELECT
-list item is protected, builds from the current source use its position to indent
+list item is protected, the formatter uses its position to indent
 the other items. Object and user-defined type casing is preserved. Casing cannot be
 resolved from database definitions. Complex constructs and multiline comment patterns
 can differ from SQL Prompt.
 See the [settings mapping and comparison command](sql-prompt-profile-a-profile.md) and
 [audit of files changed in Git during 2026](sql-prompt-profile-a-validation.md).
 
-For the refined profile audited against Functions/Tables/Triggers/Types/Views, install
-Visual Studio VSIX 0.2.15 or SSMS VSIX 0.6.14 and import the JSON again: previously saved
-user profiles do not update automatically. `layout.functionParameters` independently
+Saved profiles do not update automatically. `layout.functionParameters` independently
 controls CREATE/ALTER FUNCTION parameters: `inherit` keeps the shared `routine.parameters`
 rules, `always` wraps the list, `never` keeps it inline, `multiple` wraps multiple
 parameters, and `ifLong` wraps when the entire header exceeds the line width or the

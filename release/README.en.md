@@ -1,13 +1,13 @@
 # Installing T-SQL Formatter
 
-Local build dated 2026-11-13. Choose the package for your IDE:
+Local build dated 2026-12-13. Choose the package for your IDE:
 
 | IDE | File | Extension version |
 | --- | --- | --- |
-| Visual Studio 2022 17.14.x, x64 | `TSqlFormatter.VS2022.vsix` | 0.2.15 |
-| Visual Studio 2026 18.x, x64 | `TSqlFormatter.VS2026.vsix` | 0.2.15 |
-| SSMS 20.x, x86 | `TSqlFormatter.SSMS20.vsix` + `Install-SSMS20.ps1` | 0.6.14 |
-| SSMS 22.x, x64 | `TSqlFormatter.SSMS22.vsix` | 0.6.14 |
+| Visual Studio 2022 17.14.x, x64 | `TSqlFormatter.VS2022.vsix` | 0.2.16 |
+| Visual Studio 2026 18.x, x64 | `TSqlFormatter.VS2026.vsix` | 0.2.16 |
+| SSMS 20.x, x86 | `TSqlFormatter.SSMS20.vsix` + `Install-SSMS20.ps1` | 0.6.15 |
+| SSMS 22.x, x64 | `TSqlFormatter.SSMS22.vsix` | 0.6.15 |
 
 The ready-made extensions do not require the .NET 10 SDK. They target .NET Framework 4.7.2 and bundle the formatting dependencies. Update a VS 2022 version earlier than 17.14 to the 17.14 branch.
 
@@ -165,12 +165,18 @@ Open **SQL Formatter → Settings… → General** (in Visual Studio open **Exte
 
 On **Formatting**, the tree contains four bold groups and twelve pages at one child level. Edit details on the right; search narrows pages and their parameter sections.
 
-This build's **ProfileA** removes optional square brackets, terminates statements
-with `;` and aligns `ELSE IF` chains. After updating the VSIX, import
-`ProfileA.json` again, replace the saved copy with the same name, select it as
-active and click **Save**. Find the new rules under
-**Formatting → Global → Basics → SQL syntax**; required brackets are retained.
+Update the VSIX or CLI to the version in this delivery before importing
+**ProfileA**. The profile enables `syntax.addFinalGo` for complete files
+and `syntax.removeRedundantParentheses` for supported expressions.
+Older versions do not recognize these keys. The subquery threshold has
+increased to 160. The parentheses threshold remains 120.
+
+Import `ProfileA.json` again, replace the saved copy with the same name,
+select it as active and click **Save**. Find the rules under
+**Formatting → Global → Basics → SQL syntax**. If the project requires UTF-8
+with a BOM, check for `charset = utf-8-bom` and `end_of_line = crlf` in the
+`[*.sql]` section of `.editorconfig`. The CLI preserves the presence or absence of a BOM.
 
 The nearest `.tsqlformatter.json` overrides the selected IDE profile. For project settings, copy one JSON under that name beside your SQL files, backing up existing configuration first. Third-party XML/style files are not imported directly. The converted settings contain documented approximations and do not promise identical SQL Prompt/SQL Complete output.
 
-[Validation results](VALIDATION.md), [English manual](../docs/user-manual.en.md), [русская инструкция установки](README.ru.md). `release-manifest.json` records installer/profile SHA-256 values; `profile-verification.json` records automated profile checks. The additional CLI package requires the .NET 10 Runtime.
+[Validation results](VALIDATION.md), [English manual](../docs/user-manual.en.md), [русская инструкция установки](README.ru.md). `release-manifest.json` records installer/profile SHA-256 values; `profile-verification.json` records automated profile checks. The CLI package `TSqlFormatter.Tool.0.1.0-preview.9.nupkg` requires the .NET 10 Runtime.

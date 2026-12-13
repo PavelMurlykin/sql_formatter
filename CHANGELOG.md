@@ -3,6 +3,20 @@
 This repository has no published stable release. The entries below describe
 locally built preview packages; version numbers belong to separate adapters.
 
+## ProfileA and ExternalAnalyzer — 2026-12-13
+
+- Updated VS 2022 and 2026 to **0.2.16**, SSMS 20 and 22 to **0.6.15**, and
+  the .NET 10 CLI to **0.1.0-preview.9**. Upgrade before reimporting the
+  JSON or updating a project configuration.
+- ProfileA now uses a subquery threshold of 160 and keeps 120 for
+  parentheses. It adds a final `GO` for complete files and removes redundant
+  parentheses in supported defaults and window expressions.
+- Fixed alignment for query clauses, lists, comments and DDL. Keep separate
+  comment groups apart when normalizing statement terminators.
+- Added ExternalAnalyzer verification, hint review checks, SQL 150 controls and
+  byte comparisons between CLI and all four adapter builds.
+  See [validation results](release/VALIDATION.md).
+
 ## Consolidated local delivery of stages 1–11 (stage 12) — 2026-11-13
 
 - Updated all four `release/` installers: VS2022/VS2026 **0.2.15** and SSMS20/
