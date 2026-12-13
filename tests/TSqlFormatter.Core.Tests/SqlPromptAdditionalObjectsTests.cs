@@ -286,8 +286,20 @@ public sealed class SqlPromptAdditionalObjectsTests
     [Fact]
     public void Nested_boolean_groups_keep_their_own_closing_lines_around_a_long_subquery()
     {
-        var text = Verify("SELECT id FROM dbo.items WHERE flag = 1 AND (@id = id OR EXISTS "
-            + "(SELECT 1 FROM dbo.staging AS s WHERE s.id = id AND s.is_active = 1));");
+        const string prefix = "SELECT id FROM dbo.items WHERE flag = 1 AND (@id = id OR EXISTS ";
+        const string shortQuery = "(SELECT 1 FROM dbo.staging AS s WHERE s.id = id AND s.is_active = 1));";
+        Assert.Contains("AND (@id = id OR EXISTS " + shortQuery, Verify(prefix + shortQuery));
+
+        var narrow = Profile.With(rules: Profile.Rules.With("layout.subqueryCompact",
+            RuleValue.FromThreshold(new ThresholdRule(true, 55))));
+        AssertExpanded(Verify(prefix + shortQuery, narrow));
+        AssertExpanded(Verify(prefix + "(SELECT 1 FROM dbo.staging AS s WHERE s.id = id AND s.is_active = 1 "
+            + "AND s.source_system_id = @source_system_id AND s.valid_from <= @effective_date "
+            + "AND s.valid_to > @effective_date));"));
+    }
+
+    private static void AssertExpanded(string text)
+    {
         Assert.Contains("AND\n    (\n        @id = id\n        OR EXISTS\n        (\n            SELECT", text);
         Assert.Contains("\n        )\n    );", text);
     }

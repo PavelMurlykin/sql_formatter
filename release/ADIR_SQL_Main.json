@@ -35,6 +35,8 @@
   "rules": {
     "syntax.removeOptionalBrackets": true,
     "syntax.addSemicolons": true,
+    "syntax.addFinalGo": true,
+    "syntax.removeRedundantParentheses": true,
     "textCase.keyword": "upper",
     "textCase.builtin": "upper",
     "textCase.dataType": "upper",
@@ -80,7 +82,7 @@
     },
     "layout.subqueryCompact": {
       "enabled": true,
-      "value": 55
+      "value": 160
     },
     "layout.parenthesesStyle": "expandedToStatement",
     "layout.functionArguments": "ifLong",

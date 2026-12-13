@@ -85,7 +85,13 @@ internal static class Program
                 if (name != "ADIR_SQL_Main") Require(options.Rules.Overrides.Count == 573, name + ": rules missing");
                 else Require(options.Rules.Get("syntax.removeOptionalBrackets").Boolean
                     && options.Rules.Get("syntax.addSemicolons").Boolean
+                    && options.Rules.Get("syntax.addFinalGo").Boolean
+                    && options.Rules.Get("syntax.removeRedundantParentheses").Boolean
+                    && options.Rules.Get("layout.subqueryCompact").Threshold.Value == 160
+                    && options.Rules.Get("layout.parenthesesCompact").Threshold.Value == 120
                     && options.Rules.Get("code.if.breakAfterElseIf").Choice == "never", name + ": syntax/ELSE IF policies missing");
+                var input = Directory.CreateDirectory(Path.Combine(output, "input", name)).FullName;
+                var expected = Directory.CreateDirectory(Path.Combine(output, "files", name)).FullName;
                 for (int index = 0; index < Sources.Length; index++)
                 {
                     string source = Sources[index];
@@ -97,6 +103,17 @@ internal static class Program
                     var after = parser.Parse(result.Text, SqlDialectVersion.Auto);
                     Require(after.ParseSucceeded && SqlTokenSafety.PreservesTokens(before, after, restored), name + ": unexpected token edits " + index);
                     File.WriteAllText(Path.Combine(output, name + "-" + index + ".sql"), result.Text, new UTF8Encoding(false));
+                    var file = index + ".sql";
+                    var request = FormatRequest.ForFile(file);
+                    var formatted = formatter.Format(source, restored, request);
+                    Require(formatted.ParseSucceeded && !formatted.Diagnostics.Any(d => d.Severity == FormatterDiagnosticSeverity.Error),
+                        name + ": file format failed " + index);
+                    Require(formatted.Text == formatter.Format(formatted.Text, restored, request).Text,
+                        name + ": unstable file " + index);
+                    if (name == "ADIR_SQL_Main")
+                        Require(formatted.Text.EndsWith("GO\r\n", StringComparison.Ordinal), name + ": missing GO in " + index);
+                    File.WriteAllText(Path.Combine(input, file), source, new UTF8Encoding(true));
+                    File.WriteAllText(Path.Combine(expected, file), formatted.Text, new UTF8Encoding(true));
                 }
                 Console.WriteLine(name + ": import, settings/store round trip, " + Sources.Length + " SQL cases, token safety and idempotence passed.");
             }

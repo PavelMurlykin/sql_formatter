@@ -1,19 +1,26 @@
 # ADIR_SQL_Main: профиль SQL Prompt
 
-Готовый файл: [`examples/profiles/ADIR_SQL_Main.json`](../examples/profiles/ADIR_SQL_Main.json).
+Готовый файл: [`release/ADIR_SQL_Main.json`](../release/ADIR_SQL_Main.json).
 Это конфигурация нашего расширения в формате JSON v2, подготовленная по двум экспортам
 ADIR_SQL_Main и всем 16 скриншотам из `.codex-remote-attachments/sql_prompt`.
 Импортировать нужно этот JSON; непосредственный импорт `.sqlpromptstylev2` или исходного
 JSON SQL Prompt не добавлялся.
 
-Установите собранный VSIX для своей IDE. Откройте **SQL Formatter → Профили → Импорт JSON…**,
-выберите файл, затем **Сохранить профиль** с именем `ADIR_SQL_Main`. При необходимости
-нажмите **Использовать по умолчанию** и подтвердите **OK**. Ближайшая конфигурация проекта
-`.tsqlformatter.json` имеет приоритет: её нужно согласовать с выбранным стилем.
+Установите VSIX для своей IDE. Откройте **SQL Formatter → Настройки… → Общие →
+Импорт профиля…**, выберите файл, сохраните профиль как `ADIR_SQL_Main`.
+Выберите его активным и нажмите **Сохранить**. Ближайшая конфигурация проекта
+`.tsqlformatter.json` имеет приоритет над выбранным стилем.
 Для проекта этот же JSON можно сохранить как `.tsqlformatter.json`.
 
 Профиль использует CRLF и завершающий перевод строки для файлов Windows. Эти два параметра
 выбраны для проекта; они не являются полями экспортированного стиля SQL Prompt.
+
+В поставке от 13 декабря 2026 года порог подзапросов увеличен с 55 до 160
+по [результатам проверки TeamTools](development/adir-linter-plan.ru.md).
+Учитывается доступная ширина строки. Порог скобок остался равен 120.
+Включены `syntax.addFinalGo` для целых SQL-файлов и `syntax.removeRedundantParentheses`
+для поддерживаемых выражений. Перед повторным импортом обновите VSIX или CLI.
+[Подробности и ограничения](user-manual.ru.md).
 
 ## Соответствие исходным настройкам
 
@@ -23,7 +30,7 @@ JSON SQL Prompt не добавлялся.
 | 2. Lists | Первый элемент на новой строке при нескольких элементах; ведущие запятые с пробелом; отступ списка; выравнивание комментариев | `layout.listFirstItem`, `layout.listIndent`, `stackedList.*`, `layout.alignListComments` |
 | 3. Parentheses | Скобки от начала оператора, отступ содержимого, сворачивание короткого содержимого до 120 | `layout.parenthesesStyle`, `layout.parenthesesCompact` |
 | 4. Casing | Верхний регистр ключевых слов, встроенных функций/типов, системных переменных | `textCase.keyword/builtin/dataType/globalVariable`; локальные переменные, объекты и псевдонимы сохраняются |
-| 5. DML | Сворачивание DML до 100 и подзапросов до 55; перенос после DISTINCT/TOP; FROM/WHERE рядом с первым выражением; вертикальные GROUP/ORDER при нескольких выражениях | `layout.dmlCompact`, `layout.subqueryCompact`, `layout.newLineAfterTop`, `layout.listFirstItem` |
+| 5. DML | Сворачивание DML до 100 и подзапросов короче 160 (в исходном стиле 55); перенос после DISTINCT/TOP; FROM/WHERE рядом с первым выражением; вертикальные GROUP/ORDER при нескольких выражениях | `layout.dmlCompact`, `layout.subqueryCompact`, `layout.newLineAfterTop`, `layout.listFirstItem` |
 | 6. DDL | Параметры процедуры с новой строки, выравнивание типов/значений, короткие объявления и CREATE TABLE до 55 | `routine.parameters.*`, `layout.alignDdlTypes`, `layout.alignDdlConstraints`, `layout.alignDeclarationValues`, `layout.ddlCompact`; параметры функций — отдельно `layout.functionParameters` |
 | 7. Control flow | BEGIN/END на отдельных строках, отступ содержимого, без сворачивания IF/WHILE/TRY | `code.*`, общие правила `layout.listFirstItem` для хранимого кода |
 | 8. CTE | Имя рядом с WITH, AS рядом с именем; списки колонок и тело со скобками/отступами; короткое содержимое сворачивается | `select.cte.*`, `layout.parenthesesStyle`, `layout.parenthesesCompact` |

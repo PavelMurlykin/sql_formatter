@@ -48,7 +48,7 @@ try {
     }
     Copy-Item -LiteralPath 'scripts\Install-SSMS20.ps1' -Destination $release
     $deliverables += [ordered]@{ file = 'Install-SSMS20.ps1'; kind = 'SSMS20-installer' }
-    & (Join-Path $PSScriptRoot 'Verify-ReleaseProfiles.ps1') -ReleaseDirectory $release
+    & (Join-Path $PSScriptRoot 'Verify-ReleaseProfiles.ps1') -ReleaseDirectory $release -Cli 'src/TSqlFormatter.Cli/bin/Release/net10.0/TSqlFormatter.Cli.dll'
     & (Join-Path $PSScriptRoot 'Verify-SettingsUi.ps1') -SkipRestore
     if ($LASTEXITCODE -ne 0) { throw 'Settings UI verification failed.' }
 

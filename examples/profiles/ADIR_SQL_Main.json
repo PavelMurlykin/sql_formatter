@@ -82,7 +82,7 @@
     },
     "layout.subqueryCompact": {
       "enabled": true,
-      "value": 55
+      "value": 160
     },
     "layout.parenthesesStyle": "expandedToStatement",
     "layout.functionArguments": "ifLong",
