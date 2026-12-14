@@ -1,5 +1,6 @@
 tests/TSqlFormatter.Core.Tests/SqlCompleteParity/*.tsv text eol=lf
 tests/TSqlFormatter.Core.Tests/ProfileA/*.sql text eol=crlf
+tests/TSqlFormatter.Core.Tests/SingleLine/**/*.sql text eol=crlf
 
 # Keep shipped bytes stable across checkouts: release-manifest.json hashes them.
 release/*.vsix binary
