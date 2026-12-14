@@ -56,17 +56,24 @@ public sealed class SettingsPresentation
     public string SectionId(SettingsField field)
     {
         string key = GroupId(field);
+        if (key is "layout.concatSingleLine" or "layout.windowFunctionSingleLine") return "singleLineFunctions";
         int dot = key.LastIndexOf('.');
         return dot < 0 ? key : key.Substring(0, dot);
     }
     public string SectionTitle(SettingsField field) => string.Join(" · ", SectionId(field).Split('.').Select(Word));
+    public string? SectionHelp(string sectionId) => sectionId == "singleLineFunctions"
+        ? Text("Режим логирования относится к CONCAT с ERROR_MESSAGE() внутри CATCH. Для оконных функций учитывается весь вызов вместе с OVER. "
+            + "Одна строка может превышать заданную ширину. В этой сборке выбор сохраняется, но пока не влияет на переносы.",
+            "Error logging covers CONCAT with ERROR_MESSAGE() inside CATCH. Window functions include the entire OVER clause. "
+            + "A single line may exceed the configured width. This build saves these preferences without changing line breaks yet.")
+        : null;
     public string PageFieldLabel(SettingsField field) => field.Member is null ? Title(field) : Title(field) + ": " + Word(field.Member);
 
     public IEnumerable<SettingsField> Find(SettingsEditorModel model, string? search)
     {
         var terms = (search ?? "").Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
         return model.Fields.Where(field => terms.All(term =>
-            (Context(field) + " " + FieldLabel(field) + " " + string.Join(" ", PagePath(field)) + " " + field.Id + " " + field.Scope)
+            (Context(field) + " " + SectionTitle(field) + " " + FieldLabel(field) + " " + string.Join(" ", PagePath(field)) + " " + field.Id + " " + field.Scope)
                 .IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0));
     }
 
@@ -74,6 +81,7 @@ public sealed class SettingsPresentation
     {
         string text = Context(field) + ". " + Text("Значение: ", "Value: ")
             + (model.IsOverridden(field.Id) ? Text("задано явно.", "explicit override.") : Text("по умолчанию / унаследовано.", "default / inherited."));
+        if (SectionHelp(SectionId(field)) is { } help) text += " " + help;
         if (field.Dependency is { } dependency)
         {
             var required = model.Fields.First(f => f.RuleKey == dependency);
@@ -106,8 +114,23 @@ public sealed class SettingsPresentation
         };
     }
 
+    public string? FieldExample(SettingsField field) => field.RuleKey switch
+    {
+        "layout.concatSingleLine" =>
+            "DECLARE @message NVARCHAR(MAX);\nBEGIN TRY\n    EXEC dbo.ProcessBatch;\nEND TRY\nBEGIN CATCH\n"
+            + "    SET @message =\n        CONCAT('Processing failure ', ERROR_NUMBER(), ' on line ', ERROR_LINE(), "
+            + "' in module ', ISNULL(ERROR_PROCEDURE(), OBJECT_NAME(@@PROCID)), '. Original error: ', ERROR_MESSAGE());\n"
+            + "    THROW;\nEND CATCH;",
+        "layout.windowFunctionSingleLine" =>
+            "SELECT le.event_id\n    , SUM(le.amount) OVER (PARTITION BY le.account_id, le.currency_code, le.accounting_period "
+            + "ORDER BY le.effective_date DESC, le.event_id ASC ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS running_total\n"
+            + "FROM dbo.ledger_entry AS le;",
+        _ => null
+    };
+
     public string Example(SettingsField field)
     {
+        if (FieldExample(field) is { } example) return example;
         string key = GroupId(field);
         if (key.StartsWith("syntax", StringComparison.Ordinal)) return "USE [WorkDb]\nGO\nCREATE TABLE dbo.Items (Id INT DEFAULT (1))\nSELECT [Id], [Group] FROM [dbo].[Items]\nEXEC [dbo].[ReadItems]";
         if (key.StartsWith("code.if", StringComparison.Ordinal)) return "IF @id = 1 BEGIN SELECT 1 END ELSE IF @id = 2 BEGIN SELECT 2 END ELSE BEGIN SELECT 3 END";
@@ -176,6 +199,9 @@ caseCompact|Короткие выражения CASE|Short CASE expressions
 subqueryCompact|Короткие подзапросы|Short subqueries
 listFirstItem|Перенос первого элемента списка|First list item wrapping
 functionArguments|Перенос аргументов функции|Function argument wrapping
+singleLineFunctions|Функции в одну строку|Single-line functions
+concatSingleLine|CONCAT в одну строку|Keep CONCAT on one line
+windowFunctionSingleLine|Оконные функции в одну строку (OVER)|Keep window functions on one line (OVER)
 functionParameters|Перенос параметров CREATE FUNCTION|CREATE FUNCTION parameter wrapping
 inValues|Перенос значений IN|IN value wrapping
 parenthesesStyle|Расположение скобок|Parenthesis layout
@@ -391,6 +417,7 @@ onNewLineOnly|Только на новой строке|Only on a new line
 transparent|Сохранять вложенные отступы|Retain nested indentation
 value|Порог|Threshold
 inherit|Как в общих настройках|Inherit defaults
+errorLogging|При логировании ошибок|When logging errors
 always|Всегда|Always
 never|Никогда|Never
 choice.on|Включено|Enabled

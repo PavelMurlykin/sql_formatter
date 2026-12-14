@@ -273,6 +273,9 @@ public sealed class RuleCatalog
         foreach (var key in new[] { "listFirstItem", "functionArguments", "functionParameters", "inValues" })
             yield return new RuleDescriptor("layout." + key, scope, RuleValue.FromChoice("inherit"),
                 choices: new[] { "inherit", "always", "never", "multiple", "ifLong" });
+        yield return new RuleDescriptor("layout.concatSingleLine", scope, RuleValue.FromChoice("inherit"),
+            choices: new[] { "inherit", "errorLogging", "always" });
+        yield return new RuleDescriptor("layout.windowFunctionSingleLine", scope, RuleValue.FromBoolean(false));
         yield return IndentDescriptor("layout.listIndent", scope);
         yield return new RuleDescriptor("layout.parenthesesStyle", scope, RuleValue.FromChoice("inherit"),
             choices: new[] { "inherit", "expandedToStatement", "compact" });

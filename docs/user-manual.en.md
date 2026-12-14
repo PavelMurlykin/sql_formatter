@@ -300,6 +300,19 @@ Compound indentation includes enablement, offset, style, new-line-only applicati
 
 The bottom contains **Format example**, source SQL and formatted SQL. Preview uses the profile being edited. Rule changes refresh it after a 300 ms pause; for custom SQL click the button or press Ctrl+Enter. Custom SQL is retained across group changes. Enter inserts a newline. The example limit is 8192 characters with a nominal two-second timeout. Errors show a diagnostic without output; stale output is cleared. Preview never edits the IDE document.
 
+### Single-line functions
+
+In a build from source, open **Formatting → Global → Basics → Single-line functions** or search for `CONCAT`. The two preferences are saved independently. Changing a preference loads an error-handling or window function example. If you have entered your own SQL, the editor keeps it in the example pane.
+
+| Setting in the JSON v2 profile's `rules` object | Values |
+|---|---|
+| **Keep CONCAT on one line** · `layout.concatSingleLine` | `inherit` uses general settings (default), `errorLogging` targets built-in `CONCAT` calls with `ERROR_MESSAGE()` inside `CATCH`, and `always` targets all built-in `CONCAT` calls. |
+| **Keep window functions on one line (OVER)** · `layout.windowFunctionSingleLine` | `false` uses general settings (default). `true` requests one line for the entire call including `OVER (...)`. |
+
+**This build saves the preferences.** The formatter and preview still apply the existing line break rules. Single-line formatting is intended to let the expression itself exceed the configured line width. The `ProfileA` profile is unchanged. Keep the `SQL Prompt formatting off/on` directives in your source files for now.
+
+Older profiles without these keys use general settings. If the project’s `.tsqlformatter.json` specifies only one key, the other preference is inherited from the active profile. Before importing a profile with the new keys into an older version of the application, remove them from a copy of the JSON file.
+
 ### Saving and exchanging profiles
 
 Both selectors list built-in styles and user profiles. Selecting one loads it into the draft and synchronizes both tabs. **Active profile name** saves changes under a name of 1–100 characters. Editing a user profile updates it; editing a built-in style saves a user copy. Another existing name requires replacement confirmation; names are case-insensitive. Switching profiles retains the previous profile's edits in the window draft.
