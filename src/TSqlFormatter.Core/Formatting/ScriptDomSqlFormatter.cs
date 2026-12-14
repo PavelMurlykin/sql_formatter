@@ -309,7 +309,27 @@ public sealed class ScriptDomSqlFormatter : ISqlFormatter
                 FormatterDiagnosticSeverity.Warning, selection));
         }
 
-        return FormatStatementFragment(source, options, request, statement, selection, cancellationToken);
+        if (NativeRules.Get(options, "layout.concatSingleLine").Choice != "inherit"
+            && (start > statement.StartOffset || end < statement.StartOffset + statement.FragmentLength)
+            && source.IndexOf("CONCAT", statement.StartOffset, statement.FragmentLength, StringComparison.OrdinalIgnoreCase) >= 0)
+        {
+            // Classify calls in their original CATCH. Other statements in the
+            // same procedure must stay independently formattable.
+            var nodes = new SqlFragmentWalker().Walk(statement, cancellationToken);
+            statement = nodes.OfType<TSqlStatement>()
+                .Where(s => s.StartOffset <= start && s.StartOffset + s.FragmentLength >= end)
+                .OrderBy(s => s.FragmentLength).First();
+            var edits = ProfileLayout.SingleLineEdits(parsed, nodes, options, cancellationToken, statement, selection);
+            if (edits is not null)
+            {
+                if (edits.Count == 0) return Unchanged(source, true);
+                var changed = KeywordCasing.Apply(source, edits, cancellationToken);
+                var validated = _parser.Parse(changed, request.Dialect, cancellationToken);
+                return validated.ParseSucceeded && SqlSpacing.SameTokens(parsed, validated)
+                    ? new FormatResult(changed, true, true, edits) : Unchanged(source, true);
+            }
+        }
+        return FormatStatementFragment(parsed, options, request, statement, selection, cancellationToken);
     }
 
     private FormatResult FormatStatement(string source, FormattingOptions options,
@@ -336,7 +356,7 @@ public sealed class ScriptDomSqlFormatter : ISqlFormatter
                 FormatterDiagnosticSeverity.Warning, caret));
         }
 
-        return FormatStatementFragment(source, options, request, statement, caret, cancellationToken);
+        return FormatStatementFragment(parsed, options, request, statement, caret, cancellationToken);
     }
 
     private static int DistanceToStatement(int position, TSqlStatement statement)
@@ -348,12 +368,17 @@ public sealed class ScriptDomSqlFormatter : ISqlFormatter
         return 0;
     }
 
-    private FormatResult FormatStatementFragment(string source, FormattingOptions options,
+    private FormatResult FormatStatementFragment(SqlParseResult parsed, FormattingOptions options,
         FormatRequest request, TSqlStatement statement, SqlTextSpan requestSpan,
         CancellationToken cancellationToken)
     {
+        string source = parsed.Source;
         int statementStart = statement.StartOffset;
         int statementLength = statement.FragmentLength;
+        // A directive outside the statement would be invisible after extracting the fragment.
+        if (NativeRules.Get(options, "layout.concatSingleLine").Choice != "inherit"
+            && SqlSyntaxPolicy.ProtectedSpans(parsed, options).Any(p => p.StartOffset <= statementStart && statementStart < p.EndOffset))
+            return Unchanged(source, true);
         string fragment = source.Substring(statementStart, statementLength);
         var scopedOptions = options.With(general: new GeneralOptions(
             options.General.MaxLineWidth, options.General.LineEnding, finalNewline: false));

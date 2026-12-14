@@ -62,10 +62,12 @@ public sealed class SettingsPresentation
     }
     public string SectionTitle(SettingsField field) => string.Join(" · ", SectionId(field).Split('.').Select(Word));
     public string? SectionHelp(string sectionId) => sectionId == "singleLineFunctions"
-        ? Text("Режим логирования относится к CONCAT с ERROR_MESSAGE() внутри CATCH. Для оконных функций учитывается весь вызов вместе с OVER. "
-            + "Одна строка может превышать заданную ширину. В этой сборке выбор сохраняется, но пока не влияет на переносы.",
-            "Error logging covers CONCAT with ERROR_MESSAGE() inside CATCH. Window functions include the entire OVER clause. "
-            + "A single line may exceed the configured width. This build saves these preferences without changing line breaks yet.")
+        ? Text("При логировании ошибок в одну строку помещается встроенный CONCAT с ERROR_MESSAGE() внутри CATCH. "
+            + "В режиме «Всегда» правило действует на все встроенные CONCAT. Вызов может превышать заданную ширину строки. "
+            + "Настройка оконных функций с OVER пока только сохраняется.",
+            "When logging errors, built-in CONCAT calls with ERROR_MESSAGE() inside CATCH stay on one line. "
+            + "Always applies to all built-in CONCAT calls. A call may exceed the configured line width. "
+            + "This build saves the window function preference without changing OVER layout yet.")
         : null;
     public string PageFieldLabel(SettingsField field) => field.Member is null ? Title(field) : Title(field) + ": " + Word(field.Member);
 
@@ -118,8 +120,10 @@ public sealed class SettingsPresentation
     {
         "layout.concatSingleLine" =>
             "DECLARE @message NVARCHAR(MAX);\nBEGIN TRY\n    EXEC dbo.ProcessBatch;\nEND TRY\nBEGIN CATCH\n"
-            + "    SET @message =\n        CONCAT('Processing failure ', ERROR_NUMBER(), ' on line ', ERROR_LINE(), "
-            + "' in module ', ISNULL(ERROR_PROCEDURE(), OBJECT_NAME(@@PROCID)), '. Original error: ', ERROR_MESSAGE());\n"
+            + "    SET @message =\n        CONCAT('Processing failure ', ERROR_NUMBER(),\n"
+            + "               ' on line ', ERROR_LINE(),\n"
+            + "               ' in module ', ISNULL(ERROR_PROCEDURE(), OBJECT_NAME(@@PROCID)),\n"
+            + "               '. Original error: ', ERROR_MESSAGE());\n"
             + "    THROW;\nEND CATCH;",
         "layout.windowFunctionSingleLine" =>
             "SELECT le.event_id\n    , SUM(le.amount) OVER (PARTITION BY le.account_id, le.currency_code, le.accounting_period "

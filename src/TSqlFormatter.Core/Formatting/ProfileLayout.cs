@@ -7,14 +7,17 @@ using TSqlFormatter.Core.Parsing;
 namespace TSqlFormatter.Core.Formatting;
 
 /// <summary>Optional shared layout policies for imported native profiles, including nested statements.</summary>
-internal static class ProfileLayout
+internal static partial class ProfileLayout
 {
     public static string ApplySafe(string source, FormattingOptions options, ISqlParser parser,
         SqlDialectVersion dialect, CancellationToken cancellationToken, string? originalSource = null)
     {
+        var singleLine = Choice("concatSingleLine") != "inherit"
+            && source.IndexOf("CONCAT", StringComparison.OrdinalIgnoreCase) >= 0;
         // Expression preferences alone must not trigger document-wide whitespace normalization.
         if (!options.Rules.Overrides.Keys.Any(k => k.StartsWith("layout.", StringComparison.Ordinal)
-            && k is not ("layout.concatSingleLine" or "layout.windowFunctionSingleLine"))) return source;
+            && k is not ("layout.concatSingleLine" or "layout.windowFunctionSingleLine")))
+            return singleLine ? Pass(source, SingleLine) : source;
         var expanded = Choice("parenthesesStyle") == "expandedToStatement";
         // Whitespace and offsets change between passes. Opening parentheses retain
         // their ordinal because Pass accepts only token-preserving edits.
@@ -22,6 +25,9 @@ internal static class ProfileLayout
         source = Pass(source, Layout);
         source = SqlSpacing.ApplySafe(source, options, parser, dialect, cancellationToken);
         source = Pass(source, Compact);
+        // Resolve the enclosing SET/IIF first. The expression can exceed the width
+        // without changing where the enclosing statement or adjacent arguments break.
+        if (singleLine) source = Pass(source, SingleLine);
         source = SqlSpacing.ApplySafe(source, options, parser, dialect, cancellationToken);
         source = Pass(source, p => Align(p, true));
         source = Pass(source, p => Align(p, false));
@@ -39,6 +45,13 @@ internal static class ProfileLayout
             if (changed == text) return text;
             var after = parser.Parse(changed, dialect, cancellationToken);
             return after.ParseSucceeded && SqlSpacing.SameTokens(before, after) ? changed : text;
+        }
+
+        string SingleLine(SqlParseResult parsed)
+        {
+            var nodes = new SqlFragmentWalker().Walk(parsed.Root!, cancellationToken);
+            var edits = SingleLineEdits(parsed, nodes, options, cancellationToken);
+            return edits is not { Count: > 0 } ? parsed.Source : KeywordCasing.Apply(parsed.Source, edits, cancellationToken);
         }
 
         string Layout(SqlParseResult parsed)

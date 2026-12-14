@@ -309,7 +309,24 @@ In a build from source, open **Formatting → Global → Basics → Single-line 
 | **Keep CONCAT on one line** · `layout.concatSingleLine` | `inherit` uses general settings (default), `errorLogging` targets built-in `CONCAT` calls with `ERROR_MESSAGE()` inside `CATCH`, and `always` targets all built-in `CONCAT` calls. |
 | **Keep window functions on one line (OVER)** · `layout.windowFunctionSingleLine` | `false` uses general settings (default). `true` requests one line for the entire call including `OVER (...)`. |
 
-**This build saves the preferences.** The formatter and preview still apply the existing line break rules. Single-line formatting is intended to let the expression itself exceed the configured line width. The `ADIR_SQL_Main` profile is unchanged. Keep the `SQL Prompt formatting off/on` directives in your source files for now.
+**CONCAT formatting works in the formatter and preview.** Choose **When logging errors** to keep only error messages on one line. The equivalent project setting in `.tsqlformatter.json` is shown below.
+
+```json
+{"version": 2, "rules": {"layout.concatSingleLine": "errorLogging"}}
+```
+
+Inside `CATCH`, a `CONCAT` call containing `ERROR_MESSAGE()` can exceed the configured line width. A copy of `ADIR_SQL_Main` with this mode enabled formats a long assignment as follows.
+
+```sql
+SET @message =
+    CONCAT('Processing failure ', ERROR_NUMBER(), ' on line ', ERROR_LINE(), ' in module ', ISNULL(ERROR_PROCEDURE(), 'Called from ' + @module), '. Original error: ', ERROR_MESSAGE());
+```
+
+The rule also applies to a call nested in an `IIF` branch. General settings still control line breaks in the surrounding `IIF` and assignment. The error number can come from a variable. The rule excludes `CONCAT_WS` and schema-qualified calls.
+
+The formatter skips compaction if the call contains a comment or a multiline literal. A comment after the call is fine. When formatting a selection, include the entire call. The `ADIR_SQL_Main` profile respects `SQL Prompt formatting off/on` regions. The formatter leaves the directives in place.
+
+The shipped `ADIR_SQL_Main` profile does not yet enable this mode. The window function setting is saved without changing line breaks yet.
 
 Older profiles without these keys use general settings. If the project’s `.tsqlformatter.json` specifies only one key, the other preference is inherited from the active profile. Before importing a profile with the new keys into an older version of the application, remove them from a copy of the JSON file.
 

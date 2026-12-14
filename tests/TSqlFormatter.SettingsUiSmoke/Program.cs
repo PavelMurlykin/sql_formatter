@@ -71,6 +71,10 @@ internal static class Program
         Require(help.Text.Contains(english ? "width" : "ширину") && help.Text.Contains("CATCH") && help.Text.Contains("OVER"), "Single-line help missing");
         concat.SelectedIndex = 1;
         Require(code.Text.Contains("ERROR_MESSAGE()") && !windowRule.Checked, "CONCAT example or independent defaults missing");
+        bool HasCompactMessage() => result.Lines.Any(line => line.Contains("CONCAT(") && line.Contains("ERROR_MESSAGE()"));
+        for (int attempt = 0; attempt < 50 && !HasCompactMessage(); attempt++) await Task.Delay(100);
+        Require(HasCompactMessage(), "The error logging preview must keep the entire CONCAT on one line");
+        Capture(window, english, dark, "concat");
         windowRule.Checked = true;
         Require(code.Text.Contains("OVER (") && concat.SelectedIndex == 1, "Window example or CONCAT choice lost");
         for (int attempt = 0; attempt < 50 && !result.Text.Contains("OVER"); attempt++) await Task.Delay(100);
