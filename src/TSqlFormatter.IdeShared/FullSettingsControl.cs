@@ -141,9 +141,15 @@ internal sealed class FullSettingsControl : UserControl
         if (!customSample)
         {
             var exampleField = presentation.Find(Model, search.Text).First(f => presentation.PageId(f) == presentation.PageId(fields[0]));
-            loading = true; sample.Text = presentation.Example(exampleField); loading = false;
+            SetExample(presentation.Example(exampleField));
         }
         QueuePreview();
+    }
+    private void SetExample(string sql)
+    {
+        loading = true;
+        try { sample.Text = sql; }
+        finally { loading = false; }
     }
     private void ClearEditors()
     { foreach (Control control in editors.Controls.Cast<Control>().ToArray()) if (control != heading) control.Dispose(); editors.Controls.Clear(); }
@@ -156,6 +162,8 @@ internal sealed class FullSettingsControl : UserControl
         foreach (var section in selected.GroupBy(presentation.SectionId).Where(g => matchingSections.Contains(g.Key)))
         {
             editors.Controls.Add(new Label { Text = presentation.SectionTitle(section.First()), AutoSize = true, MaximumSize = new Size(610, 0), Font = navigationGroupFont, Margin = new Padding(0, 16, 0, 10), AccessibleName = "Section:" + section.Key });
+            if (presentation.SectionHelp(section.Key) is { } help)
+                editors.Controls.Add(new Label { Text = help, AutoSize = true, MaximumSize = new Size(590, 0), Margin = new Padding(3, 0, 3, 10), AccessibleName = "Help:" + section.Key });
             foreach (var field in section)
             {
                 string label = presentation.PageFieldLabel(field); object current = Model.Get(field.Id); Control editor;
@@ -188,7 +196,16 @@ internal sealed class FullSettingsControl : UserControl
         appearance.Apply(editors); editors.ResumeLayout(); loading = false;
     }
     private void Change(SettingsField field, object value)
-    { if (!loading) Guard(() => { Model.Set(field.Id, value); dirty = true; QueuePreview(); }); }
+    {
+        if (loading) return;
+        Guard(() =>
+        {
+            Model.Set(field.Id, value);
+            dirty = true;
+            if (!customSample && presentation.FieldExample(field) is { } example) SetExample(example);
+            QueuePreview();
+        });
+    }
     private void RefreshProfiles()
     {
         bool previous = loading; loading = true;

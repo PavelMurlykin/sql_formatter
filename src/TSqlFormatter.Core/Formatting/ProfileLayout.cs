@@ -12,7 +12,9 @@ internal static class ProfileLayout
     public static string ApplySafe(string source, FormattingOptions options, ISqlParser parser,
         SqlDialectVersion dialect, CancellationToken cancellationToken, string? originalSource = null)
     {
-        if (!options.Rules.Overrides.Keys.Any(k => k.StartsWith("layout.", StringComparison.Ordinal))) return source;
+        // Expression preferences alone must not trigger document-wide whitespace normalization.
+        if (!options.Rules.Overrides.Keys.Any(k => k.StartsWith("layout.", StringComparison.Ordinal)
+            && k is not ("layout.concatSingleLine" or "layout.windowFunctionSingleLine"))) return source;
         var expanded = Choice("parenthesesStyle") == "expandedToStatement";
         // Whitespace and offsets change between passes. Opening parentheses retain
         // their ordinal because Pass accepts only token-preserving edits.

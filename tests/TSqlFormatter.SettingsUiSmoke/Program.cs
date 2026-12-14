@@ -59,6 +59,23 @@ internal static class Program
         Require(tree.SelectedNode?.Tag is SettingsField[] general && general.Any(f => f.Id == "indent.style") && general.Any(f => f.Id == "indent.size"), "Indent style and size must share a general page");
         var indent = Descendants(editor).OfType<NumericUpDown>().Single(c => c.AccessibleName == "indent.size");
         Require(indent.Maximum == 10, "Indent size must be capped at ten spaces");
+        const string concatId = "rules.layout.concatSingleLine", windowId = "rules.layout.windowFunctionSingleLine";
+        search.Text = "CONCAT";
+        var concat = Descendants(editor).OfType<ComboBox>().Single(c => c.AccessibleName == concatId);
+        var windowRule = Descendants(editor).OfType<CheckBox>().Single(c => c.AccessibleName == windowId);
+        var help = Descendants(editor).OfType<Label>().Single(c => c.AccessibleName == "Help:singleLineFunctions");
+        Require(concat.SelectedIndex == 0 && !windowRule.Checked, "Single-line preferences must default to the existing layout");
+        Require(concat.Items.Count == 3 && concat.Items[1].ToString() == (english ? "When logging errors" : "При логировании ошибок")
+            && windowRule.Text == (english ? "Keep window functions on one line (OVER)" : "Оконные функции в одну строку (OVER)"),
+            "Single-line preferences not localized");
+        Require(help.Text.Contains(english ? "width" : "ширину") && help.Text.Contains("CATCH") && help.Text.Contains("OVER"), "Single-line help missing");
+        concat.SelectedIndex = 1;
+        Require(code.Text.Contains("ERROR_MESSAGE()") && !windowRule.Checked, "CONCAT example or independent defaults missing");
+        windowRule.Checked = true;
+        Require(code.Text.Contains("OVER (") && concat.SelectedIndex == 1, "Window example or CONCAT choice lost");
+        for (int attempt = 0; attempt < 50 && !result.Text.Contains("OVER"); attempt++) await Task.Delay(100);
+        Require(result.Text.Contains("OVER"), "Window preview not refreshed");
+        Capture(window, english, dark, "single-line");
         search.Text = "rules.execute.parameters.listIndent";
         Require(tree.SelectedNode?.Tag is SettingsField[] fields && fields.Length > 5 && fields.Count(f => f.RuleKey == "execute.parameters.listIndent") == 5, "Navigation must group related rules");
         Require(Descendants(editor).OfType<Label>().Any(c => c.AccessibleName == "Section:execute.parameters"), "Details must have a heading in the right pane");
@@ -72,6 +89,9 @@ internal static class Program
         code.Select(code.Text.IndexOf("N'Test'", StringComparison.Ordinal), 7); Color literal = code.SelectionColor;
         Require(keyword != literal && keyword != code.ForeColor, "SQL syntax colors not applied"); code.Select(selectionStart, 0);
         FormatButton().PerformClick(); await Task.Delay(800); Require(result.Text.Contains("SELECT"), "Custom SQL preview failed");
+        search.Text = windowId;
+        Descendants(editor).OfType<ComboBox>().Single(c => c.AccessibleName == concatId).SelectedIndex = 2;
+        Require(code.Text.Contains("N'Test'"), "Changing a single-line preference replaced custom SQL");
         search.Text = "rules.execute.parameters.stackList"; Require(code.Text.Contains("N'Test'"), "Page change replaced custom SQL");
         search.Text = "no-matching-setting"; Require(tree.Nodes.Count == 0 && result.Text == "", "No-results state retained stale output");
         search.Text = "rules.execute.parameters.stackList";
@@ -127,6 +147,7 @@ internal static class Program
         var secondSelector = controls.OfType<ComboBox>().Single(c => c.AccessibleName == "FormattingActiveProfile");
         Require(selector.SelectedIndex == secondSelector.SelectedIndex && editor.Profiles.DefaultProfileId == "builtin:Compact", "Active profile selectors are not synchronized");
         selector.SelectedIndex = selector.Items.Count - 1; Require(editor.Profiles.DefaultProfileId == "user:UI smoke", "Named profile cannot be reselected");
+        Require((string)editor.Model.Get(concatId) == "always" && (bool)editor.Model.Get(windowId), "Named profile lost single-line preferences");
         tabs.SelectedIndex = 1; search.Clear(); tree.SelectedNode = tree.Nodes[0].Nodes[0]; tree.TopNode = tree.Nodes[0];
         code.Text = "select Id, Name from dbo.Items where Id=1;"; FormatButton().PerformClick(); await Task.Delay(800);
         Capture(window, english, dark, "formatting");
