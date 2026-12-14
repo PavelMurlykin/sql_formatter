@@ -7,8 +7,19 @@ namespace TSqlFormatter.Core.Tests;
 
 public sealed class SqlPromptSingleLineTests
 {
-    private static FormattingOptions Profile => new SqlFormatterConfigurationSerializer().Deserialize(
-        File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "NativeProfiles", "ProfileA.json")));
+    private static FormattingOptions Profile
+    {
+        get
+        {
+            var profile = new SqlFormatterConfigurationSerializer().Deserialize(
+                File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "NativeProfiles", "ProfileA.json")));
+            return profile.With(rules: profile.Rules.With("layout.concatSingleLine", RuleValue.FromChoice("inherit"))
+                .With("layout.windowFunctionSingleLine", RuleValue.FromBoolean(false)));
+        }
+    }
+
+    private static FormattingOptions WithConcat(FormattingOptions options, string mode) =>
+        options.With(rules: options.Rules.With("layout.concatSingleLine", RuleValue.FromChoice(mode)));
 
     public static TheoryData<string> Cases => new()
     {
@@ -21,7 +32,7 @@ public sealed class SqlPromptSingleLineTests
     };
 
     // The same two SQL files serve as inputs and as independent expected outputs.
-    // The current ProfileA profile expands both inputs. Compact is the reference for
+    // The general layout expands both inputs. Compact is the reference for
     // the single-line rules, not a result obtained by widening the whole profile.
     [Theory]
     [MemberData(nameof(Cases))]
@@ -128,6 +139,140 @@ public sealed class SqlPromptSingleLineTests
         Assert.Contains(outerOrder ? $"ORDER BY {window};" : $", {window} AS rn", text);
         Assert.Equal(text, Format(broken, options));
         Assert.Equal(text, Format(text, options));
+    }
+
+    [Theory]
+    [InlineData("dbo.log_failure.sql", "errorLogging")]
+    [InlineData("dbo.report_failure.sql", "errorLogging")]
+    [InlineData("dbo.log_failure.sql", "always")]
+    [InlineData("dbo.report_failure.sql", "always")]
+    public void Single_line_concat_preserves_the_outer_assignment_and_iif(string file, string mode)
+    {
+        var options = WithConcat(Profile, mode);
+        var compact = Read("Compact", file);
+        var expanded = Read("Expanded", file);
+        Assert.Equal(compact, Format(expanded, options));
+        Assert.Equal(compact, Format(compact, options));
+
+        int start = expanded.LastIndexOf("        SET ", StringComparison.Ordinal);
+        string assignment = expanded[start..(expanded.IndexOf(';', start) + 1)];
+        string guarded = "        -- SQL Prompt formatting off\r\n" + assignment + "\r\n        -- SQL Prompt formatting on";
+        Assert.Contains(guarded, Format(expanded.Replace(assignment, guarded, StringComparison.Ordinal), options));
+    }
+
+    [Theory]
+    [InlineData("CONCAT_WS(',', ERROR_MESSAGE(), ERROR_NUMBER())")]
+    [InlineData("dbo.CONCAT('problem', ERROR_MESSAGE())")]
+    [InlineData("CONCAT('problem', dbo.ERROR_MESSAGE())")]
+    [InlineData("CONCAT('ERROR_MESSAGE()', ERROR_LINE())")]
+    [InlineData("CONCAT('other', ERROR_NUMBER())")]
+    [InlineData("IIF(@n > 0, CONCAT('one', 'two'), ERROR_MESSAGE())")]
+    public void Logging_mode_requires_a_builtin_message_in_the_arguments(string expression)
+    {
+        var options = Profile;
+        options = options.With(rules: options.Rules.With("layout.functionArguments", RuleValue.FromChoice("always")));
+        string source = $"BEGIN TRY SELECT 1; END TRY BEGIN CATCH SET @msg = {expression}; END CATCH;";
+        string general = Format(source, options);
+        Assert.Equal(general, Format(source, WithConcat(options, "errorLogging")));
+        if (expression.StartsWith("dbo.", StringComparison.Ordinal) || expression.StartsWith("CONCAT_WS", StringComparison.Ordinal))
+            Assert.Equal(general, Format(source, WithConcat(options, "always")));
+    }
+
+    [Fact]
+    public void Only_always_targets_the_try_block_and_calls_after_catch()
+    {
+        const string expression = "CONCAT('a', ERROR_MESSAGE())";
+        string source = $"BEGIN TRY SET @s = {expression}; END TRY BEGIN CATCH THROW; END CATCH; SET @t = {expression};";
+        var options = Profile;
+        options = options.With(rules: options.Rules.With("layout.functionArguments", RuleValue.FromChoice("always")));
+        var general = Format(source, options);
+        Assert.DoesNotContain(expression, general);
+        Assert.Equal(general, Format(source, WithConcat(options, "errorLogging")));
+        var formatted = Format(source, WithConcat(options, "always"));
+        Assert.Equal(2, formatted.Split(expression).Length - 1);
+        Assert.Equal(formatted, Format(formatted, WithConcat(options, "always")));
+    }
+
+    [Theory]
+    [InlineData("always")]
+    [InlineData("errorLogging")]
+    public void Standalone_rule_covers_nested_and_adjacent_calls_without_changing_literals(string mode)
+    {
+        const string call = "CONCAT(N'a  ''b'',  (x) ', CONCAT(@a, ISNULL(ERROR_MESSAGE(), '  ')))";
+        const string broken = "CONCAT(N'a  ''b'',  (x) ',\r\n    CONCAT(@a,\r\n    ISNULL(ERROR_MESSAGE(), '  ')))";
+        string source = $"BEGIN TRY THROW; END TRY BEGIN CATCH SET @s = {broken} + {broken}; -- keep  this\r\nEND CATCH;";
+        var options = WithConcat(FormattingOptions.Default, mode);
+        var formatted = Format(source, options);
+        Assert.Equal(2, formatted.Split(call).Length - 1);
+        Assert.Contains("-- keep  this", formatted);
+        Assert.Equal(Tokens(source), Tokens(formatted));
+        Assert.Equal(formatted, Format(formatted, options));
+    }
+
+    [Theory]
+    [InlineData("CONCAT('a', -- keep  this\r\n    ERROR_MESSAGE())")]
+    [InlineData("CONCAT('a', /* do not\r\n   change */ ERROR_MESSAGE())")]
+    [InlineData("CONCAT('a\r\n   b',\r\n    ERROR_MESSAGE())")]
+    public void Comments_and_multiline_literals_are_not_flattened(string expression)
+    {
+        var source = $"BEGIN TRY THROW; END TRY BEGIN CATCH SET @s = {expression}; END CATCH;";
+        var options = WithConcat(Profile, "errorLogging");
+        var text = Format(source, options);
+        Assert.Equal(Format(source, Profile), text);
+        Assert.Equal(text, Format(text, options));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Partial_selection_can_only_change_complete_calls_and_retains_catch_context(bool complete)
+    {
+        const string broken = "CONCAT('fail',\r\n   ERROR_MESSAGE())";
+        string source = $"begin try throw; end try begin catch set @s = {broken} + {broken}; end catch;";
+        int start = source.IndexOf(broken, StringComparison.Ordinal);
+        var span = new SqlTextSpan(start, broken.Length - (complete ? 0 : 1));
+        var result = new ScriptDomSqlFormatter().Format(source, WithConcat(Profile, "errorLogging"),
+            new FormatRequest(FormatScope.Selection, span));
+        Assert.True(result.ParseSucceeded);
+        Assert.Empty(result.Diagnostics);
+        Assert.Equal(complete ? source.Remove(start, broken.Length).Insert(start, "CONCAT('fail', ERROR_MESSAGE())") : source,
+            result.Text);
+        Assert.All(result.Edits, edit => Assert.True(edit.Span.StartOffset >= start && edit.Span.EndOffset <= span.EndOffset));
+        Assert.Equal(Tokens(source), Tokens(result.Text));
+    }
+
+    [Fact]
+    public void Selecting_an_unrelated_statement_in_the_same_block_does_not_format_the_error_handler()
+    {
+        const string target = "select 1;";
+        const string handler = "begin catch set @s = CONCAT('fail',\r\n  ERROR_MESSAGE()); end catch;";
+        const string source = "begin try " + target + " end try " + handler;
+        var span = new SqlTextSpan(source.IndexOf(target, StringComparison.Ordinal), target.Length);
+        var result = new ScriptDomSqlFormatter().Format(source, WithConcat(FormattingOptions.Default, "errorLogging"),
+            new FormatRequest(FormatScope.Selection, span));
+        Assert.Equal("begin try SELECT 1; end try " + handler, result.Text);
+    }
+
+    [Fact]
+    public void Standalone_always_rule_handles_mixed_case_and_trailing_comment()
+    {
+        const string source = "SET @s = CoNcAt('a  b',\r\n   'x'); -- explanation";
+        var options = WithConcat(FormattingOptions.Default, "always");
+        var result = Format(source, options);
+        Assert.Contains("CONCAT('a  b', 'x'); -- explanation", result, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(result, Format(result, options));
+    }
+
+    [Fact]
+    public void Selection_respects_directives_outside_the_selected_statement()
+    {
+        const string statement = "SET @s = CONCAT('a',\r\n    'b');";
+        const string source = "-- SQL Prompt formatting off\r\n" + statement + "\r\n-- SQL Prompt formatting on";
+        var span = new SqlTextSpan(source.IndexOf(statement, StringComparison.Ordinal), statement.Length);
+        var result = new ScriptDomSqlFormatter().Format(source, WithConcat(Profile, "always"),
+            new FormatRequest(FormatScope.Selection, span));
+        Assert.False(result.Changed);
+        Assert.Equal(source, result.Text);
     }
 
     private static string Read(string shape, string file) =>
