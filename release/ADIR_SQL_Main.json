@@ -86,6 +86,8 @@
     },
     "layout.parenthesesStyle": "expandedToStatement",
     "layout.functionArguments": "ifLong",
+    "layout.concatSingleLine": "errorLogging",
+    "layout.windowFunctionSingleLine": true,
     "layout.functionParameters": "ifLong",
     "layout.inValues": "ifLong",
     "layout.blankLinesBetweenStatements": 1,

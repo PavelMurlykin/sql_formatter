@@ -1,4 +1,100 @@
-# Проверка поставки ADIR_SQL_Main от 13 декабря 2026 года
+# Проверка поставки ADIR_SQL_Main от 15 декабря 2026 года
+
+В локальную поставку вошли VS 2022 и 2026 **0.2.17**, SSMS 20 и 22 **0.6.16**,
+CLI **0.1.0-preview.10** для .NET 10 и три профиля.
+[Инструкция по обновлению](README.ru.md) описывает повторный импорт после обновления.
+
+## Сборка и пакеты
+
+- `scripts/Build-Release.ps1 -SkipRestore` выполнен с локальными зависимостями
+  и SDK 11.0.100. На машине нет SDK 10 из `global.json`. Целевые платформы сохранены.
+  Сборка прошла без ошибок и предупреждений.
+- Прошли 1 759 тестов ядра, конфигурации и CLI и 150 golden-тестов. Пропусков нет.
+  Проверены установка и обновление SSMS 20 в тестовых каталогах, а также редактор
+  настроек WinForms на русском и английском языках в светлой и тёмной темах.
+- Для каждого из четырёх распакованных VSIX проверены замена сохранённых профилей,
+  выбор профиля по умолчанию, повторное чтение настроек и 9 сценариев обработки
+  результатов запросов. Для ADIR проверены 31 сценарий SQL, для двух других
+  профилей — по 19. Все 69 файлов в каждом пакете побайтово совпали с результатом
+  CLI из поставляемого nupkg. В 12 примерах с однострочной и многострочной
+  записью результат совпал с эталоном.
+- Проверены локальная установка CLI, форматирование и `--analyze`. Сверены SHA-256
+  всех девяти файлов [манифеста](release-manifest.json), четырёх VSIX и трёх JSON
+  [отчёта по профилям](profile-verification.json). Все три профиля совпадают
+  с исходными файлами в `examples/profiles/`.
+
+## TeamTools и ADIR_SQL_Main
+
+Использованы CLI и JSON из `release/`, TeamTools 1.8.2928, SQL 150 и 530 действующих
+правил с исходными уровнями и исключениями. Проверка выполнена через
+`scripts/Verify-AdirLint.ps1` в двух порядках обхода до и после форматирования.
+В каждой копии из 403 файлов до форматирования было 0 ошибок, 19 предупреждений
+и 730 рекомендаций.
+
+| Вариант копии | Файлов | Ошибок после | Предупреждений после | Рекомендаций после |
+|---|---:|---:|---:|---:|
+| Все 64 пары директив сохранены | 403 | 0 | 0 | 710 |
+| Сняты 54 пары вокруг логирования и окон | 403 | 0 | 0 | 710 |
+| Все пары сняты | 403 | 0 | 0 | 710 |
+| Контрольные примеры из `SingleLine` | 12 | 0 | 0 | 0 |
+
+Повторный `--check` прошёл без изменений. Все 1 209 отформатированных файлов побайтово
+совпали с результатами этапа 5. Диагностика совпала по всем полям. В отчёте
+с исходными директивами изменился только порядок ключей в объектах JSON.
+Сохранены UTF-8 с BOM, CRLF и завершающий `GO`. В основном варианте 56 вызовов
+`CONCAT` для логирования и 41 оконная функция записаны по одному выражению в строке.
+Оставшиеся 10 защищённых участков сохранены. Состав рекомендаций не изменился
+по сравнению с этапом 5. Внешний набор тестов TeamTools от 13 декабря повторно
+не запускался.
+
+## Установленная Visual Studio 2022
+
+В VS 2022 Community **17.14.37906.3 x64** расширение из VSIX развёрнуто
+в отдельном экспериментальном профиле. Сверены хеши манифеста и трёх DLL.
+В качестве проектного `.tsqlformatter.json` использован поставляемый ADIR.
+Через EnvDTE на тестовом файле с представлением и процедурой проверены
+форматирование всего документа, отдельные выделения оконной функции и
+`CONCAT`, отмена каждой правки и форматирование при сохранении. Текст за
+границами выделения сохранился. Файл на диске совпал с выводом CLI побайтово.
+
+Основной профиль IDE не менялся. Запуск в установленных VS 2026, SSMS 20 и
+SSMS 22 не проверялся. Команды SQL не выполнялись.
+
+## English summary
+
+The **2026-12-15** local preview contains VS **0.2.17**, SSMS **0.6.16** and CLI
+**0.1.0-preview.10**. See the [upgrade and reimport instructions](README.en.md).
+The build used installed SDK 11.0.100 with cached dependencies because SDK 10
+was unavailable. Target frameworks are unchanged. All 1,759 core, configuration
+and CLI tests and 150 golden tests passed. The SSMS 20 installer regression
+tests and the Russian and English settings editor tests in both themes passed.
+
+All four extracted VSIX libraries passed saved-profile replacement, persistence
+and nine query-result cases. Each matched the packaged CLI byte for byte on
+69 files across three profiles, including 12 single-line fixtures. The CLI
+installed locally and passed formatting and analysis checks. All nine manifest
+hashes and the package and profile hashes in the verification report matched.
+
+With the shipped ADIR profile, TeamTools 1.8.2928 (SQL 150, 530 active rules)
+reported **zero errors and zero warnings** in each of three 403-file snapshots
+with 64, 10 and zero directive pairs. Each started with 19 warnings and 730 hints
+and ended with 710 hints. Both traversal orders agreed. All 1,209 formatted files matched
+stage 5 byte for byte. All diagnostic fields matched, with a different JSON key
+order in one report. A second formatting check found no
+changes. All 12 fixtures passed without diagnostics. The external TeamTools
+test corpus from December 13 was outside this run.
+
+Installed VS 2022 Community **17.14.37906.3 x64** passed document formatting,
+separate window and `CONCAT` selections, undo for each edit and format on save
+in an isolated experimental profile using the shipped project JSON. Saved bytes
+matched the CLI. The main IDE profile was untouched. Installed VS 2026, SSMS 20
+and SSMS 22 were not exercised. No SQL statements were executed.
+
+---
+
+## Архив проверок предыдущих поставок
+
+## Проверка поставки ADIR_SQL_Main от 13 декабря 2026 года
 
 В `release/` находятся локальные preview-пакеты VS 2022 и 2026 **0.2.16**,
 SSMS 20 и 22 **0.6.15**, CLI **0.1.0-preview.9** для .NET 10 и три профиля.
@@ -59,8 +155,6 @@ remain incomplete. Separately, all 37 SQL 150 counterparts passed with zero
 errors and warnings. No database was deployed.
 
 ---
-
-## Архив проверок предыдущих поставок
 
 ## Консолидированная поставка VS 0.2.15 / SSMS 0.6.14 — 2026-11-13
 

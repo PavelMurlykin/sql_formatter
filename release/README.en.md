@@ -1,13 +1,13 @@
 # Installing T-SQL Formatter
 
-Local build dated 2026-12-13. Choose the package for your IDE:
+Local build dated 2026-12-15. Choose the package for your IDE:
 
 | IDE | File | Extension version |
 | --- | --- | --- |
-| Visual Studio 2022 17.14.x, x64 | `TSqlFormatter.VS2022.vsix` | 0.2.16 |
-| Visual Studio 2026 18.x, x64 | `TSqlFormatter.VS2026.vsix` | 0.2.16 |
-| SSMS 20.x, x86 | `TSqlFormatter.SSMS20.vsix` + `Install-SSMS20.ps1` | 0.6.15 |
-| SSMS 22.x, x64 | `TSqlFormatter.SSMS22.vsix` | 0.6.15 |
+| Visual Studio 2022 17.14.x, x64 | `TSqlFormatter.VS2022.vsix` | 0.2.17 |
+| Visual Studio 2026 18.x, x64 | `TSqlFormatter.VS2026.vsix` | 0.2.17 |
+| SSMS 20.x, x86 | `TSqlFormatter.SSMS20.vsix` + `Install-SSMS20.ps1` | 0.6.16 |
+| SSMS 22.x, x64 | `TSqlFormatter.SSMS22.vsix` | 0.6.16 |
 
 The ready-made extensions do not require the .NET 10 SDK. They target .NET Framework 4.7.2 and bundle the formatting dependencies. Update a VS 2022 version earlier than 17.14 to the 17.14 branch.
 
@@ -79,9 +79,8 @@ Use a separate `.sql` file in a directory without project configuration. Analyze
 more text, then close without saving. Find both states with **Restore Closed Script**;
 also check closing a new untitled SQL document. Restore opens text in a new document.
 No SQL execution is needed. Server/database fields are optional; live connected
-context capture was not tested. Fresh installation of these exact versions in all
-four IDEs was not repeated for this delivery; automated and previous installed-host
-checks are distinguished in [validation](VALIDATION.md).
+context capture was not tested. See the [validation report](VALIDATION.md)
+for results by IDE.
 
 To check stage 10, create a separate `stage10-prod.sql` with the following text;
 **do not execute it**:
@@ -150,8 +149,7 @@ rejected. Statistics skips text, sums decimal values exactly and rounds the
 average; unrepresentable values/sums are rejected. No COM ResultsGrid, HTML/CSV
 or new CLI commands are used. Full typing rules and limits are in the
 [manual](../docs/user-manual.en.md#vs-and-ssms-query-results-through-the-clipboard).
-These exact rebuilt packages were not freshly installed in this pass; the
-earlier native VS2022 scenario and current package probes are separated in
+Package tests and installed IDE scenarios are listed separately in
 [release validation](VALIDATION.md).
 
 ## Profiles
@@ -168,15 +166,22 @@ On **Formatting**, the tree contains four bold groups and twelve pages at one ch
 Update the VSIX or CLI to the version in this delivery before importing
 **ADIR_SQL_Main**. The profile enables `syntax.addFinalGo` for complete files
 and `syntax.removeRedundantParentheses` for supported expressions.
-Older versions do not recognize these keys. The subquery threshold has
-increased to 160. The parentheses threshold remains 120.
+The subquery threshold is 160. The parentheses threshold is 120.
 
-Import `ADIR_SQL_Main.json` again, replace the saved copy with the same name,
-select it as active and click **Save**. Find the rules under
+Under **Formatting → Global → Basics → Single-line functions**, this profile sets
+`layout.concatSingleLine = errorLogging` and `layout.windowFunctionSingleLine = true`.
+Error-logging `CONCAT` calls and window functions including `OVER (...)` may stay
+on one line beyond 160 characters. For a direct assignment, `SET @message =`
+stays on its own line. `SQL Prompt formatting off/on` directives still protect the text.
+Earlier builds do not support these two options.
+
+Saved profiles do not update automatically. Review any local changes,
+reimport `ADIR_SQL_Main.json`, replace the saved copy with the same name,
+select it as active and click **Save**. Find syntax options under
 **Formatting → Global → Basics → SQL syntax**. If the project requires UTF-8
 with a BOM, check for `charset = utf-8-bom` and `end_of_line = crlf` in the
 `[*.sql]` section of `.editorconfig`. The CLI preserves the presence or absence of a BOM.
 
 The nearest `.tsqlformatter.json` overrides the selected IDE profile. For project settings, copy one JSON under that name beside your SQL files, backing up existing configuration first. Third-party XML/style files are not imported directly. The converted settings contain documented approximations and do not promise identical SQL Prompt/SQL Complete output.
 
-[Validation results](VALIDATION.md), [English manual](../docs/user-manual.en.md), [русская инструкция установки](README.ru.md). `release-manifest.json` records installer/profile SHA-256 values; `profile-verification.json` records automated profile checks. The CLI package `TSqlFormatter.Tool.0.1.0-preview.9.nupkg` requires the .NET 10 Runtime.
+[Validation results](VALIDATION.md), [English manual](../docs/user-manual.en.md), [русская инструкция установки](README.ru.md). `release-manifest.json` records installer/profile SHA-256 values; `profile-verification.json` records automated profile checks. The CLI package `TSqlFormatter.Tool.0.1.0-preview.10.nupkg` requires the .NET 10 Runtime.

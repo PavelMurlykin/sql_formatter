@@ -6,6 +6,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $repository = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
+$singleLine = Join-Path $repository 'tests/TSqlFormatter.Core.Tests/SingleLine'
 $release = [IO.Path]::GetFullPath($ReleaseDirectory)
 $project = Join-Path $repository 'tests\TSqlFormatter.ReleaseSmoke\TSqlFormatter.ReleaseSmoke.csproj'
 if (-not $SkipBuild) {
@@ -35,7 +36,7 @@ foreach ($hostName in @('VS2022', 'VS2026', 'SSMS20', 'SSMS22')) {
         'SSMS22' { Join-Path $env:ProgramFiles 'Microsoft SQL Server Management Studio 22\Release\Common7\IDE\Extensions\Application\Microsoft.SqlServer.TransactSql.ScriptDom.dll' }
         default { '' }
     }
-    $log = & (Join-Path $work 'TSqlFormatter.ReleaseSmoke.exe') $release $output $hostScriptDom 2>&1
+    $log = & (Join-Path $work 'TSqlFormatter.ReleaseSmoke.exe') $release $output $singleLine $hostScriptDom 2>&1
     $exitCode = $LASTEXITCODE
     $log | Set-Content -LiteralPath (Join-Path $work 'verification.log') -Encoding UTF8
     $log | Write-Output
@@ -93,7 +94,7 @@ foreach ($hostName in @('VS2022', 'VS2026', 'SSMS20', 'SSMS22')) {
 }
 $report = [ordered]@{
     date = (Get-Date).ToString('yyyy-MM-dd')
-    scope = 'Extracted-installer libraries: analysis/history, stage 10 environment/safety and stage 11 TSV/IN/INSERT/statistics; profile import, editor/store round trip, formatting, permitted casing/syntax edits, idempotence, identical outputs. Separate from installed-IDE UI validation.'
+    scope = 'Extracted-installer libraries: analysis/history, environment/safety and TSV/IN/INSERT/statistics; profile reimport, editor/store round trip, formatting including 12 ADIR single-line fixtures, permitted casing/syntax edits, idempotence, identical outputs. Separate from installed-IDE UI validation.'
     profiles = @($profiles | ForEach-Object { [ordered]@{ file = "$_.json"; sha256 = (Get-FileHash -LiteralPath (Join-Path $release "$_.json") -Algorithm SHA256).Hash.ToLowerInvariant() } })
     packages = $results
 }

@@ -5,31 +5,31 @@
     {
       "file": "TSqlFormatter.VS2022.vsix",
       "host": "VS2022",
-      "version": "0.2.16",
-      "sha256": "68c6f570d0208295ebf941c44d0fadd38926a56b7a0ad88245a7bdb74227112f"
+      "version": "0.2.17",
+      "sha256": "0a7add273ed06f1319e0893833a46f976938b8206df1bc24b16bd23284dc95c1"
     },
     {
       "file": "TSqlFormatter.VS2026.vsix",
       "host": "VS2026",
-      "version": "0.2.16",
-      "sha256": "e0dd69ac9187cc88fd59c9a23a18045f0f47ee74b4241475808da13bd1f16a3e"
+      "version": "0.2.17",
+      "sha256": "0697a322f18b3f85c617ad9536ffdac033b6eae70ec37d24df89604f3ba1da23"
     },
     {
       "file": "TSqlFormatter.SSMS20.vsix",
       "host": "SSMS20",
-      "version": "0.6.15",
-      "sha256": "286db1f85f456a48523e85302ca811c973cd41cd42e99b95086152cade78eafd"
+      "version": "0.6.16",
+      "sha256": "944b8bed7f33eb155338608c1517b71f5a4eb6d3093a633cf29e8c675c8ec6f5"
     },
     {
       "file": "TSqlFormatter.SSMS22.vsix",
       "host": "SSMS22",
-      "version": "0.6.15",
-      "sha256": "33d0ad04af0d11bd7ab2dcccae59f38987846de5fd2e7df6adad8459aa633777"
+      "version": "0.6.16",
+      "sha256": "a1b58da1d6cf419f6bc16dfd04f627cf708b3f887ec1b195de08c4b207c4add4"
     },
     {
       "file": "ADIR_SQL_Main.json",
       "kind": "native-formatting-profile",
-      "sha256": "1fb2d9140b71e10428e213cc246fc6787cb112e04bebe216d9899713285ea5ab"
+      "sha256": "7a7a859947c2e5ebeca33cda49d3613e2f54a1a3c550d8f948b8a0953de58bee"
     },
     {
       "file": "AV_Profile.json",
@@ -47,9 +47,9 @@
       "sha256": "f35de6a035367575c229c2a8cafc73d5f6157c07084a73bdb6fa3ec61b82869a"
     },
     {
-      "file": "TSqlFormatter.Tool.0.1.0-preview.9.nupkg",
+      "file": "TSqlFormatter.Tool.0.1.0-preview.10.nupkg",
       "kind": "CLI-preview",
-      "sha256": "51a5148a13d8a9b343e2cabd5ec35336287b014b9c347ed6ae6b7436721b1003"
+      "sha256": "b450d3351281f5cb7a342fce9a190871d4f9667d9099e07d8efd995fabba2293"
     }
   ],
   "note": "Package checks and bundled-profile checks passed. Installed-host checks are recorded separately in VALIDATION.md. No publication."

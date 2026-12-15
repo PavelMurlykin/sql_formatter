@@ -28,11 +28,11 @@ To use the parser in your C# project, add a reference to `src/TSqlFormatter.Core
 
 ## Local dotnet tool and CI examples
 
-The CLI packs as `TSqlFormatter.Tool` version `0.1.0-preview.9` with the `tsqlformat` command. Building needs a .NET 10 SDK and running needs a .NET 10 Runtime; a .NET 8 Runtime alone is insufficient. From the repository root, build and install into a Git-ignored directory (PowerShell):
+The CLI packs as `TSqlFormatter.Tool` version `0.1.0-preview.10` with the `tsqlformat` command. Building needs a .NET 10 SDK and running needs a .NET 10 Runtime; a .NET 8 Runtime alone is insufficient. From the repository root, build and install into a Git-ignored directory (PowerShell):
 
 ```powershell
 dotnet pack src/TSqlFormatter.Cli/TSqlFormatter.Cli.csproj -c Release -o release
-dotnet tool install TSqlFormatter.Tool --tool-path artifacts/tool-bin --source release --version 0.1.0-preview.9
+dotnet tool install TSqlFormatter.Tool --tool-path artifacts/tool-bin --source release --version 0.1.0-preview.10
 .\artifacts\tool-bin\tsqlformat.exe query.sql --check
 ```
 
@@ -44,7 +44,7 @@ The repository also has an active [GitHub Actions workflow](../.github/workflows
 
 ## Installers and local release
 
-Ready-made packages and profiles are in the repository-root `release/` directory: `TSqlFormatter.VS2022.vsix` and `TSqlFormatter.VS2026.vsix` version **0.2.16**, `TSqlFormatter.SSMS20.vsix` and `TSqlFormatter.SSMS22.vsix` version **0.6.15**, plus CLI `0.1.0-preview.9`. VS 2022 requires the 17.14 branch (x64); VS 2026 requires 18.x (x64); SSMS 20 is x86; SSMS 22 is x64. Running the extensions does not require the .NET 10 SDK.
+Ready-made packages and profiles are in the repository-root `release/` directory: `TSqlFormatter.VS2022.vsix` and `TSqlFormatter.VS2026.vsix` version **0.2.17**, `TSqlFormatter.SSMS20.vsix` and `TSqlFormatter.SSMS22.vsix` version **0.6.16**, plus CLI `0.1.0-preview.10`. VS 2022 requires the 17.14 branch (x64); VS 2026 requires 18.x (x64); SSMS 20 is x86; SSMS 22 is x64. Running the extensions does not require the .NET 10 SDK.
 
 Close the IDE before installation. For Visual Studio, open the corresponding VSIX. For SSMS 22, use the VSIX Installer from its installation directory. For SSMS 20, keep the VSIX beside `Install-SSMS20.ps1` and run `powershell -NoProfile -ExecutionPolicy Bypass -File .\Install-SSMS20.ps1` from that folder in an Administrator PowerShell. The script checks the generation and backs up an earlier installation when updating; the standard VSIX Installer does not work for this legacy shell. See the [installation guide](../release/README.en.md) for details and custom paths.
 
@@ -156,8 +156,8 @@ SSMS integration remains experimental. Tested generations, close scenarios and c
 
 ## VS and SSMS: environments and dangerous commands
 
-Stage 10 is included in the ready-made `release/` packages dated 2026-12-13:
-VS VSIX 0.2.16 / SSMS 0.6.15. Install the package matching your IDE generation
+Stage 10 is included in the ready-made `release/` packages dated 2026-12-15:
+VS VSIX 0.2.17 / SSMS 0.6.16. Install the package matching your IDE generation
 and restart the IDE; these features do not require a source build. Package
 contents and actual checks are recorded in [release validation](../release/VALIDATION.md).
 
@@ -208,8 +208,8 @@ appears in the dialog. Actual evidence and limits are in
 
 ## VS and SSMS: query results through the clipboard
 
-Stage 11 is included in the ready-made `release/` packages dated 2026-12-13:
-**VS 0.2.16 / SSMS 0.6.15**, stages 1–11. Install the VSIX for your IDE generation
+Stage 11 is included in the ready-made `release/` packages dated 2026-12-15:
+**VS 0.2.17 / SSMS 0.6.16**, stages 1–11. Install the VSIX for your IDE generation
 and restart the IDE; use the bundled installer script for SSMS20. A source build
 is unnecessary. [Package validation](../release/VALIDATION.md) is separate from
 [the VS2022 implementation check](development/stage-11-validation.md).
@@ -302,7 +302,7 @@ The bottom contains **Format example**, source SQL and formatted SQL. Preview us
 
 ### Single-line functions
 
-In a build from source, open **Formatting → Global → Basics → Single-line functions** or search for `CONCAT`. The two preferences are saved independently. Changing a preference loads an error-handling or window function example. If you have entered your own SQL, the editor keeps it in the example pane.
+Open **Formatting → Global → Basics → Single-line functions** or search for `CONCAT`. The two preferences are saved independently. Changing a preference loads an error-handling or window function example. If you have entered your own SQL, the editor keeps it in the example pane.
 
 | Setting in the JSON v2 profile's `rules` object | Values |
 |---|---|
@@ -321,7 +321,7 @@ In a build from source, open **Formatting → Global → Basics → Single-line 
 }
 ```
 
-Inside `CATCH`, a `CONCAT` call containing `ERROR_MESSAGE()` can exceed the configured line width. The `ADIR_SQL_Main` profile in the source tree formats a long assignment as follows.
+Inside `CATCH`, a `CONCAT` call containing `ERROR_MESSAGE()` can exceed the configured line width. The bundled `ADIR_SQL_Main` profile formats a long assignment as follows.
 
 ```sql
 SET @message =
@@ -343,7 +343,7 @@ FROM dbo.ledger_entry AS le;
 
 This rule applies in the `SELECT` list and the outer `ORDER BY`, including queries with `TOP (1) WITH TIES`. Sort directions and `ROWS` or `RANGE` frames are preserved. General settings still control indentation, list commas and aliases. To format a selection, include the entire call from the function name through the closing parenthesis of `OVER`. The same safeguards for comments, literals and protected regions apply as for `CONCAT`.
 
-For a build from source, import `examples/profiles/ADIR_SQL_Main.json`. It enables both rules as shown above. Other functions still use `layout.functionArguments = ifLong`, and the line width stays at 160. The installers and profile in `release/` are still from the previous version. Use the bundled JSON with those installers.
+Import `release/ADIR_SQL_Main.json`. It enables both rules as shown above. Other functions still use `layout.functionArguments = ifLong`, and the line width stays at 160.
 
 Older profiles without these keys use general settings. If the project’s `.tsqlformatter.json` specifies only one key, the other preference is inherited from the active profile. Before importing a profile with the new keys into an older version of the application, remove them from a copy of the JSON file.
 
@@ -355,7 +355,7 @@ Both selectors list built-in styles and user profiles. Selecting one loads it in
 
 **Import profile…** accepts native JSON v1/v2 up to 1 MiB, including all rules/alignment, and suggests the file name as the profile name. Click **Save** after each import. **Export profile…** writes the current JSON snapshot immediately, prompting before overwriting; closing the window does not undo that file. SQL Complete/SQL Prompt XML/style files are not imported directly. User profiles are stored in per-user IDE settings; export `.tsqlformatter.json` beside SQL for the CLI. User profile names are not `--profile` IDs.
 
-This interface ships in VS **0.2.16** and SSMS **0.6.15** packages. Shared WinForms editor scenarios cover Russian/English and light/dark themes; this is separate from installed Visual Studio validation. See [UI validation](settings-ui-validation.md).
+This interface ships in VS **0.2.17** and SSMS **0.6.16** packages. Shared WinForms editor scenarios cover Russian/English and light/dark themes; this is separate from installed Visual Studio validation. See [UI validation](settings-ui-validation.md).
 
 ## AV and EPM working profiles from SQL Complete
 
@@ -1485,7 +1485,7 @@ When parsing fails, `BuildDocument` also returns the unchanged source. You can r
 
 ### SQL Prompt ADIR_SQL_Main working profile
 
-For a build from source, select **examples/profiles/ADIR_SQL_Main.json** with the settings described under [Single-line functions](#single-line-functions). Saved IDE profiles do not update automatically. When reimporting, review your customizations before replacing a saved profile and select the active profile.
+Select **release/ADIR_SQL_Main.json** with the settings described under [Single-line functions](#single-line-functions). Saved IDE profiles do not update automatically. When reimporting, review your customizations before replacing a saved profile and select the active profile.
 
 `release/ADIR_SQL_Main.json` is an importable native JSON v2 profile mapped from
 both SQL Prompt exports and 16 settings screenshots. Install the new VSIX build, open
@@ -1532,7 +1532,7 @@ meets both conditions. Selection and current-statement formatting leave document
 containing such literals unchanged. A multiline quoted identifier still prevents
 formatting of the whole document.
 
-In VS 0.2.16 / SSMS 0.6.15 the profile also enables
+In VS 0.2.17 / SSMS 0.6.16 the profile also enables
 `syntax.removeOptionalBrackets=true` and `syntax.addSemicolons=true`. On
 **Formatting → Global → Basics → SQL syntax**, use **Remove optional square brackets**
 and **Terminate statements with semicolons**. For example, `USE [WorkDb]` becomes
@@ -1579,9 +1579,9 @@ Find this setting in the IF section of the Blocks and variables page; `inherit` 
 `code.if.breakAfterElse`, while `always` wraps IF. Formatting an expression or WHERE
 selection does not terminate its enclosing statement outside the selection.
 
-Use **release/ADIR_SQL_Main.json** with VS 0.2.16, SSMS 0.6.15 and CLI 0.1.0-preview.9.
-Upgrade the extension or CLI before importing. Earlier versions do not recognize
-`syntax.addFinalGo` and `syntax.removeRedundantParentheses`. Reimport the JSON,
+Use **release/ADIR_SQL_Main.json** with VS 0.2.17, SSMS 0.6.16 and CLI 0.1.0-preview.10.
+Upgrade the extension or CLI before importing. The previous preview lacks
+`layout.concatSingleLine` and `layout.windowFunctionSingleLine`. Reimport the JSON,
 replace the saved profile with the same name, select it as active and click
 **Save**. Update any project `.tsqlformatter.json` as well. Its settings take
 precedence over the IDE profile.
