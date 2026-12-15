@@ -19,7 +19,12 @@ public sealed class SqlPromptProfileTests
         Assert.Equal(model.Export(), imported.Export());
         var store = new UserProfileStore();
         store.Save("ADIR_SQL_Main", imported.Options);
-        Assert.Equal(model.Export(), new SettingsEditorModel(UserProfileStore.Deserialize(store.Serialize()).Get("ADIR_SQL_Main")).Export());
+        var saved = UserProfileStore.Deserialize(store.Serialize()).Get("ADIR_SQL_Main");
+        Assert.Equal(model.Export(), new SettingsEditorModel(saved).Export());
+        Assert.Equal("errorLogging", saved.Rules.Get("layout.concatSingleLine").Choice);
+        Assert.True(saved.Rules.Get("layout.windowFunctionSingleLine").Boolean);
+        Assert.True(saved.Rules.Get("layout.respectFormattingDirectives").Boolean);
+        Assert.Equal("ifLong", saved.Rules.Get("layout.functionArguments").Choice);
         Assert.Equal(160, Profile.General.MaxLineWidth);
         Assert.Equal("upper", Profile.Rules.Get("textCase.globalVariable").Choice);
         Assert.Equal(100, Profile.Rules.Get("layout.dmlCompact").Threshold.Value);
