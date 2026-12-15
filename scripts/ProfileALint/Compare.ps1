@@ -43,7 +43,8 @@ function Compare-SqlDiagnostics([object[]] $Before, [object[]] $After) {
     foreach ($current in $After) {
         $previous = $null
         foreach ($candidate in $remaining) {
-            if ($current.id -eq $candidate.id -and $current.token -eq $candidate.token -and
+            if ($current.id -eq $candidate.id -and $current.level -eq $candidate.level -and
+                $current.message -ceq $candidate.message -and $current.token -eq $candidate.token -and
                 [Linq.Enumerable]::SequenceEqual($current.fragment, $candidate.fragment)) {
                 $previous = $candidate
                 break

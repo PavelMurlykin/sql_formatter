@@ -6,12 +6,15 @@ param(
     [string] $Cli = "$PSScriptRoot/../src/TSqlFormatter.Cli/bin/Release/net10.0/TSqlFormatter.Cli.dll",
     [string] $VsExtension,
     [string] $EditorConfig,
-    [ValidateRange(1, [int]::MaxValue)][int] $ExpectedFiles
+    [ValidateRange(1, [int]::MaxValue)][int] $ExpectedFiles,
+    [string] $BaselineReport
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 . "$PSScriptRoot/ProfileALint/ExternalAnalyzer.ps1"
 . "$PSScriptRoot/ProfileALint/Compare.ps1"
+. "$PSScriptRoot/ProfileALint/Report.ps1"
+. "$PSScriptRoot/ProfileALint/Baseline.ps1"
 
 function Get-FileIdentity([string] $Path) {
     $file = Get-Item -LiteralPath $Path
@@ -63,22 +66,12 @@ function Copy-ProfileASnapshot {
     return $sql
 }
 
-function Get-ProfileAComparison([string[]] $Paths, $Before, $After) {
+function Get-ProfileAComparison([string[]] $Paths, $Before, $After, $Hashes) {
     foreach ($path in $Paths) {
         Set-SqlAnchors "$beforeRoot/$path" $Before[$path]
         Set-SqlAnchors "$afterRoot/$path" $After[$path]
-        $issues = @(Compare-SqlDiagnostics $Before[$path] $After[$path])
-        $hash = (Get-FileHash -LiteralPath "$afterRoot/$path").Hash
-        [pscustomobject]@{
-            file = $path
-            sha256 = $hash
-            changed = $hash -ne $manifest.inputs[$path]
-            before = Get-LevelCounts $Before[$path]
-            after = Get-LevelCounts $After[$path]
-            added = Get-LevelCounts @($issues.Where({ $_.status -eq 'added' }) | ForEach-Object { $_.after })
-            removed = Get-LevelCounts @($issues.Where({ $_.status -eq 'removed' }) | ForEach-Object { $_.before })
-            issues = $issues
-        }
+        $Hashes[$path] = (Get-FileHash -LiteralPath "$afterRoot/$path").Hash
+        New-ProfileAFileComparison $path $manifest.inputs[$path] $Hashes[$path] $Before[$path] $After[$path]
     }
 }
 
@@ -93,6 +86,7 @@ $report = [ordered]@{ complete = $false; passed = $false }
 $code = 2
 try {
     $Source = (Resolve-Path -LiteralPath $Source).Path
+    if ($BaselineReport) { $BaselineReport = (Resolve-Path -LiteralPath $BaselineReport).Path }
     $manifest.source = $Source
     $manifest.tools.profile = Get-FileIdentity $Profile
     $manifest.tools.cli = Get-FileIdentity $Cli
@@ -110,19 +104,28 @@ try {
         $log = "formatter-$($mode.TrimStart('-')).log"
         & dotnet $manifest.tools.cli.path $afterRoot $mode *> "$run/$log"
         if ($LASTEXITCODE) { throw "Formatter $mode failed ($LASTEXITCODE). See $log" }
+        if (Select-String -LiteralPath "$run/$log" -Pattern 'TSF\d{4}:' -Quiet) {
+            throw "Formatter $mode reported diagnostics. See $log"
+        }
     }
     Write-Host 'Checking formatted files in both orders'
     $after = Get-VerifiedDiagnostics $plugin $afterRoot $paths
-    $results = @(Get-ProfileAComparison $paths $before $after)
-    ConvertTo-Json -InputObject $results -Depth 10 | Set-Content -LiteralPath "$run/files.json"
-    Get-RuleSummary $results $plugin.levels | Export-Csv -LiteralPath "$run/rules.csv"
-    $report.changed = $results.Where({ $_.changed }).Count
-    foreach ($group in 'before', 'after', 'added', 'removed') {
-        $counts = Get-LevelCounts @()
-        foreach ($result in $results) {
-            foreach ($level in 'error', 'warning', 'hint') { $counts[$level] += $result.$group[$level] }
+    Write-Host 'Comparing input and output diagnostics'
+    $hashes = @{}
+    $results = @(Get-ProfileAComparison $paths $before $after $hashes)
+    $totals = Write-ProfileAComparison $run $results $plugin.levels
+    foreach ($key in $totals.Keys) { $report[$key] = $totals[$key] }
+    if ($BaselineReport) {
+        Write-Host 'Comparing formatter versions on identical inputs'
+        $baseline = Read-ProfileABaseline $BaselineReport $manifest $paths.Count
+        $manifest.baseline = [ordered]@{ path = $BaselineReport; tools = $baseline.tools }
+        $results = @(Compare-ProfileABaseline $BaselineReport $paths $after $hashes $plugin.levels)
+        $report.versusBaseline = Write-ProfileAComparison "$run/versus-baseline" $results $plugin.levels
+        foreach ($level in 'error', 'warning', 'hint') {
+            if ($report.versusBaseline.before[$level] -ne $baseline.summary.after.$level) {
+                throw "Baseline summary mismatch: $level"
+            }
         }
-        $report[$group] = $counts
     }
     $report.complete = $true
     $report.passed = !$report.after.error -and !$report.after.warning
@@ -133,6 +136,6 @@ try {
 } finally {
     $manifest | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath "$run/manifest.json"
     $report | ConvertTo-Json | Set-Content -LiteralPath "$run/summary.json"
-    Write-Host ($report | ConvertTo-Json -Compress)
+    Write-Host ($report | ConvertTo-Json -Depth 8 -Compress)
 }
 exit $code
