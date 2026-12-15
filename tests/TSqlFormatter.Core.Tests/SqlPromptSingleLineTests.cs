@@ -7,12 +7,14 @@ namespace TSqlFormatter.Core.Tests;
 
 public sealed partial class SqlPromptSingleLineTests
 {
+    private static FormattingOptions ProfileA => new SqlFormatterConfigurationSerializer().Deserialize(
+        File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "NativeProfiles", "ProfileA.json")));
+
     private static FormattingOptions Profile
     {
         get
         {
-            var profile = new SqlFormatterConfigurationSerializer().Deserialize(
-                File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "NativeProfiles", "ProfileA.json")));
+            var profile = ProfileA;
             return profile.With(rules: profile.Rules.With("layout.concatSingleLine", RuleValue.FromChoice("inherit"))
                 .With("layout.windowFunctionSingleLine", RuleValue.FromBoolean(false)));
         }
@@ -30,6 +32,19 @@ public sealed partial class SqlPromptSingleLineTests
         "dbo.ranked_events.sql",
         "dbo.previous_balance.sql"
     };
+
+    [Theory]
+    [MemberData(nameof(Cases))]
+    public void Imported_profileA_converges_on_the_compact_form_without_directives(string file)
+    {
+        var options = ProfileA;
+        var compact = Read("Compact", file);
+        var expanded = Read("Expanded", file);
+        Assert.DoesNotContain("SQL Prompt formatting", compact);
+        Assert.DoesNotContain("SQL Prompt formatting", expanded);
+        Assert.Equal(compact, Format(expanded, options));
+        Assert.Equal(compact, Format(compact, options));
+    }
 
     // The same two SQL files serve as inputs and as independent expected outputs.
     // The general layout expands both inputs. Compact is the reference for

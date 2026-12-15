@@ -309,13 +309,19 @@ In a build from source, open **Formatting → Global → Basics → Single-line 
 | **Keep CONCAT on one line** · `layout.concatSingleLine` | `inherit` uses general settings (default), `errorLogging` targets built-in `CONCAT` calls with `ERROR_MESSAGE()` inside `CATCH`, and `always` targets all built-in `CONCAT` calls. |
 | **Keep window functions on one line (OVER)** · `layout.windowFunctionSingleLine` | `false` uses general settings (default). `true` requests one line for the entire call including `OVER (...)`. |
 
-**CONCAT formatting works in the formatter and preview.** Choose **When logging errors** to keep only error messages on one line. The equivalent project setting in `.tsqlformatter.json` is shown below.
+**CONCAT formatting works in the formatter and preview.** Choose **When logging errors** to keep only error messages on one line. To combine this mode with single-line window functions, add both keys to `rules` in the project’s `.tsqlformatter.json` or use the minimal file below.
 
 ```json
-{"version": 2, "rules": {"layout.concatSingleLine": "errorLogging"}}
+{
+  "version": 2,
+  "rules": {
+    "layout.concatSingleLine": "errorLogging",
+    "layout.windowFunctionSingleLine": true
+  }
+}
 ```
 
-Inside `CATCH`, a `CONCAT` call containing `ERROR_MESSAGE()` can exceed the configured line width. A copy of `ProfileA` with this mode enabled formats a long assignment as follows.
+Inside `CATCH`, a `CONCAT` call containing `ERROR_MESSAGE()` can exceed the configured line width. The `ProfileA` profile in the source tree formats a long assignment as follows.
 
 ```sql
 SET @message =
@@ -337,7 +343,7 @@ FROM dbo.ledger_entry AS le;
 
 This rule applies in the `SELECT` list and the outer `ORDER BY`, including queries with `TOP (1) WITH TIES`. Sort directions and `ROWS` or `RANGE` frames are preserved. General settings still control indentation, list commas and aliases. To format a selection, include the entire call from the function name through the closing parenthesis of `OVER`. The same safeguards for comments, literals and protected regions apply as for `CONCAT`.
 
-Both rules are still disabled in the shipped `ProfileA` profile.
+For a build from source, import `examples/profiles/ProfileA.json`. It enables both rules as shown above. Other functions still use `layout.functionArguments = ifLong`, and the line width stays at 160. The installers and profile in `release/` are still from the previous version. Use the bundled JSON with those installers.
 
 Older profiles without these keys use general settings. If the project’s `.tsqlformatter.json` specifies only one key, the other preference is inherited from the active profile. Before importing a profile with the new keys into an older version of the application, remove them from a copy of the JSON file.
 
@@ -1478,6 +1484,8 @@ When parsing fails, `BuildDocument` also returns the unchanged source. You can r
 ## Limitations
 
 ### SQL Prompt ProfileA working profile
+
+For a build from source, select **examples/profiles/ProfileA.json** with the settings described under [Single-line functions](#single-line-functions). Saved IDE profiles do not update automatically. When reimporting, review your customizations before replacing a saved profile and select the active profile.
 
 `release/ProfileA.json` is an importable native JSON v2 profile mapped from
 both SQL Prompt exports and 16 settings screenshots. Install the new VSIX build, open

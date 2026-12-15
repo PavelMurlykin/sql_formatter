@@ -339,6 +339,7 @@ public sealed class SqlPromptAdditionalObjectsTests
         Assert.Contains("\n        , (2,", values);
         Assert.Contains("\n) AS v (id, label)", values);
         var options = Profile.With(rules: Profile.Rules
+            .With("layout.windowFunctionSingleLine", RuleValue.FromBoolean(false))
             .With("layout.parenthesesCompact", RuleValue.FromThreshold(new ThresholdRule(false, 120)))
             .With("layout.dmlCompact", RuleValue.FromThreshold(new ThresholdRule(false, 100))));
         var window = Verify("SELECT ROW_NUMBER() OVER (PARTITION BY dept ORDER BY id) AS rn FROM dbo.items;", options);
