@@ -42,9 +42,9 @@ internal static class Program
 
     private static int Main(string[] args)
     {
-        if (args.Length > 2 && File.Exists(args[2]))
+        if (args.Length > 3 && File.Exists(args[3]))
         {
-            var hostAssembly = System.Reflection.Assembly.LoadFrom(args[2]);
+            var hostAssembly = System.Reflection.Assembly.LoadFrom(args[3]);
             Console.WriteLine("Preloaded host ScriptDom: " + hostAssembly.GetName().Version);
         }
         return Verify(args);
@@ -57,6 +57,10 @@ internal static class Program
         {
             var directory = Path.GetFullPath(args[0]);
             var output = Path.GetFullPath(args[1]);
+            var singleLine = Path.GetFullPath(args[2]);
+            var fixtures = Directory.GetFiles(singleLine, "*.sql", SearchOption.AllDirectories)
+                .OrderBy(path => path, StringComparer.Ordinal).ToArray();
+            Require(fixtures.Length == 12, "Expected 12 compact and expanded single-line fixtures.");
             Directory.CreateDirectory(output);
             Require(Path.GetDirectoryName(typeof(ScriptDomSqlFormatter).Assembly.Location) == AppContext.BaseDirectory.TrimEnd('\\'),
                 "Formatter must load from the extracted installer.");
@@ -77,8 +81,10 @@ internal static class Program
                 roundtrip.Import(model.Export());
                 Require(model.Export() == roundtrip.Export(), name + ": settings round trip failed");
                 var store = new UserProfileStore();
-                store.Save(name, options);
+                store.Save(name, FormattingOptions.Default);
                 store.SetDefault("user:" + name);
+                store = UserProfileStore.Deserialize(store.Serialize());
+                store.Save(name, options, replace: true);
                 var restored = UserProfileStore.Deserialize(store.Serialize()).ResolveDefault(FormattingOptions.Default);
                 Require(model.Export() == new SettingsEditorModel(restored).Export(), name + ": default profile persistence failed");
                 VerifyQueryResultProfile(name, restored, output);
@@ -89,12 +95,17 @@ internal static class Program
                     && options.Rules.Get("syntax.removeRedundantParentheses").Boolean
                     && options.Rules.Get("layout.subqueryCompact").Threshold.Value == 160
                     && options.Rules.Get("layout.parenthesesCompact").Threshold.Value == 120
-                    && options.Rules.Get("code.if.breakAfterElseIf").Choice == "never", name + ": syntax/ELSE IF policies missing");
+                    && options.Rules.Get("code.if.breakAfterElseIf").Choice == "never"
+                    && restored.Rules.Get("layout.concatSingleLine").Choice == "errorLogging"
+                    && restored.Rules.Get("layout.windowFunctionSingleLine").Boolean
+                    && restored.Rules.Get("layout.respectFormattingDirectives").Boolean
+                    && restored.Rules.Get("layout.functionArguments").Choice == "ifLong", name + ": ProfileA policies missing");
                 var input = Directory.CreateDirectory(Path.Combine(output, "input", name)).FullName;
                 var expected = Directory.CreateDirectory(Path.Combine(output, "files", name)).FullName;
-                for (int index = 0; index < Sources.Length; index++)
+                var sources = name == "ProfileA" ? Sources.Concat(fixtures.Select(File.ReadAllText)).ToArray() : Sources;
+                for (int index = 0; index < sources.Length; index++)
                 {
-                    string source = Sources[index];
+                    string source = sources[index];
                     var result = formatter.Format(source, restored, new FormatRequest());
                     Require(result.ParseSucceeded && !result.Diagnostics.Any(d => d.Severity == FormatterDiagnosticSeverity.Error), name + ": format failed " + index);
                     Require(!result.Diagnostics.Any(d => d.Code is "TSF3006" or "TSF3007"), name + ": unsafe or unstable output " + index);
@@ -106,6 +117,14 @@ internal static class Program
                     var file = index + ".sql";
                     var request = FormatRequest.ForFile(file);
                     var formatted = formatter.Format(source, restored, request);
+                    if (index >= Sources.Length)
+                    {
+                        var fixture = fixtures[index - Sources.Length];
+                        var compact = Path.Combine(singleLine, "Compact", Path.GetFileName(fixture));
+                        Require(formatted.Text == File.ReadAllText(compact), "Unexpected single-line output for " + fixture);
+                        Require(formatted.Diagnostics.All(d => d.Severity == FormatterDiagnosticSeverity.Info),
+                            "Unexpected single-line diagnostic for " + fixture);
+                    }
                     Require(formatted.ParseSucceeded && !formatted.Diagnostics.Any(d => d.Severity == FormatterDiagnosticSeverity.Error),
                         name + ": file format failed " + index);
                     Require(formatted.Text == formatter.Format(formatted.Text, restored, request).Text,
@@ -115,7 +134,7 @@ internal static class Program
                     File.WriteAllText(Path.Combine(input, file), source, new UTF8Encoding(true));
                     File.WriteAllText(Path.Combine(expected, file), formatted.Text, new UTF8Encoding(true));
                 }
-                Console.WriteLine(name + ": import, settings/store round trip, " + Sources.Length + " SQL cases, token safety and idempotence passed.");
+                Console.WriteLine(name + ": reimport, settings/store round trip, " + sources.Length + " SQL cases, token safety and idempotence passed.");
             }
             using var sha = SHA256.Create();
             foreach (var assembly in new[] { typeof(ScriptDomSqlFormatter).Assembly, typeof(SettingsEditorModel).Assembly, typeof(TSqlParser).Assembly })

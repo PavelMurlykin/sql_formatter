@@ -48,7 +48,6 @@ try {
     }
     Copy-Item -LiteralPath 'scripts\Install-SSMS20.ps1' -Destination $release
     $deliverables += [ordered]@{ file = 'Install-SSMS20.ps1'; kind = 'SSMS20-installer' }
-    & (Join-Path $PSScriptRoot 'Verify-ReleaseProfiles.ps1') -ReleaseDirectory $release -Cli 'src/TSqlFormatter.Cli/bin/Release/net10.0/TSqlFormatter.Cli.dll'
     & (Join-Path $PSScriptRoot 'Verify-SettingsUi.ps1') -SkipRestore
     if ($LASTEXITCODE -ne 0) { throw 'Settings UI verification failed.' }
 
@@ -59,6 +58,10 @@ try {
     $cliPackage = $cliPackages[0]
     Copy-Item -LiteralPath $cliPackage.FullName -Destination $release
     $deliverables += [ordered]@{ file = $cliPackage.Name; kind = 'CLI-preview' }
+    $unpacked = Join-Path $cliOutput 'unpacked'
+    [IO.Compression.ZipFile]::ExtractToDirectory((Join-Path $release $cliPackage.Name), $unpacked)
+    $packagedCli = Join-Path $unpacked 'tools/net10.0/any/TSqlFormatter.Cli.dll'
+    & (Join-Path $PSScriptRoot 'Verify-ReleaseProfiles.ps1') -ReleaseDirectory $release -Cli $packagedCli
     $toolDirectory = Join-Path $cliOutput 'tool'
     [xml]$cliProject = Get-Content -LiteralPath 'src\TSqlFormatter.Cli\TSqlFormatter.Cli.csproj'
     Invoke-Dotnet @('tool', 'install', 'TSqlFormatter.Tool', '--tool-path', $toolDirectory, '--source', $cliOutput, '--version', [string]$cliProject.Project.PropertyGroup.Version)

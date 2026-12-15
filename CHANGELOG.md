@@ -3,6 +3,19 @@
 This repository has no published stable release. The entries below describe
 locally built preview packages; version numbers belong to separate adapters.
 
+## Single-line logging and window functions — 2026-12-15
+
+- Built VS 2022 and 2026 **0.2.17**, SSMS 20 and 22 **0.6.16** and CLI
+  **0.1.0-preview.10**. Upgrade before reimporting `ProfileA.json` or
+  updating project settings. Saved profiles keep their current settings.
+- Added independent controls for built-in `CONCAT` calls and window functions.
+  ProfileA uses `errorLogging` for `CONCAT` with `ERROR_MESSAGE()` inside `CATCH`
+  and keeps eligible window functions together with `OVER (...)`. Other profiles
+  retain the general layout by default. Formatting directives still apply.
+- Release checks now compare all four VSIX libraries with the CLI from the
+  packaged tool, including 12 compact and expanded SQL examples. See the
+  [verification results](release/VALIDATION.md).
+
 ## ProfileA and ExternalAnalyzer — 2026-12-13
 
 - Updated VS 2022 and 2026 to **0.2.16**, SSMS 20 and 22 to **0.6.15**, and
