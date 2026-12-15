@@ -337,6 +337,22 @@ public sealed class SqlPromptSyntaxRegressionTests
     }
 
     [Theory]
+    [InlineData(false, "SELECT 1;")]
+    [InlineData(true, "SELECT ROW_NUMBER() OVER (ORDER BY e.id) AS rn FROM dbo.events AS e;")]
+    public void Missing_go_uses_the_configured_break_on_the_first_pass(bool windows, string sql)
+    {
+        var profile = Profile;
+        var options = profile.With(general: new GeneralOptions(lineEnding: TSqlFormatter.Core.Layout.DocLineEnding.Lf),
+            rules: profile.Rules.With("layout.windowFunctionSingleLine", RuleValue.FromBoolean(windows)));
+        var formatter = new ScriptDomSqlFormatter();
+        var file = FormatRequest.ForFile("entry.sql");
+        var first = formatter.Format(sql, options, file);
+        Assert.Empty(first.Diagnostics);
+        Assert.EndsWith(";\nGO\r\n", first.Text);
+        Assert.Equal(first.Text, formatter.Format(first.Text, options, file).Text);
+    }
+
+    [Theory]
     [InlineData("SELECT 1; -- end", "SELECT 1; -- end\r\nGO\r\n")]
     [InlineData("SELECT 1;\n/* end */\n", "/* end */\r\nGO\r\n")]
     [InlineData("SELECT 1;\nGO\n\n", "SELECT 1;\r\nGO\r\n")]

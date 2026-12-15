@@ -1,7 +1,6 @@
 using System.Text.RegularExpressions;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
 using TSqlFormatter.Core.Formatting.Builders;
-using TSqlFormatter.Core.Layout;
 using TSqlFormatter.Core.Parsing;
 
 namespace TSqlFormatter.Core.Formatting;
@@ -12,8 +11,7 @@ internal static partial class ProfileLayout
     public static string ApplySafe(string source, FormattingOptions options, ISqlParser parser,
         SqlDialectVersion dialect, CancellationToken cancellationToken, string? originalSource = null)
     {
-        var singleLine = Choice("concatSingleLine") != "inherit"
-            && source.IndexOf("CONCAT", StringComparison.OrdinalIgnoreCase) >= 0;
+        var singleLine = MayHaveSingleLineCalls(options, source, 0, source.Length);
         // Expression preferences alone must not trigger document-wide whitespace normalization.
         if (!options.Rules.Overrides.Keys.Any(k => k.StartsWith("layout.", StringComparison.Ordinal)
             && k is not ("layout.concatSingleLine" or "layout.windowFunctionSingleLine")))
@@ -25,8 +23,8 @@ internal static partial class ProfileLayout
         source = Pass(source, Layout);
         source = SqlSpacing.ApplySafe(source, options, parser, dialect, cancellationToken);
         source = Pass(source, Compact);
-        // Resolve the enclosing SET/IIF first. The expression can exceed the width
-        // without changing where the enclosing statement or adjacent arguments break.
+        // Resolve lists and enclosing expressions first. Compact the entire call
+        // before alignment so OVER and the function arguments stay together.
         if (singleLine) source = Pass(source, SingleLine);
         source = SqlSpacing.ApplySafe(source, options, parser, dialect, cancellationToken);
         source = Pass(source, p => Align(p, true));
@@ -50,8 +48,8 @@ internal static partial class ProfileLayout
         string SingleLine(SqlParseResult parsed)
         {
             var nodes = new SqlFragmentWalker().Walk(parsed.Root!, cancellationToken);
-            var edits = SingleLineEdits(parsed, nodes, options, cancellationToken);
-            return edits is not { Count: > 0 } ? parsed.Source : KeywordCasing.Apply(parsed.Source, edits, cancellationToken);
+            var edits = SingleLineEdits(parsed, SingleLineCalls(nodes, options), options, cancellationToken);
+            return edits.Count == 0 ? parsed.Source : KeywordCasing.Apply(parsed.Source, edits, cancellationToken);
         }
 
         string Layout(SqlParseResult parsed)
@@ -786,7 +784,7 @@ internal static partial class ProfileLayout
                 if (end < start) return;
                 var gap = parsed.Source.Substring(start, end - start);
                 if (!gap.All(char.IsWhiteSpace)) return;
-                edits[start] = new TextEdit(new SqlTextSpan(start, end - start), string.Concat(Enumerable.Repeat(Newline(options), blankLines + 1))
+                edits[start] = new TextEdit(new SqlTextSpan(start, end - start), string.Concat(Enumerable.Repeat(options.General.Newline, blankLines + 1))
                     + new string(' ', LineIndent(parsed.Source, end, options.Indent.Size)));
             }
         }
@@ -795,10 +793,10 @@ internal static partial class ProfileLayout
         {
             if (parsed.Source.Length == 0) return parsed.Source;
             var edits = parsed.Tokens.Where(t => t.TokenType == TSqlTokenType.WhiteSpace)
-                .Select(t => new TextEdit(new SqlTextSpan(t.Offset, t.Text.Length), Regex.Replace(t.Text, @"\r\n|\r|\n", Newline(options))))
+                .Select(t => new TextEdit(new SqlTextSpan(t.Offset, t.Text.Length), Regex.Replace(t.Text, @"\r\n|\r|\n", options.General.Newline)))
                 .Where(e => parsed.Source.Substring(e.Span.StartOffset, e.Span.Length) != e.NewText).ToArray();
             var result = KeywordCasing.Apply(parsed.Source, edits, cancellationToken);
-            return options.General.FinalNewline ? result.TrimEnd('\r', '\n') + Newline(options) : result;
+            return options.General.FinalNewline ? result.TrimEnd('\r', '\n') + options.General.Newline : result;
         }
 
         string Choice(string key) => NativeRules.Get(options, "layout." + key).Choice;
@@ -837,7 +835,7 @@ internal static partial class ProfileLayout
             && Regex.IsMatch(t.Text, @"^--\s*SQL Prompt formatting (off|on)\s*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant));
         static bool IsOff(TSqlParserToken t) => t.Text.TrimEnd().EndsWith("off", StringComparison.OrdinalIgnoreCase);
     }
-    private static string Flat(SqlParseResult parsed, int start, int end)
+    private static string Flat(SqlParseResult parsed, int start, int end, bool spaceAroundOver = false)
     {
         // Work on whitespace tokens only: never replace whitespace inside a literal or comment.
         var tokens = parsed.Tokens.Where(t => t.Offset >= start && t.Offset < end
@@ -846,7 +844,8 @@ internal static partial class ProfileLayout
         TSqlParserToken? previous = null;
         foreach (var token in tokens)
         {
-            if (previous is not null && token.Offset > previous.Offset + previous.Text.Length
+            if (previous is not null && (token.Offset > previous.Offset + previous.Text.Length
+                || spaceAroundOver && (previous.TokenType == TSqlTokenType.Over || token.TokenType == TSqlTokenType.Over))
                 && token.Text is not ("," or ";" or ")") && previous.Text != "(") text.Append(' ');
             text.Append(token.Text);
             previous = token;
@@ -867,5 +866,4 @@ internal static partial class ProfileLayout
     private static int LineIndent(string text, int offset, int size) => text.Substring(LineStart(text, offset), offset - LineStart(text, offset))
         .TakeWhile(c => c is ' ' or '\t').Sum(c => c == '\t' ? size : 1);
     private static bool ContainsNewline(string text) => text.IndexOf('\n') >= 0 || text.IndexOf('\r') >= 0;
-    private static string Newline(FormattingOptions o) => o.General.LineEnding switch { DocLineEnding.CrLf => "\r\n", DocLineEnding.Cr => "\r", _ => "\n" };
 }

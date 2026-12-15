@@ -77,8 +77,10 @@ internal static class Program
         Capture(window, english, dark, "concat");
         windowRule.Checked = true;
         Require(code.Text.Contains("OVER (") && concat.SelectedIndex == 1, "Window example or CONCAT choice lost");
-        for (int attempt = 0; attempt < 50 && !result.Text.Contains("OVER"); attempt++) await Task.Delay(100);
-        Require(result.Text.Contains("OVER"), "Window preview not refreshed");
+        bool HasCompactWindow() => result.Lines.Any(line => line.Contains("SUM(le.amount) OVER (PARTITION BY")
+            && line.Contains("ORDER BY") && line.Contains("CURRENT ROW) AS running_total"));
+        for (int attempt = 0; attempt < 50 && !HasCompactWindow(); attempt++) await Task.Delay(100);
+        Require(HasCompactWindow(), "The entire window function must fit on one preview line");
         Capture(window, english, dark, "single-line");
         search.Text = "rules.execute.parameters.listIndent";
         Require(tree.SelectedNode?.Tag is SettingsField[] fields && fields.Length > 5 && fields.Count(f => f.RuleKey == "execute.parameters.listIndent") == 5, "Navigation must group related rules");

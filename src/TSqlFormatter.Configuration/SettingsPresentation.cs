@@ -63,11 +63,11 @@ public sealed class SettingsPresentation
     public string SectionTitle(SettingsField field) => string.Join(" · ", SectionId(field).Split('.').Select(Word));
     public string? SectionHelp(string sectionId) => sectionId == "singleLineFunctions"
         ? Text("При логировании ошибок в одну строку помещается встроенный CONCAT с ERROR_MESSAGE() внутри CATCH. "
-            + "В режиме «Всегда» правило действует на все встроенные CONCAT. Вызов может превышать заданную ширину строки. "
-            + "Настройка оконных функций с OVER пока только сохраняется.",
+            + "В режиме «Всегда» правило действует на все встроенные CONCAT. Для оконных функций в одну строку помещается "
+            + "весь вызов вместе с OVER (...). Оба правила позволяют превысить заданную ширину строки.",
             "When logging errors, built-in CONCAT calls with ERROR_MESSAGE() inside CATCH stay on one line. "
-            + "Always applies to all built-in CONCAT calls. A call may exceed the configured line width. "
-            + "This build saves the window function preference without changing OVER layout yet.")
+            + "Always applies to all built-in CONCAT calls. The window function setting keeps the entire call, "
+            + "including OVER (...), on one line. Both rules allow calls to exceed the configured line width.")
         : null;
     public string PageFieldLabel(SettingsField field) => field.Member is null ? Title(field) : Title(field) + ": " + Word(field.Member);
 
@@ -126,8 +126,11 @@ public sealed class SettingsPresentation
             + "               '. Original error: ', ERROR_MESSAGE());\n"
             + "    THROW;\nEND CATCH;",
         "layout.windowFunctionSingleLine" =>
-            "SELECT le.event_id\n    , SUM(le.amount) OVER (PARTITION BY le.account_id, le.currency_code, le.accounting_period "
-            + "ORDER BY le.effective_date DESC, le.event_id ASC ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS running_total\n"
+            "SELECT le.event_id\n    , SUM(le.amount) OVER (\n"
+            + "          PARTITION BY le.account_id, le.currency_code, le.accounting_period\n"
+            + "          ORDER BY le.effective_date DESC, le.event_id ASC\n"
+            + "          ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW\n"
+            + "      ) AS running_total\n"
             + "FROM dbo.ledger_entry AS le;",
         _ => null
     };

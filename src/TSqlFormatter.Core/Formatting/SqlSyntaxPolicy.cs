@@ -22,7 +22,9 @@ internal static class SqlSyntaxPolicy
             || code.Offset >= span.StartOffset && code.Offset < span.EndOffset)) return parsed.Source;
         // A trailing comment is part of the last batch. It cannot hide an existing GO.
         var text = parsed.Source.Substring(0, last.Offset + last.Text.Length);
-        return text + (code.TokenType == TSqlTokenType.Go ? "\r\n" : "\r\nGO\r\n");
+        // The break before GO is part of the layout. Only the file terminator
+        // after GO is fixed to CRLF.
+        return text + (code.TokenType == TSqlTokenType.Go ? "\r\n" : options.General.Newline + "GO\r\n");
     }
 
     public static string ApplySafe(string source, FormattingOptions options, ISqlParser parser,

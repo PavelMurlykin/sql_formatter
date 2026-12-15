@@ -326,7 +326,18 @@ The rule also applies to a call nested in an `IIF` branch. General settings stil
 
 The formatter skips compaction if the call contains a comment or a multiline literal. A comment after the call is fine. When formatting a selection, include the entire call. The `ADIR_SQL_Main` profile respects `SQL Prompt formatting off/on` regions. The formatter leaves the directives in place.
 
-The shipped `ADIR_SQL_Main` profile does not yet enable this mode. The window function setting is saved without changing line breaks yet.
+**Window functions.** Enable **Keep window functions on one line (OVER)** or set `"layout.windowFunctionSingleLine": true` in `rules`. The formatter and preview keep the entire call including `OVER (...)` on one line, even when it exceeds the line width or the threshold for parentheses.
+
+```sql
+SELECT
+    le.event_id
+    , SUM(le.amount) OVER (PARTITION BY le.account_id ORDER BY le.effective_date DESC, le.event_id ASC ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS running_total
+FROM dbo.ledger_entry AS le;
+```
+
+This rule applies in the `SELECT` list and the outer `ORDER BY`, including queries with `TOP (1) WITH TIES`. Sort directions and `ROWS` or `RANGE` frames are preserved. General settings still control indentation, list commas and aliases. To format a selection, include the entire call from the function name through the closing parenthesis of `OVER`. The same safeguards for comments, literals and protected regions apply as for `CONCAT`.
+
+Both rules are still disabled in the shipped `ADIR_SQL_Main` profile.
 
 Older profiles without these keys use general settings. If the project’s `.tsqlformatter.json` specifies only one key, the other preference is inherited from the active profile. Before importing a profile with the new keys into an older version of the application, remove them from a copy of the JSON file.
 
@@ -1531,7 +1542,8 @@ are enabled in `release/ADIR_SQL_Main.json`.
 - **End SQL files with GO** (`syntax.addFinalGo`). Whole-file formatting of a
   `.sql` file in the editor, VS format on save and CLI file input use a final
   `GO` with one CRLF. A missing separator goes on its own line after the code
-  and trailing comments. A comment following an existing `GO` stays in place.
+  and trailing comments. The added `GO` uses the profile’s line ending before it
+  and a single CRLF after it. A comment following an existing `GO` stays in place.
   No duplicate separator is added. TeamTools may still report FL0308 in this case.
   Empty files, comment-only files, protected script endings, selections, current
   statements, pasted text and standard input do not get a `GO`. The CLI preserves

@@ -28,5 +28,12 @@ public sealed class GeneralOptions
 
     public DocLineEnding LineEnding { get; }
 
+    internal string Newline => LineEnding switch
+    {
+        DocLineEnding.CrLf => "\r\n",
+        DocLineEnding.Cr => "\r",
+        _ => "\n"
+    };
+
     public bool FinalNewline { get; }
 }
