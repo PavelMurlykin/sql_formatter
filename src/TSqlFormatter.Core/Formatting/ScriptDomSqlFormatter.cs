@@ -309,19 +309,23 @@ public sealed class ScriptDomSqlFormatter : ISqlFormatter
                 FormatterDiagnosticSeverity.Warning, selection));
         }
 
-        if (NativeRules.Get(options, "layout.concatSingleLine").Choice != "inherit"
-            && (start > statement.StartOffset || end < statement.StartOffset + statement.FragmentLength)
-            && source.IndexOf("CONCAT", statement.StartOffset, statement.FragmentLength, StringComparison.OrdinalIgnoreCase) >= 0)
+        if ((start > statement.StartOffset || end < statement.StartOffset + statement.FragmentLength)
+            && ProfileLayout.MayHaveSingleLineCalls(options, source, statement.StartOffset, statement.FragmentLength))
         {
             // Classify calls in their original CATCH. Other statements in the
             // same procedure must stay independently formattable.
             var nodes = new SqlFragmentWalker().Walk(statement, cancellationToken);
+            var calls = ProfileLayout.SingleLineCalls(nodes, options).ToArray();
+            if (calls.Length == 0)
+                return FormatStatementFragment(parsed, options, request, statement, selection, cancellationToken);
             statement = nodes.OfType<TSqlStatement>()
                 .Where(s => s.StartOffset <= start && s.StartOffset + s.FragmentLength >= end)
                 .OrderBy(s => s.FragmentLength).First();
-            var edits = ProfileLayout.SingleLineEdits(parsed, nodes, options, cancellationToken, statement, selection);
-            if (edits is not null)
+            var targets = calls.Where(f => statement.StartOffset <= f.StartOffset &&
+                f.StartOffset + f.FragmentLength <= statement.StartOffset + statement.FragmentLength).ToArray();
+            if (targets.Length > 0)
             {
+                var edits = ProfileLayout.SingleLineEdits(parsed, targets, options, cancellationToken, selection);
                 if (edits.Count == 0) return Unchanged(source, true);
                 var changed = KeywordCasing.Apply(source, edits, cancellationToken);
                 var validated = _parser.Parse(changed, request.Dialect, cancellationToken);
@@ -376,7 +380,7 @@ public sealed class ScriptDomSqlFormatter : ISqlFormatter
         int statementStart = statement.StartOffset;
         int statementLength = statement.FragmentLength;
         // A directive outside the statement would be invisible after extracting the fragment.
-        if (NativeRules.Get(options, "layout.concatSingleLine").Choice != "inherit"
+        if (ProfileLayout.MayHaveSingleLineCalls(options, source, statementStart, statementLength)
             && SqlSyntaxPolicy.ProtectedSpans(parsed, options).Any(p => p.StartOffset <= statementStart && statementStart < p.EndOffset))
             return Unchanged(source, true);
         string fragment = source.Substring(statementStart, statementLength);

@@ -5,7 +5,7 @@ using TSqlFormatter.Core.Parsing;
 
 namespace TSqlFormatter.Core.Tests;
 
-public sealed class SqlPromptSingleLineTests
+public sealed partial class SqlPromptSingleLineTests
 {
     private static FormattingOptions Profile
     {
