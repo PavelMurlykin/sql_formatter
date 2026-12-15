@@ -1,0 +1,12 @@
+﻿CREATE PROCEDURE dbo.merge_stamp
+    @stamp DATETIME OUTPUT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SELECT @stamp =
+CONVERT(DATETIME,
+CONVERT(VARCHAR(10), GETDATE(), 101) + ' ' +
+CONVERT(VARCHAR(8), @stamp, 108)
+);
+END;
+GO
