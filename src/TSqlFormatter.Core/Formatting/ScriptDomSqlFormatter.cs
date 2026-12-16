@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.RegularExpressions;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
 using TSqlFormatter.Core.Formatting.Builders;
 using TSqlFormatter.Core.Layout;
@@ -23,13 +24,21 @@ public sealed class ScriptDomSqlFormatter : ISqlFormatter
         CancellationToken cancellationToken = default)
     {
         var result = FormatSql(source, options, request, cancellationToken);
-        if (!request.IsScriptFile || !result.ParseSucceeded || result.Diagnostics.Count != 0
-            || !NativeRules.Get(options, "syntax.addFinalGo").Boolean) return result;
+        if (!result.ParseSucceeded || result.Diagnostics.Count != 0) return result;
+        var finish = request.IsScriptFile && NativeRules.Get(options, "syntax.addFinalGo").Boolean;
+        var trim = options.General.TrimTrailingWhitespace && request.Scope == FormatScope.Document
+            && Regex.IsMatch(result.Text, @"[ \t](?=[\r\n]|\z)");
+        if (!finish && !trim) return result;
 
         // Finish only after the SQL itself has stabilized. A GO must never enter
         // statement, selection, clipboard or query formatting via a nested call.
         var parsed = _parser.Parse(result.Text, request.Dialect, cancellationToken);
-        var script = SqlSyntaxPolicy.FinishScript(parsed, options);
+        var script = finish ? SqlSyntaxPolicy.FinishScript(parsed, options) : result.Text;
+        if (trim)
+        {
+            var document = script == result.Text ? parsed : _parser.Parse(script, request.Dialect, cancellationToken);
+            script = SqlWhitespace.TrimLineEnds(document, options, cancellationToken);
+        }
         if (script == result.Text) return result;
         if (!SqlTokenSafety.PreservesScriptEnding(parsed, _parser.Parse(script, request.Dialect, cancellationToken)))
             return Unchanged(source, true, new FormatterDiagnostic("TSF3007",
@@ -166,7 +175,7 @@ public sealed class ScriptDomSqlFormatter : ISqlFormatter
             }
 
             rendered = KeywordCasing.Apply(rendered,
-                KeywordCasing.GetEdits(reparsed, options, cancellationToken),
+                SqlWhitespace.TokenEdits(reparsed, options, cancellationToken),
                 cancellationToken);
             rendered = SqlSpacing.ApplySafe(rendered, options, _parser, request.Dialect, cancellationToken);
             rendered = SqlStackedListsAndBatches.ApplySafe(rendered, options, _parser,
@@ -220,7 +229,7 @@ public sealed class ScriptDomSqlFormatter : ISqlFormatter
                 new[] { new TextEdit(new SqlTextSpan(0, source.Length), rendered) });
         }
 
-        var edits = KeywordCasing.GetEdits(parsed, options, cancellationToken);
+        var edits = SqlWhitespace.TokenEdits(parsed, options, cancellationToken);
         var cased = KeywordCasing.Apply(source, edits, cancellationToken);
         var output = SqlSpacing.ApplySafe(cased, options, _parser, request.Dialect, cancellationToken);
         output = SqlStackedListsAndBatches.ApplySafe(output, options, _parser,
@@ -481,7 +490,7 @@ public sealed class ScriptDomSqlFormatter : ISqlFormatter
 
 internal static class KeywordCasing
 {
-    private enum TokenCategory { Builtin, DataType, Alias }
+    private enum TokenCategory { Keyword, Builtin, DataType, Alias }
 
     private static readonly HashSet<string> Builtins = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -491,7 +500,11 @@ internal static class KeywordCasing
         "LAG", "LEAD", "LEFT", "LEN", "LOWER", "LTRIM", "MAX", "MIN", "MONTH",
         "NEWID", "NULLIF", "OBJECT_ID", "POWER", "RANK", "REPLACE", "RIGHT",
         "ROUND", "ROW_NUMBER", "RTRIM", "STRING_AGG", "SUBSTRING", "SUM", "TRIM",
-        "TRY_CAST", "TRY_CONVERT", "UPPER", "YEAR"
+        "TRY_CAST", "TRY_CONVERT", "UPPER", "YEAR",
+        "ASCII", "CHAR", "CHARINDEX", "DB_ID", "ERROR_LINE", "ERROR_MESSAGE", "ERROR_NUMBER",
+        "ERROR_PROCEDURE", "ERROR_SEVERITY", "ERROR_STATE", "FORMATMESSAGE", "HASHBYTES",
+        "HOST_NAME", "OBJECT_NAME", "OBJECT_SCHEMA_NAME", "ORIGINAL_LOGIN", "QUOTENAME",
+        "RAND", "REPLICATE", "SPACE", "SUSER_SNAME", "SYSDATETIME", "SYSUTCDATETIME"
     };
 
     public static IReadOnlyList<TextEdit> GetEdits(
@@ -515,7 +528,7 @@ internal static class KeywordCasing
             && identifier == "preserve" && variable == "preserve" && globalVariable == "preserve" && alias == "preserve")
             return Array.Empty<TextEdit>();
 
-        var categories = builtin != "inherit" || dataType != "inherit" || alias != "preserve"
+        var categories = keyword != "preserve" || builtin != "inherit" || dataType != "inherit" || alias != "preserve"
             ? Classify(parsed, cancellationToken) : new Dictionary<int, TokenCategory>();
 
         var edits = new List<TextEdit>();
@@ -525,6 +538,7 @@ internal static class KeywordCasing
             var isQuoted = token.TokenType == TSqlTokenType.QuotedIdentifier;
             var style = categories.TryGetValue(token.Offset, out var category) ? category switch
             {
+                TokenCategory.Keyword => keyword,
                 TokenCategory.Builtin => builtin,
                 TokenCategory.DataType => dataType,
                 TokenCategory.Alias => alias,
@@ -559,6 +573,27 @@ internal static class KeywordCasing
             cancellationToken.ThrowIfCancellationRequested();
             switch (fragment)
             {
+                case ThrowStatement:
+                    result[fragment.StartOffset] = TokenCategory.Keyword;
+                    break;
+                case TryCatchStatement handler:
+                    // TRY and CATCH are contextual identifiers. Visit the four
+                    // delimiters only, never names in either statement list.
+                    var tokens = handler.ScriptTokenStream;
+                    for (int i = handler.FirstTokenIndex; i <= handler.LastTokenIndex; i++)
+                    {
+                        if (handler.TryStatements.Statements.Count > 0 && i == handler.TryStatements.FirstTokenIndex)
+                        { i = handler.TryStatements.LastTokenIndex; continue; }
+                        if (handler.CatchStatements.Statements.Count > 0 && i == handler.CatchStatements.FirstTokenIndex)
+                        { i = handler.CatchStatements.LastTokenIndex; continue; }
+                        if (tokens[i].Text.Equals("TRY", StringComparison.OrdinalIgnoreCase)
+                            || tokens[i].Text.Equals("CATCH", StringComparison.OrdinalIgnoreCase))
+                            result[tokens[i].Offset] = TokenCategory.Keyword;
+                    }
+                    break;
+                case CastCall or TryCastCall or ConvertCall or TryConvertCall or IIfCall:
+                    result[fragment.StartOffset] = TokenCategory.Builtin;
+                    break;
                 case FunctionCall call when call.CallTarget is null && call.FunctionName is not null
                     && Builtins.Contains(call.FunctionName.Value):
                     result[call.FunctionName.StartOffset] = TokenCategory.Builtin;

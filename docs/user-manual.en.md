@@ -433,7 +433,7 @@ To write the result back to the same file, add `--write` after its path:
 dotnet run --project src/TSqlFormatter.Cli/TSqlFormatter.Cli.csproj --no-restore -- query.sql --write
 ```
 
-This mode leaves stdout empty, preserves the presence of a UTF-8 BOM, and does not rewrite an already formatted file. Invalid SQL or a write error leaves the source file unchanged, returns code `2`, and writes diagnostics to stderr. `--write` is not available for stdin (`-`).
+This mode leaves stdout empty. The CLI writes a file only if its text or required BOM changes. By default it preserves the presence or absence of a UTF-8 BOM. Invalid SQL or a write error leaves the source file unchanged, returns code `2`, and writes diagnostics to stderr. `--write` is not available for stdin (`-`).
 
 To check without changing the file, use `--check`:
 
@@ -490,7 +490,12 @@ For `query.sql`, including `--write` and `--check`, the CLI starts with the sele
 
 For example, `tsqlformat query.sql --profile Expanded` uses one SELECT item per line unless the JSON file overrides `select.columns`. `tsqlformat ./sql --check --profile Compact` applies Compact separately to each selected file before that file's configuration. Unknown profile IDs return `TSF2000`; a missing or repeated `--profile` value returns `TSF9000`, code `2`, and no SQL output. The same resolver is used by CLI, Visual Studio, and SSMS: their baselines differ only when IDE option pages are set. For the same SQL text and effective options, all adapters call the same Core formatter.
 
-The limited `.editorconfig` subset supports `[*]` and `[*.sql]` sections and these properties: `indent_style` (`space`/`tab`), numeric `indent_size` from 0 to 32, `end_of_line` (`lf`/`crlf`/`cr`), and `insert_final_newline` (`true`/`false`). `unset` removes an inherited property. Other sections, properties, and invalid values are ignored; complex globs, `tab_width`, `charset`, and `trim_trailing_whitespace` are not supported. `.editorconfig` is read as UTF-8, up to 1 MiB; read or encoding errors produce `TSF9000`, and an oversized file produces `TSF9001`.
+The formatter reads `[*]` and `[*.sql]` sections in `.editorconfig`. Supported properties include `indent_style` (`space`/`tab`), numeric `indent_size` from 0 to 32, `end_of_line` (`lf`/`crlf`/`cr`), and `insert_final_newline` (`true`/`false`). Use `unset` to remove an inherited property. Complex globs and `tab_width` are unsupported. The formatter reads UTF-8 files up to 1 MiB. Read and encoding errors produce `TSF9000`. Oversized files produce `TSF9001`.
+
+Builds from current source support two more properties for `.sql` files.
+
+- `charset = utf-8-bom` requires a BOM and `charset = utf-8` removes it. If the property is missing, set to `unset`, or unsupported, the CLI preserves the original BOM state. Even when only the BOM changes, `--check` returns `1` and `--write` updates the file. The CLI reads UTF-8 only. The formatter never inserts a BOM into standard output, query text, a selection or the editor buffer.
+- `trim_trailing_whitespace = true` removes spaces and tabs at line ends during document formatting. It applies only to gaps between tokens outside protected regions. Use `false` to disable this pass. A separate setting controls whitespace inside comments.
 
 The file is read as UTF-8, validated as version 1, and its settings overlay the selected profile and `.editorconfig`. Invalid configuration produces `TSF2000` and the config path on stderr, returns `2`, prints no SQL, and does not perform `--write`. Read failures produce `TSF9000`. If no configuration exists, the profile and any applicable `.editorconfig` settings apply.
 
@@ -993,7 +998,7 @@ SELECT
 FROM T
 ```
 
-Multiple such comments in one list are supported. Spacing before `--` is normalized to one space and line endings follow `GeneralOptions.LineEnding`; the comment text itself is unchanged. Adjacent comments after a comma and immediately before the next column also stay with that column:
+Multiple such comments in one list are supported. Spacing before `--` is normalized to one space and line endings follow `GeneralOptions.LineEnding`; the comment text itself is preserved by default. Adjacent comments after a comma and immediately before the next column also stay with that column:
 
 ```sql
 SELECT
@@ -1518,8 +1523,19 @@ In a build from the current source, this expanded layout puts each of several
 leading closing parentheses on its own line. Nested expressions are indented
 relative to the opening parenthesis. A predicate starting with `NOT` keeps
 its opening together, for example `(NOT EXISTS`. With space indentation, the
-formatter expands leading tabs and removes spaces on blank lines between
-tokens. Literal and comment text is preserved.
+formatter expands tabs between tokens to the next indent stop and removes
+spaces on blank lines. Literal text is preserved.
+
+The `layout.normalizeCommentWhitespace` setting defaults to off.
+The development [ProfileA profile](../examples/profiles/ProfileA.json)
+enables it. In ordinary comments the formatter leaves one space between the
+leading dashes and the text, trims line ends and expands tabs when using space
+indentation. It preserves ordinary spaces between words. SQL Prompt directives
+and the regions they protect remain unchanged.
+
+Casing for `TRY`, `CATCH`, `THROW` and built-in functions such as `CAST` follows
+their syntactic role. These rules leave similarly named columns, schema-qualified
+functions and dynamic SQL inside string literals intact.
 
 ProfileA keeps a unary sign next to its operand, as in `-CASE`. The
 expression `2 - -3` keeps the two minus signs separated. Parameter types
@@ -1571,8 +1587,8 @@ are enabled in `release/ProfileA.json`.
   and a single CRLF after it. A comment following an existing `GO` stays in place.
   No duplicate separator is added. ExternalAnalyzer may still report FL0308 in this case.
   Empty files, comment-only files, protected script endings, selections, current
-  statements, pasted text and standard input do not get a `GO`. The CLI preserves
-  the presence or absence of a UTF-8 BOM. In the API, use `FormatRequest.ForFile(path)`
+  statements, pasted text and standard input do not get a `GO`. The file BOM follows
+  the `charset` policy described above. In the API, use `FormatRequest.ForFile(path)`
   for files and `new FormatRequest()` for query text. The preview shows file
   formatting. The parser does not support repeat counts such as `GO 2`.
   Standard formatting leaves the document unchanged on a parse error.

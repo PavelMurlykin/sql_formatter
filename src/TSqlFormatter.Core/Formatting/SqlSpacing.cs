@@ -34,6 +34,11 @@ internal static class SqlSpacing
     {
         var arithmetic = new HashSet<int>();
         var signs = new HashSet<int>();
+        var expanded = Get(options, "layout.parenthesesStyle") == "expandedToStatement";
+        var spaceAssignment = expanded && !options.Alignment.SetAssignments
+            && Get(options, "spacing.comparisonOperators") == "insert";
+        var trimParentheses = expanded
+            && Get(options, "spacing.withinFunctionArguments") == "remove";
         var comparison = new HashSet<int>();
         var typeOpens = new HashSet<int>();
         var functionOpens = new HashSet<int>();
@@ -45,6 +50,20 @@ internal static class SqlSpacing
             foreach (var fragment in new SqlFragmentWalker().Walk(parsed.Root, cancellationToken))
             {
                 cancellationToken.ThrowIfCancellationRequested();
+                var value = fragment switch
+                {
+                    SelectSetVariable select => select.Expression,
+                    SetVariableStatement set => set.Expression,
+                    _ => null
+                };
+                if (spaceAssignment && value is not null)
+                {
+                    for (int i = fragment.FirstTokenIndex + 1; i < value.FirstTokenIndex; i++)
+                    {
+                        var token = fragment.ScriptTokenStream[i];
+                        if (token.TokenType == TSqlTokenType.EqualsSign) comparison.Add(token.Offset);
+                    }
+                }
                 if (fragment is BooleanComparisonExpression comparisonExpression)
                     foreach (var op in tokens.Where(t => t.Offset >= comparisonExpression.FirstExpression.StartOffset
                                  + comparisonExpression.FirstExpression.FragmentLength
@@ -114,6 +133,14 @@ internal static class SqlSpacing
             if (signs.Contains(left.Offset) && right.Text is not ("-" or "+" or "("))
             {
                 if (length > 0) edits.Add(new TextEdit(new SqlTextSpan(start, length), string.Empty));
+                continue;
+            }
+            // Cover table-valued calls, type sizes, hints and other grouped
+            // expressions. Never collapse a line break or cross a comment.
+            if (trimParentheses && length > 0 && rule is null
+                && (left.TokenType == TSqlTokenType.LeftParenthesis || right.TokenType == TSqlTokenType.RightParenthesis))
+            {
+                edits.Add(new TextEdit(new SqlTextSpan(start, length), string.Empty));
                 continue;
             }
             if (rule is null) continue;

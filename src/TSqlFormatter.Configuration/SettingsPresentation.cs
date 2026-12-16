@@ -118,6 +118,8 @@ public sealed class SettingsPresentation
 
     public string? FieldExample(SettingsField field) => field.RuleKey switch
     {
+        "layout.normalizeCommentWhitespace" =>
+            "--Example\nSELECT 1; --\tExample\n/* Text   \n\tMore text\n*/",
         "layout.concatSingleLine" =>
             "DECLARE @message NVARCHAR(MAX);\nBEGIN TRY\n    EXEC dbo.ProcessBatch;\nEND TRY\nBEGIN CATCH\n"
             + "    SET @message =\n        CONCAT('Processing failure ', ERROR_NUMBER(),\n"
@@ -219,6 +221,7 @@ alignDdlTypes|Выравнивать типы колонок|Align column data t
 alignDdlConstraints|Выравнивать ограничения после типа колонки|Align constraints after column data types
 alignListComments|Выравнивать комментарии списков|Align list comments
 alignCommentGroups|Выравнивать группы однострочных комментариев|Align single line comment groups
+normalizeCommentWhitespace|Нормализовать пробелы и табуляцию внутри комментариев|Normalize spaces and tabs inside comments
 setValueOnNewLineIfLong|Переносить длинное значение SET|Wrap long SET values
 newLineAfterTop|Перенос после DISTINCT и TOP|Wrap after DISTINCT and TOP
 restoreMoveOnNewLine|Перенос перед MOVE в RESTORE|Wrap before RESTORE MOVE

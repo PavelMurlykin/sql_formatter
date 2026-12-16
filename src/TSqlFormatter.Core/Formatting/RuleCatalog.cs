@@ -281,7 +281,7 @@ public sealed class RuleCatalog
             choices: new[] { "inherit", "expandedToStatement", "compact" });
         foreach (var key in new[] { "blankLinesBetweenStatements", "blankLinesAfterBatch" })
             yield return new RuleDescriptor("layout." + key, scope, RuleValue.FromInteger(-1), -1, 10);
-        foreach (var key in new[] { "alignDeclarationValues", "alignDdlTypes", "alignDdlConstraints", "alignListComments", "alignCommentGroups",
+        foreach (var key in new[] { "alignDeclarationValues", "alignDdlTypes", "alignDdlConstraints", "alignListComments", "alignCommentGroups", "normalizeCommentWhitespace",
                      "setValueOnNewLineIfLong", "newLineAfterTop", "restoreMoveOnNewLine", "restoreToOnNewLine", "respectFormattingDirectives" })
             yield return new RuleDescriptor("layout." + key, scope, RuleValue.FromBoolean(false));
         yield return SpacingRule("spacing.comparisonOperators");
