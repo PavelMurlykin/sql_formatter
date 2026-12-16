@@ -13,17 +13,17 @@ public sealed class ProfileALayoutTests
         new ScriptDomSqlFormatter().Format(source, Profile, request);
 
     [Theory]
-    [InlineData("archived")]
-    [InlineData("discount")]
-    [InlineData("make_note")]
-    [InlineData("measure")]
-    [InlineData("merge_stamp")]
-    [InlineData("queue_view")]
-    [InlineData("report_items")]
-    [InlineData("search_items")]
-    [InlineData("submit_task")]
-    [InlineData("task_flags")]
-    public void File_is_parseable_token_safe_and_stable(string name)
+    [InlineData("archived", "\r\n\r\n    UNION\r\n\r\n")]
+    [InlineData("discount", "* -- weight")]
+    [InlineData("make_note", ")\r\n               );")]
+    [InlineData("measure", "AS\r\n    BEGIN\r\n")]
+    [InlineData("merge_stamp", "SELECT @stamp =\r\n        CONVERT(DATETIME\r\n                   , CONVERT")]
+    [InlineData("queue_view", "AS\r\n    SELECT\r\n")]
+    [InlineData("report_items", "\r\n/*\r\ns.previous_amount,")]
+    [InlineData("search_items", "'paper'/* alternate items */\r\n        )")]
+    [InlineData("submit_task", "@skip       BIT\r\n    , @batch AS dbo.items READONLY\r\n    , @item_id  INT")]
+    [InlineData("task_flags", "-- input\r\n                                                     -- continued")]
+    public void Expanded_layout_is_token_safe_and_stable(string name, string expected)
     {
         string file = $"dbo.{name}.sql";
         string input = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "ProfileALayout", file));
@@ -35,10 +35,35 @@ public sealed class ProfileALayoutTests
         Assert.Empty(second.Diagnostics);
         Assert.False(second.Changed);
         Assert.Equal(first.Text, second.Text);
+        Assert.Contains(expected, first.Text);
 
         var parser = new ScriptDomSqlParser();
         Assert.True(SqlTokenSafety.PreservesTokens(parser.Parse(input, SqlDialectVersion.Sql2019),
             parser.Parse(first.Text, SqlDialectVersion.Sql2019), Profile));
+    }
+
+    [Fact]
+    public void Unary_signs_bind_to_expressions_without_combining_two_minus_tokens()
+    {
+        const string input = "SELECT - CASE WHEN @n = 1 THEN 1 ELSE 2 END AS amount, 2- - 3 AS delta, - -@n AS nested;";
+        var result = Format(input, new FormatRequest());
+        Assert.Empty(result.Diagnostics);
+        Assert.Contains("-CASE WHEN", result.Text);
+        Assert.Contains("2 - -3 AS delta", result.Text);
+        Assert.Contains("- -@n AS nested", result.Text);
+        Assert.Equal(result.Text, Format(result.Text, new FormatRequest()).Text);
+    }
+
+    [Fact]
+    public void Expanded_predicate_keeps_not_with_open_and_trailing_comment_with_close()
+    {
+        const string input = "SELECT id FROM dbo.items WHERE enabled = 1 AND (NOT EXISTS "
+            + "(SELECT 1 FROM dbo.log AS l WHERE l.id = items.id) OR state_code = 7) -- continue\r\nAND id > 0;";
+        var result = Format(input, new FormatRequest());
+        Assert.Empty(result.Diagnostics);
+        Assert.Contains("\r\n    (NOT EXISTS (SELECT", result.Text);
+        Assert.Contains("\r\n        OR state_code = 7\r\n    ) -- continue", result.Text);
+        Assert.Equal(result.Text, Format(result.Text, new FormatRequest()).Text);
     }
 
     [Fact]
