@@ -4,7 +4,7 @@ using TSqlFormatter.Core.Parsing;
 namespace TSqlFormatter.Core.Formatting;
 
 /// <summary>Checks exact parser tokens against the profile's explicitly permitted casing, comment whitespace and syntax edits.</summary>
-public static class SqlTokenSafety
+public static partial class SqlTokenSafety
 {
     public static bool PreservesTokens(SqlParseResult before, SqlParseResult after,
         FormattingOptions options, CancellationToken cancellationToken = default) =>

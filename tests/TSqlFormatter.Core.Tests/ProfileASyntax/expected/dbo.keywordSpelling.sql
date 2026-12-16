@@ -1,0 +1,8 @@
+﻿CREATE PROCEDURE dbo.keywordSpelling
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    SELECT DATEADD(DAY, 1, SYSDATETIME()) AS tomorrow;
+END;
+GO

@@ -21,7 +21,7 @@ public sealed class ProfileALayoutTests
     [InlineData("queue_view", "AS\r\n    SELECT\r\n")]
     [InlineData("report_items", "\r\n/*\r\ns.previous_amount,")]
     [InlineData("search_items", "'paper'/* alternate items */\r\n        )")]
-    [InlineData("submit_task", "@skip       BIT\r\n    , @batch AS dbo.items READONLY\r\n    , @item_id  INT")]
+    [InlineData("submit_task", "@skip      BIT\r\n    , @batch   dbo.items READONLY\r\n    , @item_id INT")]
     [InlineData("task_flags", "-- input\r\n                                                     -- continued")]
     public void Expanded_layout_is_token_safe_and_stable(string name, string expected)
     {
