@@ -1599,6 +1599,26 @@ are enabled in `release/ADIR_SQL_Main.json`.
   left of a multiplication. Parentheses enclosing comments stay in place.
   Reparsing checks the tokens and expression structure.
 
+#### ADIR_SQL_Main settings in builds from source
+
+The development profile keeps a width of 160, four-space indentation, leading
+commas, CRLF and a separate final `GO` for SQL files. The compact layout
+thresholds for parentheses and subqueries are 120 and 160 respectively.
+Object names, variables and aliases retain their original case.
+
+The previews for `layout.alignListComments` and `layout.alignCommentGroups`
+share a list example with a comment continuation. Both switches are on.
+Either one aligns adjacent comments to the right of list items. Only the
+second one aligns the continuation line. To see the effect of the first
+switch, temporarily turn off the second in the preview.
+
+A saved profile with the same name does not update automatically. To compare
+profiles, import the [development JSON](../examples/profiles/ADIR_SQL_Main.json)
+in a compatible build and save it under a different name. Project files
+named `.tsqlformatter.json` inherit omitted settings from the active profile.
+To turn off one inherited switch, explicitly set it to `false` in the
+`rules` object, for example `"syntax.wrapWhileBodies": false`.
+
 #### Validated syntax changes in builds from source
 
 **Formatting → Global → Basics → SQL syntax** offers 19 independent switches.

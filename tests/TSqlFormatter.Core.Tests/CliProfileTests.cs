@@ -64,11 +64,15 @@ public sealed class CliProfileTests
     }
 
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task Script_write_preserves_utf8_bom_and_agrees_with_save_and_preview(bool bom)
+    [InlineData(true, null, true)]
+    [InlineData(false, null, false)]
+    [InlineData(false, "utf-8-bom", true)]
+    [InlineData(true, "utf-8", false)]
+    public async Task Script_write_respects_charset_and_agrees_with_save_and_preview(
+        bool bom, string? charset, bool expectedBom)
     {
         using var tree = new TemporaryTree();
+        if (charset != null) tree.Write(".editorconfig", $"root = true\n[*]\ncharset = {charset}\nend_of_line = crlf");
         const string source = "select N'строка'";
         var path = tree.Write("object.sql", source);
         File.WriteAllText(path, source, new System.Text.UTF8Encoding(bom));
@@ -83,7 +87,8 @@ public sealed class CliProfileTests
         Assert.Equal(0, (await RunAsync(new[] { tree.Root, "--write" }, "")).Code);
         Assert.Equal(save.Text, File.ReadAllText(path));
         var bytes = File.ReadAllBytes(path);
-        Assert.Equal(bom, bytes.AsSpan().StartsWith(System.Text.Encoding.UTF8.Preamble));
+        var encoding = new System.Text.UTF8Encoding(expectedBom);
+        Assert.Equal(encoding.GetPreamble().Concat(encoding.GetBytes(save.Text)).ToArray(), bytes);
         Assert.Equal(0, (await RunAsync(new[] { path, "--check" }, "")).Code);
         Assert.Equal(0, (await RunAsync(new[] { path, "--write" }, "")).Code);
         Assert.Equal(bytes, File.ReadAllBytes(path));
