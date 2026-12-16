@@ -160,7 +160,7 @@ public sealed class SqlPromptSyntaxRegressionTests
     public void Adjacent_bracketed_column_and_alias_keep_separate_identifiers()
     {
         string text = Format("SELECT [ItemId][ItemAlias] FROM [dbo].[Items]");
-        Assert.Contains("ItemId ItemAlias", text);
+        Assert.Contains("ItemId AS ItemAlias", text);
         var statement = Assert.IsType<SelectStatement>(Assert.IsType<TSqlScript>(new ScriptDomSqlParser()
             .Parse(text, SqlDialectVersion.Auto).Root).Batches.Single().Statements.Single());
         var column = Assert.IsType<SelectScalarExpression>(Assert.IsType<QuerySpecification>(statement.QueryExpression).SelectElements.Single());
@@ -212,7 +212,7 @@ public sealed class SqlPromptSyntaxRegressionTests
         var result = formatter.Format(source, options, new FormatRequest());
         Assert.True(result.Changed);
         Assert.DoesNotContain(result.Diagnostics, d => d.Code is "TSF3006" or "TSF3007");
-        Assert.Contains("ITEMID itemalias", result.Text);
+        Assert.Contains("ITEMID AS itemalias", result.Text);
         Assert.Contains("DBO.ITEMS;", result.Text);
         Assert.Equal(result.Text, formatter.Format(result.Text, options, new FormatRequest()).Text);
         var selection = new EditorSqlFormatter().Format(source, options, new SqlTextSpan(source.IndexOf("[ItemId]"), "[ItemId]".Length));

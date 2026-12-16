@@ -1599,6 +1599,38 @@ are enabled in `release/ADIR_SQL_Main.json`.
   left of a multiplication. Parentheses enclosing comments stay in place.
   Reparsing checks the tokens and expression structure.
 
+#### Validated syntax changes in builds from source
+
+**Formatting → Global → Basics → SQL syntax** offers 14 independent switches.
+All default to off. The development [ADIR_SQL_Main profile](../examples/profiles/ADIR_SQL_Main.json)
+enables them. Select a setting and toggle it to compare the preview. In JSON, set
+the corresponding key in the `rules` object. Enabling any of these rules also
+permits formatting around multiline literals under the `layout.listFirstItem`
+condition described above.
+
+| Key | Effect |
+| --- | --- |
+| `syntax.explicitAliases` | Adds `AS` to existing column and table aliases. Expanded layout uses one space on each side of `AS` when alias alignment is off. |
+| `syntax.expressionAliases` | Rewrites `SELECT total = amount * 2` as `SELECT amount * 2 AS total`. Skips variable assignments and expressions with internal comments. |
+| `syntax.keywordSpelling` | Changes `PROC`, `EXECUTE`, `OUT` and `TRAN` to `PROCEDURE`, `EXEC`, `OUTPUT` and `TRANSACTION` in the corresponding constructs. Expands date parts in known built-in calls, for example `DATEADD(dd, 1, @d)` → `DATEADD(DAY, 1, @d)`. |
+| `syntax.standardComparisons` | Changes `!=`, `!>` and `!<` to `<>`, `<=` and `>=`. |
+| `syntax.twoWordJoins` | Spells a plain `JOIN` as `INNER JOIN`. Omits `OUTER` after `LEFT`, `RIGHT` and `FULL`. Skips joins with algorithm hints. |
+| `syntax.explicitTransactions` | Adds `TRANSACTION` to bare `COMMIT` and `ROLLBACK`. Preserves transaction names and the `WORK` form. |
+| `syntax.parenthesizeTop` | Converts `TOP 2` to `TOP (2)` for integer constants. |
+| `syntax.explicitTableHints` | Adds `WITH` to parenthesized table hints and separates hints with commas. Keeps every hint, including `NOLOCK`. CS0135 can still flag the hint itself. |
+| `syntax.simplifyGrouping` | Removes redundant parentheses in simple expressions and around `ON` conditions. Preserves operator precedence and parentheses enclosing comments. |
+| `syntax.canonicalTypes` | Changes the explicit built-in types `INTEGER` and `TIMESTAMP` to `INT` and `ROWVERSION`. |
+| `syntax.omitDeclarationAs` | Omits optional `AS` before a variable or parameter type. |
+| `syntax.omitParameterParentheses` | Removes outer parentheses around procedure parameters. Function parameters keep theirs. |
+| `syntax.explicitSortDirections` | When `ORDER BY` includes `DESC`, adds `ASC` to elements with no direction. Preserves their order. |
+| `syntax.collapseEmptyBatches` | Collapses consecutive plain `GO` separators into one. Preserves comments and repeat counts. |
+
+The formatter reparses the result and compares expression structure, column and
+argument order, aliases, joins and conditions. It discards this set of edits on
+a mismatch. These checks run without a database connection. When the parser
+cannot handle a client command such as `GO 2`, it may return a diagnostic
+and leave the text unchanged.
+
 The `syntax.addSemicolons` option attaches a separator before `WITH` to
 the preceding statement and keeps a required separator before `THROW`.
 When comments appear on both sides of `;`, the separator stays between them.

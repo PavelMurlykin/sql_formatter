@@ -87,7 +87,11 @@ public sealed class SqlPromptProfileTests
         var parser = new ScriptDomSqlParser();
         var after = parser.Parse(first.Text, SqlDialectVersion.Auto);
         Assert.True(after.ParseSucceeded);
-        Assert.Equal(Tokens(parser.Parse(source, SqlDialectVersion.Auto)), Tokens(after));
+        Assert.True(SqlTokenSafety.PreservesTokens(parser.Parse(source, SqlDialectVersion.Auto), after, Profile));
+        var expected = source.Replace("dbo.Items t INNER JOIN dbo.Other s", "dbo.Items AS t INNER JOIN dbo.Other AS s")
+            .Replace("dbo.Items s CROSS APPLY", "dbo.Items AS s CROSS APPLY")
+            .Replace("AS name) calc WHERE", "AS name) AS calc WHERE");
+        Assert.Equal(Tokens(parser.Parse(expected, SqlDialectVersion.Auto)), Tokens(after));
     }
 
     [Fact]

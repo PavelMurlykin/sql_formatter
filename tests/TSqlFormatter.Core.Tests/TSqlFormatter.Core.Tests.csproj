@@ -27,6 +27,7 @@
   <ItemGroup>
     <None Include="CrashCorpus\*.sql" CopyToOutputDirectory="PreserveNewest" />
     <None Include="Adir\*.sql" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="AdirSyntax\**\*.sql" CopyToOutputDirectory="PreserveNewest" />
     <None Include="AdirLayout\*.sql" CopyToOutputDirectory="PreserveNewest" />
     <None Include="SingleLine\**\*.sql" CopyToOutputDirectory="PreserveNewest" />
     <None Include="ValidCorpus\*.sql" CopyToOutputDirectory="PreserveNewest" />

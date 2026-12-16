@@ -12,7 +12,7 @@ public sealed class SqlPromptAdditionalObjectsTests
 
     [Theory]
     [InlineData("Columns.sql", "AS YEAR(start_on)", "-- following year")] // FM0269, FM0471
-    [InlineData("Modules.sql", "-- Reject updates", "ROLLBACK;")] // FL0272, FM0218, FM0276
+    [InlineData("Modules.sql", "-- Reject updates", "ROLLBACK TRANSACTION;")] // FL0272, FM0218, FM0276
     public void Adir_object_definitions_keep_expressions_blocks_and_comments(string file, string first, string second)
     {
         var text = Verify(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Adir", file)));
@@ -34,7 +34,8 @@ public sealed class SqlPromptAdditionalObjectsTests
     [Fact]
     public void Parentheses_at_the_start_of_a_list_item_preserve_its_indent()
     {
-        var text = Verify("SELECT ((1 + 2)) * -- keep\n    (3) AS a, b, -- last\n    SUM(c) OVER () FROM dbo.items;");
+        var text = Verify("SELECT ((1 + 2)) * -- keep\n    (3) AS a, b, -- last\n    SUM(c) OVER () FROM dbo.items;",
+            Profile.With(rules: Profile.Rules.With("syntax.simplifyGrouping", RuleValue.FromBoolean(false))));
         Assert.Contains("SELECT\n    ((1 + 2)) * -- keep", text);
         Assert.Contains("\n    , b, -- last\n      SUM(c)", text);
     }
@@ -93,7 +94,7 @@ public sealed class SqlPromptAdditionalObjectsTests
     {
         var text = Verify(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Adir", "Modules.sql")));
         Assert.StartsWith("-- Reject updates\nCREATE TRIGGER", text);
-        Assert.Contains("AFTER UPDATE AS\nBEGIN\n    ROLLBACK;\nEND;", text);
+        Assert.Contains("AFTER UPDATE AS\nBEGIN\n    ROLLBACK TRANSACTION;\nEND;", text);
         Assert.Contains("WITH EXECUTE AS CALLER -- use current permissions\nBEGIN", text);
         var withAs = Verify("CREATE FUNCTION dbo.f() RETURNS INT WITH EXECUTE AS CALLER AS BEGIN RETURN 1; END;");
         Assert.Contains("WITH EXECUTE AS CALLER\nAS\nBEGIN", withAs);
@@ -326,7 +327,9 @@ public sealed class SqlPromptAdditionalObjectsTests
     [Fact]
     public void Parenthesized_parameters_and_empty_windows_do_not_leave_partial_pairs()
     {
-        var procedure = Verify("CREATE PROC dbo.p (\n    @name VARCHAR(20))\nAS\n    RETURN;");
+        var keep = Profile.With(rules: Profile.Rules.With("syntax.keywordSpelling", RuleValue.FromBoolean(false))
+            .With("syntax.omitParameterParentheses", RuleValue.FromBoolean(false)));
+        var procedure = Verify("CREATE PROC dbo.p (\n    @name VARCHAR(20))\nAS\n    RETURN;", keep);
         Assert.Contains("dbo.p\n(\n    @name VARCHAR(20)\n)", procedure);
         Assert.Contains("OVER ()", Verify("SELECT SUM(price) OVER () -- total\nFROM dbo.items;"));
     }
@@ -384,7 +387,9 @@ public sealed class SqlPromptAdditionalObjectsTests
         Assert.DoesNotContain(first.Diagnostics, d => d.Code is "TSF3006" or "TSF3007");
         Assert.Equal(first.Text, formatter.Format(first.Text, options, new FormatRequest()).Text);
         var parser = new ScriptDomSqlParser();
-        Assert.Equal(Tokens(parser.Parse(source, SqlDialectVersion.Auto)), Tokens(parser.Parse(first.Text, SqlDialectVersion.Auto)));
+        var expected = options.Rules.Get("syntax.explicitTransactions").Boolean
+            ? source.Replace("ROLLBACK;", "ROLLBACK TRANSACTION;", StringComparison.OrdinalIgnoreCase) : source;
+        Assert.Equal(Tokens(parser.Parse(expected, SqlDialectVersion.Auto)), Tokens(parser.Parse(first.Text, SqlDialectVersion.Auto)));
         return first.Text.Replace("\r\n", "\n", StringComparison.Ordinal);
     }
 

@@ -41,6 +41,7 @@ public sealed class EditorSqlFormatter
             if (NativeRules.Get(fragmentOptions, "syntax.removeRedundantParentheses").Boolean)
                 fragmentOptions = fragmentOptions.With(rules: fragmentOptions.Rules.With("syntax.removeRedundantParentheses",
                     RuleValue.FromBoolean(false)));
+            fragmentOptions = SyntaxConventions.Disable(fragmentOptions);
             var formatted = formatter.Format(source, fragmentOptions, new FormatRequest(), cancellationToken);
             if (!formatted.ParseSucceeded || formatted.Diagnostics.Any(d => d.Severity == FormatterDiagnosticSeverity.Error)) return Rejected(source, span);
             var before = Significant(original).ToArray();

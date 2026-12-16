@@ -36,7 +36,11 @@ internal static partial class ProfileLayout
                 line++;
                 column = 0;
                 closingLine = false;
-                output.Append(gap, 0, lastBreak + 1);
+                if (previous?.TokenType == TSqlTokenType.Comma && token.TokenType is not
+                    (TSqlTokenType.SingleLineComment or TSqlTokenType.MultilineComment))
+                    output.Append(newline);
+                else
+                    output.Append(gap, 0, lastBreak + 1);
                 gap = gap.Substring(lastBreak + 1);
             }
             if (!options.Indent.UseTabs) gap = SqlWhitespace.ExpandTabs(gap, column, indent);

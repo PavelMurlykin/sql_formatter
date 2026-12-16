@@ -118,6 +118,20 @@ public sealed class SettingsPresentation
 
     public string? FieldExample(SettingsField field) => field.RuleKey switch
     {
+        "syntax.explicitAliases" => "SELECT t.id item FROM dbo.items t;",
+        "syntax.expressionAliases" => "SELECT total = amount * 2 FROM dbo.items;",
+        "syntax.keywordSpelling" => "SELECT DATEADD(dd, 1, @d);",
+        "syntax.standardComparisons" => "SELECT id FROM dbo.items WHERE id != 3;",
+        "syntax.twoWordJoins" => "SELECT a.id FROM dbo.a AS a JOIN dbo.b AS b ON a.id = b.id;",
+        "syntax.explicitTransactions" => "BEGIN TRANSACTION;\nROLLBACK;",
+        "syntax.parenthesizeTop" => "SELECT TOP 2 id FROM dbo.items ORDER BY id;",
+        "syntax.explicitTableHints" => "SELECT id FROM dbo.items (UPDLOCK);",
+        "syntax.simplifyGrouping" => "SELECT (GETDATE()) AS stamp;",
+        "syntax.canonicalTypes" => "DECLARE @i INTEGER;",
+        "syntax.omitDeclarationAs" => "DECLARE @id AS INT;",
+        "syntax.omitParameterParentheses" => "CREATE PROCEDURE dbo.p (@id INT) AS BEGIN SELECT @id; END;",
+        "syntax.explicitSortDirections" => "SELECT id FROM dbo.items ORDER BY status_code, id DESC;",
+        "syntax.collapseEmptyBatches" => "SELECT 1;\nGO\nGO\nSELECT 2;",
         "layout.normalizeCommentWhitespace" =>
             "--Example\nSELECT 1; --\tExample\n/* Text   \n\tMore text\n*/",
         "layout.concatSingleLine" =>
@@ -181,6 +195,20 @@ syntax|Синтаксис SQL|SQL syntax
 removeOptionalBrackets|Удалять необязательные квадратные скобки|Remove optional square brackets
 addSemicolons|Добавлять точку с запятой после операторов|Terminate statements with semicolons
 addFinalGo|Завершать SQL-файлы командой GO|End SQL files with GO
+explicitAliases|Добавлять AS перед псевдонимами|Add AS before aliases
+expressionAliases|Преобразовывать псевдоним = выражение в выражение AS псевдоним|Rewrite alias = expression as expression AS alias
+keywordSpelling|Унифицировать PROC, EXECUTE, OUT, TRAN и части даты|Standardize PROC, EXECUTE, OUT, TRAN and date parts
+standardComparisons|Использовать операторы <>, <= и >=|Use <>, <= and >= comparisons
+twoWordJoins|Писать INNER JOIN, LEFT JOIN, RIGHT JOIN и FULL JOIN|Use INNER JOIN, LEFT JOIN, RIGHT JOIN and FULL JOIN
+explicitTransactions|Добавлять TRANSACTION к COMMIT и ROLLBACK|Add TRANSACTION to bare COMMIT and ROLLBACK
+parenthesizeTop|Заключать число после TOP в скобки|Parenthesize the number after TOP
+explicitTableHints|Оформлять табличные подсказки через WITH (...)|Use WITH (...) for table hints
+simplifyGrouping|Убирать избыточные скобки в выражениях и условиях JOIN|Remove redundant parentheses in expressions and JOIN conditions
+canonicalTypes|Использовать INT и ROWVERSION для явных типов|Use INT and ROWVERSION for explicit types
+omitDeclarationAs|Опускать AS перед типом переменной или параметра|Omit AS before variable and parameter types
+omitParameterParentheses|Убирать скобки вокруг параметров процедуры|Remove parentheses around procedure parameters
+explicitSortDirections|Указывать ASC при смешанной сортировке с DESC|Specify ASC in mixed sorts with DESC
+collapseEmptyBatches|Объединять соседние одиночные GO|Collapse consecutive plain GO separators
 removeRedundantParentheses|Удалять лишние скобки в DEFAULT и у ROW_NUMBER()|Remove redundant parentheses in DEFAULT and around ROW_NUMBER()
 breakAfterElseIf|Перенос между ELSE и IF|Line break between ELSE and IF
 navigation.global|Общие|Global

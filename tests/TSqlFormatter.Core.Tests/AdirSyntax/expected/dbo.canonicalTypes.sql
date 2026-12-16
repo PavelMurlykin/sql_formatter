@@ -1,0 +1,2 @@
+﻿CREATE TABLE dbo.canonicalTypes (id INT NOT NULL, version_id ROWVERSION NOT NULL, CONSTRAINT PK_canonicalTypes PRIMARY KEY CLUSTERED (id));
+GO

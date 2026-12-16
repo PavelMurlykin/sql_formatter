@@ -10,7 +10,7 @@ internal static class SqlSyntaxPolicy
 {
     public static bool Enabled(FormattingOptions options) =>
         NativeRules.Get(options, "syntax.removeOptionalBrackets").Boolean || NativeRules.Get(options, "syntax.addSemicolons").Boolean
-        || NativeRules.Get(options, "syntax.removeRedundantParentheses").Boolean;
+        || NativeRules.Get(options, "syntax.removeRedundantParentheses").Boolean || SyntaxConventions.Enabled(options);
 
     internal static string FinishScript(SqlParseResult parsed, FormattingOptions options)
     {
@@ -41,8 +41,18 @@ internal static class SqlSyntaxPolicy
             if (allowedSpan is { } span)
                 allowedSpan = new SqlTextSpan(span.StartOffset, span.Length + parsed.Source.Length - source.Length);
         }
-        return NativeRules.Get(options, "syntax.removeRedundantParentheses").Boolean
-            ? ScalarParentheses.RemoveSafe(parsed, options, parser, cancellationToken, allowedSpan) : parsed.Source;
+        if (NativeRules.Get(options, "syntax.removeRedundantParentheses").Boolean)
+        {
+            var simplified = ScalarParentheses.RemoveSafe(parsed, options, parser, cancellationToken, allowedSpan);
+            if (simplified != parsed.Source)
+            {
+                if (allowedSpan is { } current)
+                    allowedSpan = new SqlTextSpan(current.StartOffset, current.Length + simplified.Length - parsed.Source.Length);
+                parsed = parser.Parse(simplified, dialect, cancellationToken);
+            }
+        }
+        return SyntaxConventions.Enabled(options)
+            ? SyntaxConventions.Apply(parsed, options, parser, cancellationToken, allowedSpan) : parsed.Source;
     }
 
     public static IReadOnlyList<TextEdit> GetEdits(SqlParseResult parsed, FormattingOptions options,
