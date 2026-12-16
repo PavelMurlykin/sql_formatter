@@ -5,7 +5,7 @@ using TSqlFormatter.Core.Parsing;
 namespace TSqlFormatter.Core.Formatting;
 
 /// <summary>Optional syntax spellings. Only parsed roles authorize edits.</summary>
-internal sealed class SyntaxConventions
+internal sealed partial class SyntaxConventions
 {
     private static readonly string[] Keys =
     {
@@ -23,6 +23,11 @@ internal sealed class SyntaxConventions
         "syntax.omitParameterParentheses",
         "syntax.collapseEmptyBatches",
         "syntax.explicitSortDirections",
+        "syntax.wrapModuleBodies",
+        "syntax.wrapIfBranches",
+        "syntax.wrapWhileBodies",
+        "syntax.flattenElseIf",
+        "syntax.separateThrow",
     };
 
     internal static bool Enabled(FormattingOptions options) =>
@@ -64,19 +69,34 @@ internal sealed class SyntaxConventions
     {
         if (!parsed.ParseSucceeded) return parsed.Source;
         var pass = new SyntaxConventions(parsed, options, selection);
-        pass.Collect(cancellationToken);
-        if (pass.edits.Count == 0) return parsed.Source;
-        var edits = pass.edits.OrderBy(e => e.Span.StartOffset).ThenBy(e => e.Span.Length).ToArray();
-        for (int i = 1; i < edits.Length; i++)
-            if (edits[i].Span.StartOffset < edits[i - 1].Span.EndOffset) return parsed.Source;
-        var output = KeywordCasing.Apply(parsed.Source, edits, cancellationToken);
-        var after = parser.Parse(output, parsed.RequestedDialect, cancellationToken);
-        return SqlTokenSafety.EquivalentSyntax(parsed, after, options, cancellationToken) ? output : parsed.Source;
+        var nodes = new SqlFragmentWalker().Walk(parsed.Root!, cancellationToken);
+        pass.CollectBlocks(nodes, options, cancellationToken);
+        if (pass.edits.Count > 0)
+        {
+            var changed = pass.Validate(options, parser, cancellationToken);
+            if (selection is { } span)
+                selection = new SqlTextSpan(span.StartOffset, span.Length + changed.Source.Length - parsed.Source.Length);
+            if (changed != parsed)
+                nodes = new SqlFragmentWalker().Walk(changed.Root!, cancellationToken);
+            pass = new SyntaxConventions(changed, options, selection);
+        }
+        pass.Collect(nodes, cancellationToken);
+        return pass.Validate(options, parser, cancellationToken).Source;
     }
 
-    private void Collect(CancellationToken ct)
+    private SqlParseResult Validate(FormattingOptions options, ISqlParser parser, CancellationToken cancellationToken)
     {
-        var nodes = new SqlFragmentWalker().Walk(parsed.Root!, ct);
+        if (edits.Count == 0) return parsed;
+        var ordered = edits.OrderBy(e => e.Span.StartOffset).ThenBy(e => e.Span.Length).ToArray();
+        for (int i = 1; i < ordered.Length; i++)
+            if (ordered[i].Span.StartOffset < ordered[i - 1].Span.EndOffset) return parsed;
+        var output = KeywordCasing.Apply(parsed.Source, ordered, cancellationToken);
+        var after = parser.Parse(output, parsed.RequestedDialect, cancellationToken);
+        return SqlTokenSafety.EquivalentSyntax(parsed, after, options, cancellationToken) ? after : parsed;
+    }
+
+    private void Collect(IReadOnlyList<TSqlFragment> nodes, CancellationToken ct)
+    {
         var tops = new HashSet<ScalarExpression>(nodes.OfType<TopRowFilter>().Select(t => t.Expression));
         foreach (var node in nodes)
         {

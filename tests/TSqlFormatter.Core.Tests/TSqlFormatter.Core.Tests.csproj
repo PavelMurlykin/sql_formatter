@@ -28,6 +28,7 @@
     <None Include="CrashCorpus\*.sql" CopyToOutputDirectory="PreserveNewest" />
     <None Include="ProfileA\*.sql" CopyToOutputDirectory="PreserveNewest" />
     <None Include="ProfileASyntax\**\*.sql" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="ProfileABlocks\**\*.sql" CopyToOutputDirectory="PreserveNewest" />
     <None Include="ProfileALayout\*.sql" CopyToOutputDirectory="PreserveNewest" />
     <None Include="SingleLine\**\*.sql" CopyToOutputDirectory="PreserveNewest" />
     <None Include="ValidCorpus\*.sql" CopyToOutputDirectory="PreserveNewest" />

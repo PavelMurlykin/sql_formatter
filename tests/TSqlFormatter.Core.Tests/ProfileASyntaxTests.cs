@@ -4,7 +4,7 @@ using TSqlFormatter.Core.Parsing;
 
 namespace TSqlFormatter.Core.Tests;
 
-public sealed class ProfileASyntaxTests
+public sealed partial class ProfileASyntaxTests
 {
     private static FormattingOptions Profile => new SqlFormatterConfigurationSerializer().Deserialize(
         File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "NativeProfiles", "ProfileA.json")));
@@ -41,10 +41,15 @@ public sealed class ProfileASyntaxTests
     [InlineData("omitParameterParentheses")]
     [InlineData("collapseEmptyBatches")]
     [InlineData("explicitSortDirections")]
-    public void Each_opt_in_has_a_sql150_pair_and_independent_profile_control(string name)
+    [InlineData("wrapModuleBodies", "ProfileABlocks")]
+    [InlineData("wrapIfBranches", "ProfileABlocks")]
+    [InlineData("wrapWhileBodies", "ProfileABlocks")]
+    [InlineData("flattenElseIf", "ProfileABlocks")]
+    [InlineData("separateThrow", "ProfileABlocks")]
+    public void Each_opt_in_has_a_sql150_pair_and_independent_profile_control(string name, string suite = "ProfileASyntax")
     {
         string Read(string dir) => File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "ProfileASyntax", dir, "dbo." + name + ".sql"));
+            AppContext.BaseDirectory, suite, dir, "dbo." + name + ".sql"));
         var source = Read("input");
         var expected = Read("expected");
         var key = "syntax." + name;

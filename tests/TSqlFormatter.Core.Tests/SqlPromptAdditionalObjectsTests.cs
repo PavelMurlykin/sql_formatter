@@ -381,6 +381,10 @@ public sealed class SqlPromptAdditionalObjectsTests
     {
         var formatter = new ScriptDomSqlFormatter();
         options ??= Profile;
+        // These checks isolate layout and require an unchanged statement token stream.
+        options = options.With(rules: options.Rules
+            .With("syntax.wrapModuleBodies", RuleValue.FromBoolean(false))
+            .With("syntax.wrapIfBranches", RuleValue.FromBoolean(false)));
         var first = formatter.Format(source, options, new FormatRequest());
         Assert.True(first.ParseSucceeded);
         Assert.DoesNotContain(first.Diagnostics, d => d.Severity == FormatterDiagnosticSeverity.Error);

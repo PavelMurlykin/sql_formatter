@@ -63,6 +63,7 @@ public static partial class SqlTokenSafety
             foreach (var property in SyntaxProperties.GetOrAdd(node.GetType(), Properties))
             {
                 object? x = property.GetValue(node), y = property.GetValue(right);
+                NormalizeBlock(node, property.Name, options, ref x, ref y);
                 if (node is TSqlScript && property.Name == nameof(TSqlScript.TrailingGoCount)
                     && x is int oldCount && y is int newCount && newCount > 0 && newCount < oldCount
                     && NativeRules.Get(options, "syntax.collapseEmptyBatches").Boolean) continue;
@@ -86,6 +87,42 @@ public static partial class SqlTokenSafety
             }
         }
         return true;
+    }
+
+    // Normalize only the authorized parent-child edge. Never flatten a
+    // statement list globally: an ELSE, loop, handler or label may change owner.
+    private static void NormalizeBlock(TSqlFragment owner, string property, FormattingOptions options,
+        ref object? before, ref object? after)
+    {
+        if (owner is ProcedureStatementBody or TriggerStatementBody
+            && property == nameof(ProcedureStatementBody.StatementList)
+            && before is StatementList { Statements.Count: > 0 } source
+            && source.Statements[0] is not BeginEndBlockStatement
+            && after is StatementList { Statements.Count: 1 } target
+            && target.Statements[0] is BeginEndBlockStatement body and not BeginEndAtomicBlockStatement
+            && NativeRules.Get(options, "syntax.wrapModuleBodies").Boolean)
+        {
+            after = body.StatementList;
+            return;
+        }
+
+        bool alternative = owner is IfStatement && property == nameof(IfStatement.ElseStatement);
+        if (alternative && before is not BeginEndAtomicBlockStatement
+            && before is BeginEndBlockStatement { StatementList.Statements.Count: 1 } wrapper
+            && wrapper.StatementList.Statements[0] is IfStatement nested && after is IfStatement
+            && NativeRules.Get(options, "syntax.flattenElseIf").Boolean)
+        {
+            before = nested;
+            return;
+        }
+        if (before is not TSqlStatement || before is BeginEndBlockStatement or LabelStatement
+            || after is BeginEndAtomicBlockStatement
+            || after is not BeginEndBlockStatement { StatementList.Statements.Count: 1 } block) return;
+        if ((owner is IfStatement && (property == nameof(IfStatement.ThenStatement)
+                || alternative && before is not IfStatement) && NativeRules.Get(options, "syntax.wrapIfBranches").Boolean)
+            || (owner is WhileStatement && property == nameof(WhileStatement.Statement)
+                && NativeRules.Get(options, "syntax.wrapWhileBodies").Boolean))
+            after = block.StatementList.Statements[0];
     }
 
     private static PropertyInfo[] Properties(Type type) => type.GetProperties(BindingFlags.Instance | BindingFlags.Public)
