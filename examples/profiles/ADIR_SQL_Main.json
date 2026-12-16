@@ -97,6 +97,7 @@
     "layout.alignDdlConstraints": true,
     "layout.alignListComments": true,
     "layout.alignCommentGroups": true,
+    "layout.normalizeCommentWhitespace": true,
     "layout.setValueOnNewLineIfLong": true,
     "layout.newLineAfterTop": true,
     "layout.restoreMoveOnNewLine": true,

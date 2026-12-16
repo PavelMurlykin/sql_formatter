@@ -104,6 +104,7 @@ public static class SqlFormatterCli
 
         cancellationToken.ThrowIfCancellationRequested();
         var options = profile!.Options;
+        var writeBom = hasBom;
         if (isFile)
         {
             var resolved = new SqlFormatterConfigurationResolver().ResolveForSqlFile(args[0], options);
@@ -116,6 +117,7 @@ public static class SqlFormatterCli
             }
 
             options = resolved.Options!;
+            writeBom = resolved.Utf8Bom ?? hasBom;
         }
 
         var result = new ScriptDomSqlFormatter().Format(
@@ -127,14 +129,16 @@ public static class SqlFormatterCli
             d.Severity == FormatterDiagnosticSeverity.Error))
             return 2;
 
-        if (check) return result.Changed ? 1 : 0;
+        // A preamble is a file property, never a character in SQL or stdout.
+        var changed = result.Changed || hasBom != writeBom;
+        if (check) return changed ? 1 : 0;
 
         if (write)
         {
-            if (!result.Changed) return 0;
+            if (!changed) return 0;
             try
             {
-                await WriteFileAtomicallyAsync(args[0], result.Text, hasBom, cancellationToken);
+                await WriteFileAtomicallyAsync(args[0], result.Text, writeBom, cancellationToken);
                 return 0;
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)

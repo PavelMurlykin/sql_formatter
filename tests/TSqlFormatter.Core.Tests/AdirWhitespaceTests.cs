@@ -1,0 +1,97 @@
+using TSqlFormatter.Configuration;
+using TSqlFormatter.Core.Formatting;
+using TSqlFormatter.Core.Parsing;
+
+namespace TSqlFormatter.Core.Tests;
+
+public sealed class AdirWhitespaceTests
+{
+    private static FormattingOptions Profile => new SqlFormatterConfigurationSerializer().Deserialize(
+        File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "NativeProfiles", "ADIR_SQL_Main.json")));
+
+    private static string Format(string source, FormattingOptions? options = null)
+    {
+        options ??= Profile;
+        var formatter = new ScriptDomSqlFormatter();
+        var request = new FormatRequest(dialect: SqlDialectVersion.Sql2019);
+        var first = formatter.Format(source, options, request);
+        Assert.True(first.ParseSucceeded);
+        Assert.Empty(first.Diagnostics);
+        var second = formatter.Format(first.Text, options, request);
+        Assert.Empty(second.Diagnostics);
+        Assert.False(second.Changed);
+        return first.Text;
+    }
+
+    [Fact]
+    public void Comment_spacing_is_opt_in_and_checked_against_the_exact_expected_text()
+    {
+        const string input = "PRINT 1; --note  here  \r\n/* text  \r\n\tmore */\r\n";
+        var profile = Profile;
+        const string key = "layout.normalizeCommentWhitespace";
+        Assert.False(FormattingOptions.Default.Rules.Get(key).Boolean);
+        Assert.True(profile.Rules.Get(key).Boolean);
+        var disabled = profile.With(rules: profile.Rules.With(key, RuleValue.FromBoolean(false)));
+        Assert.Contains("--note  here  \r\n/* text  \r\n\tmore */", Format(input, disabled));
+        var sql = Format(input);
+        Assert.Contains("-- note  here\r\n/* text\r\n    more */", sql);
+        var parser = new ScriptDomSqlParser();
+        SqlParseResult Parse(string s) => parser.Parse(s, SqlDialectVersion.Sql2019);
+        Assert.True(SqlTokenSafety.PreservesTokens(Parse(input), Parse(sql), profile));
+        Assert.False(SqlTokenSafety.PreservesTokens(Parse(input), Parse(sql.Replace("note", "gone")), profile));
+        Assert.False(SqlTokenSafety.PreservesTokens(Parse(input), Parse(sql.Replace("note  here", "note here")), profile));
+    }
+
+    [Fact]
+    public void Tabs_obey_column_stops_outside_literals_names_and_disabled_regions()
+    {
+        const string keep = "-- SQL Prompt formatting off\r\n\tPRINT 1;  --old\ttext  \r\n-- SQL Prompt formatting on";
+        const string literal = "N'a\tb  \r\n\tend'";
+        var output = Format("PRINT\t1; -- abc\tdef  \r\n" + keep + "\r\nSELECT " + literal + " AS [a\tb];\r\n");
+        Assert.Contains("PRINT   1;", output);
+        Assert.Contains(keep, output);
+        Assert.Contains(literal, output);
+        Assert.Contains("[a\tb]", output);
+        Assert.DoesNotContain("abc\t", output);
+        Assert.DoesNotContain('\uFEFF', output);
+    }
+
+    [Fact]
+    public void Tabs_at_assignment_and_comment_boundaries_become_one_space()
+    {
+        const string input = "--#region\tmy section\r\nSET @x\t\t= 3;\r\nSELECT @a\t= 1, @b\t=\t2; --\t# Id\r\n"
+            + "/*\tJOIN\tleft side\t*/\r\n--#endregion\r\n---------\r\n";
+        var sql = Format(input);
+        Assert.Contains("SET @x = 3", sql);
+        Assert.Contains("@a = 1", sql);
+        Assert.Contains("@b = 2", sql);
+        Assert.Contains("-- # Id", sql);
+        Assert.Contains("/* JOIN left side */", sql);
+        Assert.Contains("--#region\tmy section", sql);
+        Assert.Contains("-- -------", sql);
+    }
+
+    [Fact]
+    public void Removes_padding_inside_single_line_pairs_without_joining_comments_or_sql_lines()
+    {
+        var sql = Format("SELECT convert( datetime, '20010101' ) AS d, cast( 1 AS numeric( 18, 2 ) ) AS n "
+            + "FROM dbo.rows_for( @id ) AS t WHERE t.x IN ( 1, 2 ); --list\r\n");
+        Assert.Contains("CONVERT(DATETIME, '20010101')", sql);
+        Assert.Contains("NUMERIC(18, 2)", sql);
+        Assert.Contains("dbo.rows_for(@id)", sql);
+        Assert.Contains("-- list", sql);
+    }
+
+    [Fact]
+    public void Contextual_keywords_and_builtins_leave_names_and_dynamic_sql_intact()
+    {
+        const string literal = "N'select cast(1 as int), error_message()'";
+        var sql = Format("begin try\r\nselect try, catch, throw, charindex, t.host_name, dbo.replicate(2), "
+            + "cast(1 as int), iif(1=1,2,3), charindex('a', 'abc') from dbo.log_table as t;\r\n"
+            + "exec(" + literal + ");\r\nend try\r\nbegin catch\r\nprint error_message();\r\nthrow;\r\nend catch;");
+        foreach (var phrase in new[] { "BEGIN TRY", "END TRY", "BEGIN CATCH", "END CATCH", "THROW;",
+            "CAST(", "IIF(", "CHARINDEX(", "ERROR_MESSAGE()", "dbo.replicate(", "t.host_name", literal,
+            "try", "catch", "throw", "charindex" })
+            Assert.Contains(phrase, sql);
+    }
+}

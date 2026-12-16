@@ -3,7 +3,7 @@ using TSqlFormatter.Core.Parsing;
 
 namespace TSqlFormatter.Core.Formatting;
 
-/// <summary>Checks exact parser tokens against the profile's explicitly permitted casing and syntax edits.</summary>
+/// <summary>Checks exact parser tokens against the profile's explicitly permitted casing, comment whitespace and syntax edits.</summary>
 public static class SqlTokenSafety
 {
     public static bool PreservesTokens(SqlParseResult before, SqlParseResult after,
@@ -15,7 +15,7 @@ public static class SqlTokenSafety
     {
         if (!before.ParseSucceeded || !after.ParseSucceeded) return false;
         var protectedSpans = SqlSyntaxPolicy.ProtectedSpans(before, options);
-        var casing = KeywordCasing.GetEdits(before, options, cancellationToken)
+        var casing = SqlWhitespace.TokenEdits(before, options, cancellationToken)
             .Where(edit => allowedSpan is null || edit.Span.StartOffset >= allowedSpan.Value.StartOffset && edit.Span.EndOffset <= allowedSpan.Value.EndOffset)
             .Where(edit => !protectedSpans.Any(span => edit.Span.StartOffset >= span.StartOffset && edit.Span.StartOffset < span.EndOffset))
             .ToDictionary(edit => edit.Span.StartOffset, edit => edit.NewText);
@@ -34,7 +34,7 @@ public static class SqlTokenSafety
             SqlTextSpan? mappedSpan = allowedSpan is { } span
                 ? new SqlTextSpan(span.StartOffset, span.Length + expected.Length - syntaxSourceLength) : null;
             var protectedAfterSyntax = SqlSyntaxPolicy.ProtectedSpans(permitted, options);
-            var afterSyntaxCasing = KeywordCasing.GetEdits(permitted, options, cancellationToken)
+            var afterSyntaxCasing = SqlWhitespace.TokenEdits(permitted, options, cancellationToken)
                 .Where(edit => mappedSpan is null || edit.Span.StartOffset >= mappedSpan.Value.StartOffset && edit.Span.EndOffset <= mappedSpan.Value.EndOffset)
                 .Where(edit => !protectedAfterSyntax.Any(p => edit.Span.StartOffset >= p.StartOffset && edit.Span.StartOffset < p.EndOffset))
                 .ToArray();

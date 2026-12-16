@@ -7,6 +7,77 @@ namespace TSqlFormatter.Core.Tests;
 
 public sealed class EditorConfigTests
 {
+    [Theory]
+    [InlineData("utf-8-bom", false, true)]
+    [InlineData("UTF-8", true, false)]
+    [InlineData("utf-8-bom", true, true)]
+    [InlineData("unset", true, true)]
+    [InlineData("utf-16le", false, false)]
+    public async Task Check_and_write_detect_preamble_only_changes(string charset, bool inputBom, bool expectedBom)
+    {
+        using var tree = new TemporaryTree();
+        var path = tree.File("nested", "demo.SQL");
+        tree.Write(".editorconfig", "root=true\n[*]\ncharset=utf-8-bom");
+        tree.Write("nested", ".editorconfig", $"[*.sql]\ncharset={charset}");
+        tree.Write(".tsqlformatter.json", "{\"version\":2,\"general\":{\"finalNewLine\":true}}");
+        const string text = "SELECT N'пример';\n";
+        var encoding = new System.Text.UTF8Encoding(inputBom);
+        await File.WriteAllTextAsync(path, text, encoding);
+        var original = await File.ReadAllBytesAsync(path);
+        using var output = new StringWriter();
+        using var errors = new StringWriter();
+        Task<int> Run(params string[] args) =>
+            SqlFormatterCli.RunAsync(args, new StringReader(string.Empty), output, errors);
+        Assert.Equal(inputBom == expectedBom ? 0 : 1, await Run(path, "--check"));
+        Assert.Equal(original, await File.ReadAllBytesAsync(path));
+        Assert.Equal(0, await Run(path));
+        Assert.Equal(text, output.ToString());
+        Assert.Equal(0, await Run(path, "--write"));
+        var expected = new System.Text.UTF8Encoding(expectedBom);
+        Assert.Equal(expected.GetPreamble().Concat(expected.GetBytes(text)).ToArray(), await File.ReadAllBytesAsync(path));
+        Assert.Equal(0, await Run(path, "--check"));
+        Assert.Empty(errors.ToString());
+    }
+
+    [Fact]
+    public async Task Batch_checks_only_sql_preambles_and_never_rewrites_invalid_sql()
+    {
+        using var tree = new TemporaryTree();
+        tree.Write(".editorconfig", "root=true\n[*]\ncharset=utf-8-bom");
+        var sql = tree.File("queries", "demo.sql");
+        tree.Write("queries", "demo.sql", "SELECT 1;");
+        tree.Write("queries", "demo.txt", "SELECT 1;");
+        using var errors = new StringWriter();
+        Task<int> Run(string path, string mode) => SqlFormatterCli.RunAsync(new[] { path, mode },
+            new StringReader(string.Empty), TextWriter.Null, errors);
+        Assert.Equal(1, await Run(Path.GetDirectoryName(sql)!, "--check"));
+        Assert.Contains("Would reformat:", errors.ToString());
+        Assert.Equal(0, await Run(Path.GetDirectoryName(sql)!, "--write"));
+        Assert.Equal(0, await Run(sql, "--check"));
+        Assert.Equal(0, await Run(tree.File("queries", "demo.txt"), "--check"));
+        tree.Write("queries", "demo.sql", "SELECT FROM");
+        var bytes = await File.ReadAllBytesAsync(sql);
+        Assert.Equal(2, await Run(sql, "--write"));
+        Assert.Equal(bytes, await File.ReadAllBytesAsync(sql));
+    }
+
+    [Fact]
+    public void Trailing_whitespace_is_file_scoped_and_excludes_literals_and_comments()
+    {
+        using var tree = new TemporaryTree();
+        tree.Write(".editorconfig", "root=true\n[*]\ntrim_trailing_whitespace=true");
+        tree.Write(".tsqlformatter.json", "{\"version\":2,\"general\":{\"lineEnding\":\"crlf\"}}");
+        tree.Write("child", ".editorconfig", "[*.sql]\ntrim_trailing_whitespace=unset");
+        var resolver = new SqlFormatterConfigurationResolver();
+        var options = resolver.ResolveForSqlFile(tree.File("a.sql")).Options!;
+        Assert.True(options.General.TrimTrailingWhitespace);
+        Assert.False(resolver.ResolveForSqlFile(tree.File("child", "a.sql")).Options!.General.TrimTrailingWhitespace);
+        const string sql = "PRINT N'a  \r\n b';  \r\n \t \r\n/* comment  \r\n*/\r\nPRINT 2;  \t";
+        var result = new ScriptDomSqlFormatter().Format(sql, options, FormatRequest.ForFile("a.sql"));
+        Assert.Empty(result.Diagnostics);
+        Assert.Equal("PRINT N'a  \r\n b';\r\n\r\n/* comment  \r\n*/\r\nPRINT 2;", result.Text);
+    }
+
     [Fact]
     public void Applies_supported_sql_sections_and_json_wins_per_property()
     {

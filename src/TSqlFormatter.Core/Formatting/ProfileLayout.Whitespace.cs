@@ -39,8 +39,7 @@ internal static partial class ProfileLayout
                 output.Append(gap, 0, lastBreak + 1);
                 gap = gap.Substring(lastBreak + 1);
             }
-            if (startsLine && !options.Indent.UseTabs && gap.Contains('\t'))
-                gap = gap.Replace("\t", new string(' ', indent));
+            if (!options.Indent.UseTabs) gap = SqlWhitespace.ExpandTabs(gap, column, indent);
 
             var kind = token.TokenType;
             if (kind == TSqlTokenType.RightParenthesis && opens.Count > 0)
