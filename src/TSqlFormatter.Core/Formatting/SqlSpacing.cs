@@ -33,6 +33,7 @@ internal static class SqlSpacing
         CancellationToken cancellationToken)
     {
         var arithmetic = new HashSet<int>();
+        var signs = new HashSet<int>();
         var comparison = new HashSet<int>();
         var typeOpens = new HashSet<int>();
         var functionOpens = new HashSet<int>();
@@ -54,6 +55,9 @@ internal static class SqlSpacing
                         && t.Offset < type.Parameters[0].StartOffset && t.Text == "(");
                     if (open is not null) typeOpens.Add(open.Offset);
                 }
+                if (fragment is UnaryExpression { UnaryExpressionType: UnaryExpressionType.Negative or UnaryExpressionType.Positive }
+                    && Get(options, "spacing.arithmeticOperators") == "insert")
+                    signs.Add(fragment.StartOffset);
                 if (fragment is BinaryExpression binary &&
                     Get(options, "spacing.arithmeticOperators") != "inherit")
                 {
@@ -105,6 +109,13 @@ internal static class SqlSpacing
                 emptyFunctionOpens);
             if (comparison.Contains(left.Offset) || comparison.Contains(right.Offset)) rule = "spacing.comparisonOperators";
             if (typeOpens.Contains(right.Offset)) rule = "spacing.beforeTypeParameters";
+            // The sign binds to its operand. Preserve the separator for nested
+            // signs (two minus tokens would start a comment) and grouped operands.
+            if (signs.Contains(left.Offset) && right.Text is not ("-" or "+" or "("))
+            {
+                if (length > 0) edits.Add(new TextEdit(new SqlTextSpan(start, length), string.Empty));
+                continue;
+            }
             if (rule is null) continue;
             var setting = Get(options, rule);
             if (setting == "inherit") continue;
@@ -137,6 +148,12 @@ internal static class SqlSpacing
             return "spacing.arithmeticOperators";
         return null;
     }
+
+    internal static bool RequiresSpaceBeforeComment(TSqlParserToken token, FormattingOptions options) =>
+        (IsArithmetic(token.Text) && Get(options, "spacing.arithmeticOperators") == "insert")
+        || (token.TokenType is TSqlTokenType.Not or TSqlTokenType.And or TSqlTokenType.Or
+            or TSqlTokenType.EqualsSign or TSqlTokenType.LessThan or TSqlTokenType.GreaterThan
+            && Get(options, "spacing.comparisonOperators") == "insert");
 
     private static bool IsArithmetic(string text) => text is "+" or "-" or "*" or "/" or "%"
         or "&" or "|" or "^";

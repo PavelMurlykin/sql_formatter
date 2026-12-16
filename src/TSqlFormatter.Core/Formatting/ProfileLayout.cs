@@ -265,6 +265,11 @@ internal static partial class ProfileLayout
                     case ScalarSubquery p when Choice("parenthesesStyle") != "inherit":
                         Parentheses(p, p.QueryExpression);
                         break;
+                    case SelectSetVariable assignment when expanded && assignment.Expression is { } expression:
+                        // Keep an existing break after '=' relative to the SELECT item,
+                        // even if the original continuation started at column one.
+                        editor.Before(expression.StartOffset, "inherit", indent, anchorOffset: assignment.StartOffset);
+                        break;
                     case SetVariableStatement s when Flag("setValueOnNewLineIfLong") && s.Expression is { } value:
                         editor.Before(value.StartOffset, Fits(s, s.StartOffset) ? "never" : "always", indent, anchorOffset: s.StartOffset);
                         break;
@@ -430,7 +435,12 @@ internal static partial class ProfileLayout
                         QueryBreak(open.Offset, owner.StartOffset);
                     else if (!startsItem)
                         editor.Before(open.Offset, "always", Zero(), anchorOffset: expanded ? previous?.Offset ?? anchor : anchor);
-                    editor.After(open.Offset, "always", indent, anchorOffset: open.Offset);
+                    // A leading NOT belongs to the opening delimiter even when the
+                    // predicate itself spans several lines.
+                    if (expanded && whole is BooleanParenthesisExpression
+                        && content.ScriptTokenStream[content.FirstTokenIndex].TokenType == TSqlTokenType.Not)
+                        editor.After(open.Offset, "never", spaceMode: "remove");
+                    else editor.After(open.Offset, "always", indent, anchorOffset: open.Offset);
                     editor.Before(close.Offset, "always", Zero(), anchorOffset: open.Offset);
                 }
             }
@@ -625,22 +635,6 @@ internal static partial class ProfileLayout
         string Align(SqlParseResult parsed, bool definitionsOnly)
         {
             var edits = new Dictionary<int, TextEdit>();
-            // The column of an opening parenthesis can change during compaction, e.g.
-            // in a leading-comma VALUES row or a table-valued function after FROM.
-            if (expanded && !definitionsOnly)
-            {
-                var opens = new Stack<TSqlParserToken>();
-                foreach (var token in parsed.Tokens)
-                {
-                    if (token.TokenType == TSqlTokenType.LeftParenthesis) opens.Push(token);
-                    else if (token.TokenType == TSqlTokenType.RightParenthesis && opens.Count > 0)
-                    {
-                        var open = opens.Pop();
-                        if (open.Line != token.Line && open.Column != token.Column)
-                            Gap(LineStart(parsed.Source, token.Offset), token.Offset, new string(' ', open.Column - 1));
-                    }
-                }
-            }
             foreach (var f in definitionsOnly ? Fragments(parsed) : Array.Empty<TSqlFragment>())
             {
                 if (Flag("alignDeclarationValues") && f is DeclareVariableStatement d) Definitions(d.Declarations.Cast<TSqlFragment>().ToArray());
@@ -649,25 +643,30 @@ internal static partial class ProfileLayout
             }
             if (!definitionsOnly && (Flag("alignListComments") || Flag("alignCommentGroups")))
             {
-                var comments = parsed.Tokens.Where(t => t.TokenType == TSqlTokenType.SingleLineComment).ToArray();
                 var group = new List<TSqlParserToken>();
-                foreach (var comment in comments)
+                TSqlParserToken? previous = null;
+                foreach (var comment in parsed.Tokens)
                 {
+                    if (comment.TokenType == TSqlTokenType.WhiteSpace) continue;
+                    var afterOperator = comment.TokenType == TSqlTokenType.SingleLineComment
+                        && previous is not null && SqlSpacing.RequiresSpaceBeforeComment(previous, options);
+                    previous = comment;
+                    if (comment.TokenType != TSqlTokenType.SingleLineComment) continue;
                     var lineStart = LineStart(parsed.Source, comment.Offset);
                     var gapStart = comment.Offset;
                     while (gapStart > lineStart && parsed.Source[gapStart - 1] is ' ' or '\t') gapStart--;
                     var standalone = gapStart == lineStart;
                     var afterComma = !standalone && parsed.Source[gapStart - 1] == ',';
-                    if (group.Count > 0 && (standalone || afterComma || comment.Line != group[group.Count - 1].Line + 1))
+                    if (group.Count > 0 && (standalone || afterComma || afterOperator || comment.Line != group[group.Count - 1].Line + 1))
                     { AlignComments(group); group.Clear(); }
                     if (standalone)
                     {
                         if (lineStart == 0) Gap(0, comment.Offset, "");
                         continue;
                     }
-                    if (afterComma)
+                    if (afterComma || afterOperator)
                     {
-                        if (NativeRules.Get(options, "spacing.afterComma").Choice == "insert")
+                        if (afterOperator || NativeRules.Get(options, "spacing.afterComma").Choice == "insert")
                             Gap(gapStart, comment.Offset, " ");
                         continue;
                     }
@@ -679,25 +678,34 @@ internal static partial class ProfileLayout
 
             void Definitions(TSqlFragment[] definitions)
             {
-                var parts = new List<(TSqlFragment Name, SqlTextSpan Type, TSqlFragment? Value, ColumnDefinition? Column)>();
+                var parts = new List<(TSqlFragment Name, SqlTextSpan Type, TSqlFragment? Value,
+                    ColumnDefinition? Column, TSqlParserToken? As)>();
                 foreach (var definition in definitions)
                 {
                     if (definition is DeclareVariableElement { VariableName: { } name, DataType: { } variableType } v)
-                        parts.Add((name, new SqlTextSpan(variableType.StartOffset, variableType.FragmentLength), v.Value, null));
+                    {
+                        TSqlParserToken? asToken = null;
+                        for (var i = name.LastTokenIndex + 1; i < variableType.FirstTokenIndex; i++)
+                            if (v.ScriptTokenStream[i].TokenType == TSqlTokenType.As) asToken = v.ScriptTokenStream[i];
+                        parts.Add((name, new SqlTextSpan(variableType.StartOffset, variableType.FragmentLength), v.Value, null, asToken));
+                    }
                     if (definition is not ColumnDefinition { ColumnIdentifier: { } columnName } column) continue;
                     if (column.DataType is { } type)
-                        parts.Add((columnName, new SqlTextSpan(type.StartOffset, type.FragmentLength), null, column));
+                        parts.Add((columnName, new SqlTextSpan(type.StartOffset, type.FragmentLength), null, column, null));
                     else if (column.ComputedColumnExpression is { } expression)
                     {
                         // AS occupies the type column, but the following expression is not a constraint.
                         var keyword = parsed.Tokens.FirstOrDefault(t => t.Offset >= End(columnName)
                             && t.Offset < expression.StartOffset && t.TokenType == TSqlTokenType.As);
                         if (keyword is not null)
-                            parts.Add((columnName, new SqlTextSpan(keyword.Offset, keyword.Text.Length), null, null));
+                            parts.Add((columnName, new SqlTextSpan(keyword.Offset, keyword.Text.Length), null, null, null));
                     }
                 }
                 if (parts.Count < 2 || parts.Select(p => p.Name.StartLine).Distinct().Count() != parts.Count) return;
-                var nameWidth = parts.Max(p => p.Name.StartColumn + p.Name.FragmentLength);
+                // In a parameter declared as "@name AS type", AS is part of the
+                // prefix. Align the actual data types and keep AS next to its type.
+                var nameWidth = parts.Max(p => p.Name.StartColumn + p.Name.FragmentLength
+                    + (p.As is null ? 0 : 3));
                 var typeWidth = parts.Max(p => p.Type.Length);
                 var alignTypes = definitions[0] is not ColumnDefinition || Flag("alignDdlTypes");
                 var typeEnds = parts.ToDictionary(p => p.Type.StartOffset, p =>
@@ -712,7 +720,12 @@ internal static partial class ProfileLayout
                 foreach (var p in parts)
                 {
                     if (alignTypes)
-                        Gap(End(p.Name), p.Type.StartOffset, new string(' ', nameWidth - p.Name.StartColumn - p.Name.FragmentLength + 1));
+                    {
+                        var keyword = p.As;
+                        var space = nameWidth - p.Name.StartColumn - p.Name.FragmentLength + 1;
+                        Gap(End(p.Name), keyword?.Offset ?? p.Type.StartOffset, new string(' ', keyword is null ? space : space - 3));
+                        if (keyword is not null) Gap(keyword.Offset + keyword.Text.Length, p.Type.StartOffset, " ");
+                    }
                     if (Flag("alignDdlConstraints") && p.Column is { } column)
                     {
                         var next = parsed.Tokens.FirstOrDefault(t => t.Offset >= p.Type.EndOffset && t.Offset < End(column)
@@ -792,6 +805,7 @@ internal static partial class ProfileLayout
         string Whitespace(SqlParseResult parsed)
         {
             if (parsed.Source.Length == 0) return parsed.Source;
+            if (expanded) return ExpandedWhitespace(parsed, options, cancellationToken);
             var edits = parsed.Tokens.Where(t => t.TokenType == TSqlTokenType.WhiteSpace)
                 .Select(t => new TextEdit(new SqlTextSpan(t.Offset, t.Text.Length), Regex.Replace(t.Text, @"\r\n|\r|\n", options.General.Newline)))
                 .Where(e => parsed.Source.Substring(e.Span.StartOffset, e.Span.Length) != e.NewText).ToArray();

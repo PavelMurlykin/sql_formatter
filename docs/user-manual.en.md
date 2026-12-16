@@ -1514,12 +1514,29 @@ long already expands. An internal comment also prevents compaction.
 The `layout.parenthesesCompact` threshold remains 120. A closing parenthesis
 on its own line aligns with the opening parenthesis.
 
+In a build from the current source, this expanded layout puts each of several
+leading closing parentheses on its own line. Nested expressions are indented
+relative to the opening parenthesis. A predicate starting with `NOT` keeps
+its opening together, for example `(NOT EXISTS`. With space indentation, the
+formatter expands leading tabs and removes spaces on blank lines between
+tokens. Literal and comment text is preserved.
+
+ADIR_SQL_Main keeps a unary sign next to its operand, as in `-CASE`. The
+expression `2 - -3` keeps the two minus signs separated. Parameter types
+line up even when a declaration includes `AS`. These refinements apply to
+source builds after CLI release `0.1.0-preview.10`.
+
 In this build, ADIR_SQL_Main also uses `layout.listIndent` after `SELECT TOP`
 and `SELECT DISTINCT`. A leading comma stays on the same line as the opening
 parenthesis of a subquery. If a comment follows the first comma, the list uses
 trailing commas. A single space separates a comma from a trailing comment.
-Standalone comments are independent of trailing comment alignment. In multiline
-table definitions, a computed column's `AS` lines up with the other columns' data
+In source builds a single space also separates an operator from a trailing
+`--` comment, as in `* -- weight`. With `layout.alignCommentGroups` enabled,
+continuation lines line up with the first `--` of the group. When `/*` and
+`*/` occupy separate lines, the closing marker determines the indentation
+of the opening marker.
+
+In multiline table definitions, a computed column's `AS` lines up with the other columns' data
 types. In trigger bodies, `BEGIN` and `END` start in the same column. The words
 `EXECUTE AS` stay together in module options.
 

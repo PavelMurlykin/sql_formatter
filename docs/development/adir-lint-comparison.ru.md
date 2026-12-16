@@ -71,10 +71,13 @@ pwsh -NoProfile -File scripts/Verify-AdirLint.ps1 @common `
 
 ```powershell
 pwsh -NoProfile -File tests/AdirLint.Tests.ps1
-pwsh -NoProfile -File tests/AdirLayout.Tests.ps1 -Cli $cli -Profile release/ADIR_SQL_Main.json
+pwsh -NoProfile -File tests/AdirLayout.Tests.ps1 -ExpectInitialGrowth -Cli $cli -Profile release/ADIR_SQL_Main.json
+pwsh -NoProfile -File tests/AdirLayout.Tests.ps1 -RequireNoGrowth
 dotnet test tests/TSqlFormatter.Core.Tests -c Release --filter FullyQualifiedName~AdirLayoutTests
 ```
 
-Команда `AdirLayout.Tests.ps1` проверяет точное воспроизведение известных приростов. Для проверки исправлений запустите `pwsh -NoProfile -File tests/AdirLayout.Tests.ps1 -RequireNoGrowth` с новой сборкой. На исходной поставке эта проверка завершается ошибкой. Для проверки абсолютного нуля используйте `Verify-AdirLint.ps1`.
+Параметр `-ExpectInitialGrowth` проверяет воспроизведение исходных приростов в CLI `0.1.0-preview.10`. По умолчанию и с параметром `-RequireNoGrowth` тест проверяет отсутствие замечаний по всем 13 правилам после форматирования и отсутствие прироста ошибок или предупреждений по любым правилам. На исходной поставке эта проверка завершается ошибкой.
+
+Для проверки абсолютного нуля используйте `Verify-AdirLint.ps1`. В наборе есть исходное предупреждение CV0783 из-за необязательного `AS` в параметре `dbo.submit_task`. Оно проверяется линтером и остаётся в отчёте при изменениях только пробелов и переносов.
 
 В тестах ядра проверяются повторное форматирование, сохранность токенов, литералов, комментариев и отключённых фрагментов SQL Prompt во вложенных ветвях. Границы выделения проверяются через `EditorSqlFormatter`. Проверка не требует запуска IDE или подключения к базе.

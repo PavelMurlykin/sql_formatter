@@ -1,10 +1,13 @@
 #requires -Version 7.3
-# Reproduce the original findings by default. Check the target after layout fixes with -RequireNoGrowth.
+# The current build must not add warnings. Reproduce the control only when
+# explicitly testing the original released CLI with -ExpectInitialGrowth.
+[CmdletBinding(DefaultParameterSetName = 'Current')]
 param(
     [string] $VsExtension,
     [string] $Cli,
     [string] $Profile,
-    [switch] $RequireNoGrowth
+    [Parameter(ParameterSetName = 'Current')][switch] $RequireNoGrowth,
+    [Parameter(ParameterSetName = 'Original', Mandatory)][switch] $ExpectInitialGrowth
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -33,7 +36,7 @@ $summary = $output[-1] | ConvertFrom-Json
 if (!$summary.complete -or $code -notin 0,1 -or $summary.after.error) { throw 'Fixture run failed.' }
 $directory = ($output | Where-Object { $_ -like 'ADIR report: *' }) -replace '^ADIR report: ', ''
 $rows = @(Import-Csv -LiteralPath "$directory/growth.csv" | Where-Object level -ne hint)
-if (!$RequireNoGrowth) {
+if ($ExpectInitialGrowth) {
     $expected = foreach ($name in $initial.Keys) {
         foreach ($id in $initial[$name].Keys) { "dbo.$name.sql/$id/$($initial[$name][$id])" }
     }
@@ -42,7 +45,13 @@ if (!$RequireNoGrowth) {
         $summary.growthFiles -ne 10 -or $summary.growth.warning -ne 15 -or $code -ne 1 -or $summary.passed) {
         throw 'Expected the original 13 layout regressions, with the absolute gate still failing.'
     }
-} elseif ($rows.Count -or $summary.newlyFailing -or $summary.growthFiles) {
-    throw 'The formatter still increases lint findings on the layout fixtures.'
+} else {
+    $targetRules = @($initial.Values | ForEach-Object { $_.Keys })
+    $remaining = @(Import-Csv -LiteralPath "$directory/rules.csv" |
+        Where-Object { $_.id -in $targetRules -and [int]$_.after -gt 0 })
+    if ($remaining.Count) { throw "Unresolved layout rules: $($remaining.id -join ', ')" }
+    if ($rows.Count -or $summary.newlyFailing -or $summary.growthFiles) {
+        throw 'The formatter still increases lint findings on the layout fixtures.'
+    }
 }
 Write-Host 'Layout comparison verified. The absolute lint result is in summary.json.'
