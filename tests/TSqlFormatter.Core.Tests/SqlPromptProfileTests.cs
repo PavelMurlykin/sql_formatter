@@ -90,7 +90,8 @@ public sealed class SqlPromptProfileTests
         Assert.True(SqlTokenSafety.PreservesTokens(parser.Parse(source, SqlDialectVersion.Auto), after, Profile));
         var expected = source.Replace("dbo.Items t INNER JOIN dbo.Other s", "dbo.Items AS t INNER JOIN dbo.Other AS s")
             .Replace("dbo.Items s CROSS APPLY", "dbo.Items AS s CROSS APPLY")
-            .Replace("AS name) calc WHERE", "AS name) AS calc WHERE");
+            .Replace("AS name) calc WHERE", "AS name) AS calc WHERE")
+            .Replace("    RETURN;", "    BEGIN RETURN; END;");
         Assert.Equal(Tokens(parser.Parse(expected, SqlDialectVersion.Auto)), Tokens(after));
     }
 

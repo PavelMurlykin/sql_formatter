@@ -130,6 +130,11 @@ public sealed class SettingsPresentation
         "syntax.canonicalTypes" => "DECLARE @i INTEGER;",
         "syntax.omitDeclarationAs" => "DECLARE @id AS INT;",
         "syntax.omitParameterParentheses" => "CREATE PROCEDURE dbo.p (@id INT) AS BEGIN SELECT @id; END;",
+        "syntax.wrapModuleBodies" => "CREATE PROCEDURE dbo.p AS SELECT 1 AS id;",
+        "syntax.wrapIfBranches" => "IF @id = 0 RETURN; ELSE PRINT @id;",
+        "syntax.wrapWhileBodies" => "WHILE @n < 10 SET @n += 1;",
+        "syntax.flattenElseIf" => "IF @n = 0 BEGIN RETURN; END; ELSE BEGIN IF @n = 1 BEGIN PRINT @n; END; END;",
+        "syntax.separateThrow" => "IF @n = 0 BEGIN THROW 50000, 'Example', 1; END;",
         "syntax.explicitSortDirections" => "SELECT id FROM dbo.items ORDER BY status_code, id DESC;",
         "syntax.collapseEmptyBatches" => "SELECT 1;\nGO\nGO\nSELECT 2;",
         "layout.normalizeCommentWhitespace" =>
@@ -207,6 +212,11 @@ simplifyGrouping|Убирать избыточные скобки в выраж�
 canonicalTypes|Использовать INT и ROWVERSION для явных типов|Use INT and ROWVERSION for explicit types
 omitDeclarationAs|Опускать AS перед типом переменной или параметра|Omit AS before variable and parameter types
 omitParameterParentheses|Убирать скобки вокруг параметров процедуры|Remove parentheses around procedure parameters
+wrapModuleBodies|Обрамлять тела процедур и триггеров BEGIN и END|Wrap procedure and trigger bodies in BEGIN and END
+wrapIfBranches|Обрамлять ветви IF и ELSE блоками BEGIN и END|Wrap IF and ELSE branches in BEGIN and END
+wrapWhileBodies|Обрамлять тело WHILE блоком BEGIN и END|Wrap WHILE bodies in BEGIN and END
+flattenElseIf|Убирать лишний блок вокруг единственного IF после ELSE|Unwrap a lone IF inside an ELSE block
+separateThrow|Ставить разделитель перед THROW на границе инструкций|Terminate the preceding statement or block start before THROW
 explicitSortDirections|Указывать ASC при смешанной сортировке с DESC|Specify ASC in mixed sorts with DESC
 collapseEmptyBatches|Объединять соседние одиночные GO|Collapse consecutive plain GO separators
 removeRedundantParentheses|Удалять лишние скобки в DEFAULT и у ROW_NUMBER()|Remove redundant parentheses in DEFAULT and around ROW_NUMBER()

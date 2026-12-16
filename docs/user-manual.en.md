@@ -1601,7 +1601,7 @@ are enabled in `release/ADIR_SQL_Main.json`.
 
 #### Validated syntax changes in builds from source
 
-**Formatting → Global → Basics → SQL syntax** offers 14 independent switches.
+**Formatting → Global → Basics → SQL syntax** offers 19 independent switches.
 All default to off. The development [ADIR_SQL_Main profile](../examples/profiles/ADIR_SQL_Main.json)
 enables them. Select a setting and toggle it to compare the preview. In JSON, set
 the corresponding key in the `rules` object. Enabling any of these rules also
@@ -1624,6 +1624,27 @@ condition described above.
 | `syntax.omitParameterParentheses` | Removes outer parentheses around procedure parameters. Function parameters keep theirs. |
 | `syntax.explicitSortDirections` | When `ORDER BY` includes `DESC`, adds `ASC` to elements with no direction. Preserves their order. |
 | `syntax.collapseEmptyBatches` | Collapses consecutive plain `GO` separators into one. Preserves comments and repeat counts. |
+| `syntax.wrapModuleBodies` | Wraps a procedure or trigger body in one `BEGIN … END` block unless its first statement is already a block. Leaves the form of function bodies intact. |
+| `syntax.wrapIfBranches` | Wraps individual `IF` and `ELSE` branches in blocks. Keeps `ELSE IF` chains. |
+| `syntax.wrapWhileBodies` | Wraps a single `WHILE` body in a block. The statement following the loop stays outside it. |
+| `syntax.flattenElseIf` | Replaces `ELSE BEGIN IF … END` with `ELSE IF …` when the block contains a single `IF` and each branch retains its original condition. |
+| `syntax.separateThrow` | Adds a missing separator before `THROW` at a verified statement, block or batch boundary. |
+
+For example, with `syntax.wrapIfBranches` and `syntax.separateThrow` enabled,
+the formatter puts a conditional `THROW` inside a block. The separator follows
+`BEGIN`, so the exception still depends on the condition.
+
+```sql
+IF @error_num > 0
+BEGIN;
+    THROW 50000, @error_msg, 1;
+END;
+```
+
+With wrapping disabled, the separator rule leaves a lone `THROW` following a
+condition, `ELSE` or loop header without inserting `;` before it. When removing a
+redundant block, the formatter checks which `IF` owns each `ELSE`. Labels and
+jumps retain their order.
 
 The formatter reparses the result and compares expression structure, column and
 argument order, aliases, joins and conditions. It discards this set of edits on

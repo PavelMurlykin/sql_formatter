@@ -4,7 +4,7 @@ using TSqlFormatter.Core.Parsing;
 
 namespace TSqlFormatter.Core.Tests;
 
-public sealed class AdirSyntaxTests
+public sealed partial class AdirSyntaxTests
 {
     private static FormattingOptions Profile => new SqlFormatterConfigurationSerializer().Deserialize(
         File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "NativeProfiles", "ADIR_SQL_Main.json")));
@@ -41,10 +41,15 @@ public sealed class AdirSyntaxTests
     [InlineData("omitParameterParentheses")]
     [InlineData("collapseEmptyBatches")]
     [InlineData("explicitSortDirections")]
-    public void Each_opt_in_has_a_sql150_pair_and_independent_profile_control(string name)
+    [InlineData("wrapModuleBodies", "AdirBlocks")]
+    [InlineData("wrapIfBranches", "AdirBlocks")]
+    [InlineData("wrapWhileBodies", "AdirBlocks")]
+    [InlineData("flattenElseIf", "AdirBlocks")]
+    [InlineData("separateThrow", "AdirBlocks")]
+    public void Each_opt_in_has_a_sql150_pair_and_independent_profile_control(string name, string suite = "AdirSyntax")
     {
         string Read(string dir) => File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "AdirSyntax", dir, "dbo." + name + ".sql"));
+            AppContext.BaseDirectory, suite, dir, "dbo." + name + ".sql"));
         var source = Read("input");
         var expected = Read("expected");
         var key = "syntax." + name;
