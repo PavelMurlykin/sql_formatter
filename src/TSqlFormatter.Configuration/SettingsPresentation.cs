@@ -137,6 +137,8 @@ public sealed class SettingsPresentation
         "syntax.separateThrow" => "IF @n = 0 BEGIN THROW 50000, 'Example', 1; END;",
         "syntax.explicitSortDirections" => "SELECT id FROM dbo.items ORDER BY status_code, id DESC;",
         "syntax.collapseEmptyBatches" => "SELECT 1;\nGO\nGO\nSELECT 2;",
+        "layout.alignListComments" or "layout.alignCommentGroups" =>
+            "SELECT\n    t.id -- key\n    , t.display_name -- name\n    -- shown in reports\nFROM dbo.items AS t;",
         "layout.normalizeCommentWhitespace" =>
             "--Example\nSELECT 1; --\tExample\n/* Text   \n\tMore text\n*/",
         "layout.concatSingleLine" =>
