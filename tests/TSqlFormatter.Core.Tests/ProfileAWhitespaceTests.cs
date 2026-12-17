@@ -68,7 +68,7 @@ public sealed class ProfileAWhitespaceTests
         Assert.Contains("-- # Id", sql);
         Assert.Contains("/* JOIN left side */", sql);
         Assert.Contains("--#region\tmy section", sql);
-        Assert.Contains("-- -------", sql);
+        Assert.Contains("-- ======\r\n", sql);
     }
 
     [Fact]

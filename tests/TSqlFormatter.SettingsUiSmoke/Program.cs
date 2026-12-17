@@ -123,6 +123,15 @@ internal static class Program
         quote.Checked = true;
         for (int attempt = 0; attempt < 50 && !result.Text.Contains("/* `, p.price, p.*` */"); attempt++) await Task.Delay(100);
         Require(result.Text.Contains("/* `, p.price, p.*` */"), "The projection preview must retain the final asterisk");
+        const string decorationId = "rules.layout.normalizeCommentDecorations";
+        search.Text = decorationId;
+        var decoration = Descendants(editor).OfType<CheckBox>().Single(c => c.AccessibleName == decorationId);
+        Require(!decoration.Checked, "The default profile must retain comment decoration");
+        code.Text = "--- Price history ---\nSELECT 1;\n---------\nSELECT 2;";
+        decoration.Checked = true;
+        bool HasNormalizedDecoration() => result.Text.Contains("-- Price history") && result.Text.Contains("-- ======");
+        for (int attempt = 0; attempt < 50 && !HasNormalizedDecoration(); attempt++) await Task.Delay(100);
+        Require(HasNormalizedDecoration(), "The preview must normalize the heading and keep the divider width");
         code.Text = "select Id, N'Test' from dbo.Items; -- comment";
         Require(result.Text == "", "Typing retained stale preview");
         int selectionStart = code.SelectionStart; code.Select(0, 6); Color keyword = code.SelectionColor;

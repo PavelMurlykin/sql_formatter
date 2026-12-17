@@ -12,9 +12,6 @@ internal static class CommentGroups
     internal static bool MayApply(string source, FormattingOptions options) =>
         NativeRules.Get(options, CombineKey).Boolean && source.IndexOf("--", StringComparison.Ordinal) >= 0;
 
-    internal static FormattingOptions Disable(FormattingOptions options) => NativeRules.Get(options, CombineKey).Boolean
-        ? options.With(rules: options.Rules.With(CombineKey, RuleValue.FromBoolean(false))) : options;
-
     internal static IReadOnlyList<TextEdit> Plan(SqlParseResult parsed, FormattingOptions options, ISqlParser parser,
         CancellationToken cancellationToken, SqlTextSpan? selection = null, List<FormatterDiagnostic>? notices = null)
     {
@@ -45,10 +42,10 @@ internal static class CommentGroups
             var span = new SqlTextSpan(run[0].Offset, End(run[run.Count - 1]) - run[0].Offset);
             if (selection is { } scope && (span.StartOffset < scope.StartOffset || span.EndOffset > scope.EndOffset))
             {
-                if (Overlaps(span, scope)) Skip("TSF3111", "Select the whole comment group to combine it.");
+                if (CommentFormatting.Overlaps(span, scope)) Skip("TSF3111", "Select the whole comment group to combine it.");
                 return;
             }
-            if (protectedSpans.Any(p => Overlaps(p, span)) || run.Any(IsSpecial))
+            if (protectedSpans.Any(p => CommentFormatting.Overlaps(p, span)) || run.Any(IsSpecial))
             {
                 Skip("TSF3112", "The comment group contains protected text, a directive or a block delimiter.");
                 return;
@@ -117,29 +114,18 @@ internal static class CommentGroups
         }
     }
 
-    internal static string Apply(string source, FormattingOptions options, ISqlParser parser,
-        SqlDialectVersion dialect, CancellationToken cancellationToken, SqlTextSpan? selection = null)
-    {
-        if (!MayApply(source, options)) return source;
-        var parsed = parser.Parse(source, dialect, cancellationToken);
-        var edits = Plan(parsed, options, parser, cancellationToken, selection);
-        if (edits.Count == 0) return source;
-        var output = KeywordCasing.Apply(source, edits, cancellationToken);
-        var after = parser.Parse(output, dialect, cancellationToken);
-        return SqlTokenSafety.PreservesCommentGroupEdits(parsed, after, options, parser, cancellationToken, selection)
-            ? output : source;
-    }
-
-    private static bool IsSpecial(TSqlParserToken token)
+    internal static bool IsSpecial(TSqlParserToken token)
     {
         bool block = token.TokenType == TSqlTokenType.MultilineComment;
         var body = token.Text.Substring(2, token.Text.Length - (block ? 4 : 2)).TrimStart(' ', '\t');
         var prefix = body.TrimStart('-', ' ', '\t');
-        return prefix.StartsWith("SQL Prompt", StringComparison.OrdinalIgnoreCase)
-            || prefix.Length != 0 && prefix[0] is '#' or '!' or ':' or '+' or '$'
+        return IsDirective(prefix)
             || block && body.Length != 0 && body[0] == '*'
             || body.Contains("/*") || body.Contains("*/") || body.Contains('`');
     }
+
+    internal static bool IsDirective(string text) => text.StartsWith("SQL Prompt", StringComparison.OrdinalIgnoreCase)
+        || text.Length != 0 && text[0] is '#' or '!' or ':' or '+' or '$';
 
     private static bool IsStarProjection(string body, SqlDialectVersion dialect, ISqlParser parser,
         CancellationToken cancellationToken)
@@ -155,6 +141,4 @@ internal static class CommentGroups
     }
 
     private static int End(TSqlParserToken token) => token.Offset + token.Text.Length;
-    private static bool Overlaps(SqlTextSpan left, SqlTextSpan right) =>
-        left.StartOffset < right.EndOffset && right.StartOffset < left.EndOffset;
 }

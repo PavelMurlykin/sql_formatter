@@ -152,6 +152,9 @@ public sealed class SettingsPresentation
             "-- Check the item\n-- Read the latest price\n-- Keep the existing currency\nSELECT 1;",
         "layout.quoteCommentedStarProjection" =>
             "SELECT p.id\n/* Existing description */\n-- , p.price, p.*\nFROM dbo.prices AS p;",
+        "layout.normalizeCommentDecorations" =>
+            "--- Price history ---\nSELECT 1;\n\n-- -------\nSELECT 2;\n"
+            + "/*\n** Details about item prices\n*/\nSELECT 3;",
         "layout.normalizeCommentWhitespace" =>
             "--Example\nSELECT 1; --\tExample\n/* Text   \n\tMore text\n*/",
         "layout.concatSingleLine" =>
@@ -278,6 +281,7 @@ alignCommentGroups|Выравнивать группы однострочных 
 mergeConditionComments|Комментарий между MATCHED и AND|Comment between MATCHED and AND
 combineCommentGroups|Преобразовывать серии соседних комментариев в блоки|Convert consecutive comments to blocks
 quoteCommentedStarProjection|Обрамлять проекции с завершающей звёздочкой обратными кавычками|Use backticks around commented projections ending with an asterisk
+normalizeCommentDecorations|Нормализовать разделители и обрамление комментариев|Normalize comment dividers and decoration
 normalizeCommentWhitespace|Нормализовать пробелы и табуляцию внутри комментариев|Normalize spaces and tabs inside comments
 setValueOnNewLineIfLong|Переносить длинное значение SET|Wrap long SET values
 newLineAfterTop|Перенос после DISTINCT и TOP|Wrap after DISTINCT and TOP

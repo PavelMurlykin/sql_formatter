@@ -13,7 +13,7 @@ BEGIN
     FROM dbo.prices AS pr
 
     /*
-    ** Explanation
+    ** Price explanation
     */
     WHERE pr.item_id = @id;
 END;

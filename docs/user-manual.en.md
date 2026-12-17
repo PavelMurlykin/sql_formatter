@@ -1664,6 +1664,27 @@ asterisk stays in the text. The preview explains skips due to directives,
 embedded delimiters and unsuitable content. The packages under `release/`
 will get these settings in the next delivery.
 
+#### Comment dividers and decoration
+
+In a build from source, open **Global → Basics** and find
+**Normalize comment dividers and decoration**. The development ProfileA
+profile enables this setting (`layout.normalizeCommentDecorations` in
+`rules`). It defaults to off.
+
+The formatter replaces dash dividers with `=` while keeping their width
+and indentation. Recognized headings lose decorative dashes, so
+`--- Price history ---` becomes `-- Price history`. In blocks, the rule
+recognizes introductory lines with `**` and complete value legends with
+`* number = explanation`. It keeps each line of explanation in order.
+A lone comment such as `-- - discount` after SQL can become
+`/* - discount */` when ScriptDom recognizes a negative identifier or
+variable.
+
+Directives, documentation blocks, nested delimiters and ambiguous text
+stay as written. The preview shows the result and explains unrecognized
+decoration. Include the whole comment when formatting a selection.
+The installed packages will get this setting in the next delivery.
+
 #### ProfileA settings
 
 The bundled profile keeps a width of 160, four-space indentation, leading
