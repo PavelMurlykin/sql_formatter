@@ -13,12 +13,12 @@ CRUD templates from CREATE TABLE, analysis settings and local save/close history
 with configurable retention. Stages 3 and 9 are complete in the
 [development roadmap](docs/development/ROADMAP.md); see the
 [installed-host evidence and limits](docs/development/stages-3-9-validation.md).
-The current installers include stage 10 (VS 0.2.17 / SSMS 0.6.16): per-user
+The current installers include stage 10 (VS 0.2.18 / SSMS 0.6.17): per-user
 DEV/TEST/PROD matching rules and **Check Dangerous Commands**, with a colored
 context label and a separate PROD warning. See [stage 10 validation](docs/development/stage-10-validation.md).
 The installers in `release/` include completed stages 1–11, with analysis
 settings, close-time history and environment/safety checks. See [release validation](release/VALIDATION.md).
-Stage 11 is shipped in VS 0.2.17 / SSMS 0.6.16: clipboard
+Stage 11 is shipped in VS 0.2.18 / SSMS 0.6.17: clipboard
 TSV to IN/INSERT, explicit headers/text mode, profile-aware previews with one Undo,
 and numeric-cell statistics. See [stage 11 validation](docs/development/stage-11-validation.md).
 Stage 12 consolidates these features into the local preview delivery; the
@@ -82,7 +82,7 @@ To build and install the preview tool from this repository:
 
 ```powershell
 dotnet pack src/TSqlFormatter.Cli/TSqlFormatter.Cli.csproj -c Release -o release
-dotnet tool install TSqlFormatter.Tool --tool-path artifacts/tool-bin --source release --version 0.1.0-preview.10
+dotnet tool install TSqlFormatter.Tool --tool-path artifacts/tool-bin --source release --version 0.1.0-preview.11
 .\artifacts\tool-bin\tsqlformat.exe query.sql --check
 ```
 
@@ -133,7 +133,7 @@ native import JSON for VSIX 0.2.8 / SSMS 0.6.7. Their source mapping, explicit n
 approximations and audit against both EPM-RAC database projects are described in
 [the working-profile report](docs/sql-complete-working-profiles.md).
 The current release includes these profiles and ADIR_SQL_Main in `release/`, with
-Visual Studio packages 0.2.17 and SSMS packages 0.6.16.
+Visual Studio packages 0.2.18 and SSMS packages 0.6.17.
 The bundled `ADIR_SQL_Main.json` keeps error-logging `CONCAT` calls and window
 functions on one line when safe. After upgrading, reimport the JSON to update a
 saved profile. Review local overrides before replacing it.

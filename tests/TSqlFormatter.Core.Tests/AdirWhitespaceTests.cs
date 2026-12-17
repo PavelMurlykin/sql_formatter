@@ -83,6 +83,56 @@ public sealed class AdirWhitespaceTests
     }
 
     [Fact]
+    public void Expanded_spacing_preserves_negation_parentheses_and_quoted_data()
+    {
+        const string literal = "N' t . col AND(1=1) /*abc*/\t'";
+        var sql = Format("\r\n\r\nSELECT t . col FROM dbo . items AS t\r\n"
+            + "WHERE (NOT EXISTS (SELECT 1 FROM dbo.log_rows) AND(t . name=" + literal + " OR  t.id=2));");
+        Assert.StartsWith("SELECT", sql);
+        Assert.Contains("t.col", sql);
+        Assert.Contains("dbo.items", sql);
+        Assert.Contains("(NOT EXISTS", sql);
+        Assert.DoesNotContain("AND(t.name", sql);
+        Assert.DoesNotContain("OR  t", sql);
+        Assert.Contains(literal, sql);
+    }
+
+    [Fact]
+    public void Expanded_lists_keep_parameter_names_and_types_aligned_across_comments()
+    {
+        var sql = Format("CREATE  PROCEDURE dbo.p\r\n    @first INT=1\r\n    , -- name\r\n"
+            + "            @next INT=2\r\nAS\r\nBEGIN\r\n    PRINT @first;\r\nEND;");
+        Assert.StartsWith("CREATE PROCEDURE", sql);
+        Assert.Contains("@first INT = 1", sql);
+        Assert.Contains(", -- name\r\n    @next  INT = 2", sql);
+    }
+
+    [Fact]
+    public void Comments_do_not_shift_the_next_declaration_or_execute_comma()
+    {
+        var sql = Format("DECLARE\r\n-- names\r\n @first INT\r\n    , @second INT;\r\n"
+            + "EXEC dbo.p @first = @first -- value\r\n                , @second = @second;");
+        Assert.Contains("-- names\r\n    @first", sql);
+        Assert.Contains("-- value\r\n    , @second", sql);
+    }
+
+    [Theory]
+    [InlineData("/*abc  def*/", "/* abc  def */")]
+    [InlineData("/*text\r\n  note\r\n*/", "/*\r\ntext\r\n  note\r\n*/")]
+    [InlineData("/*\r\none\r\n\r\n\r\n\r\ntwo */", "/*\r\none\r\n\r\n\r\ntwo\r\n*/")]
+    [InlineData("/*+keep*/", "/*+keep*/")]
+    [InlineData("/**doc*/", "/**doc*/")]
+    [InlineData("/*a /*b*/ c*/", "/*a /*b*/ c*/")]
+    public void Block_comment_changes_only_whitespace_and_respects_opt_out(string input, string expected)
+    {
+        var source = input + "\r\nPRINT 1;";
+        Assert.Contains(expected, Format(source));
+        var profile = Profile;
+        var disabled = profile.With(rules: profile.Rules.With("layout.normalizeCommentWhitespace", RuleValue.FromBoolean(false)));
+        Assert.Contains(input, Format(source, disabled));
+    }
+
+    [Fact]
     public void Contextual_keywords_and_builtins_leave_names_and_dynamic_sql_intact()
     {
         const string literal = "N'select cast(1 as int), error_message()'";

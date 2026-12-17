@@ -66,6 +66,8 @@
     "textCase.formatQuotedIdentifier": false,
     "spacing.arithmeticOperators": "insert",
     "spacing.comparisonOperators": "insert",
+    "spacing.beforeDot": "remove",
+    "spacing.afterDot": "remove",
     "spacing.beforeComma": "remove",
     "spacing.afterComma": "insert",
     "spacing.beforeFunctionArguments": "remove",

@@ -40,6 +40,8 @@ internal static class SqlSpacing
         var trimParentheses = expanded
             && Get(options, "spacing.withinFunctionArguments") == "remove";
         var comparison = new HashSet<int>();
+        var assignment = new HashSet<int>();
+        var booleanSpacing = expanded && Get(options, "spacing.comparisonOperators") == "insert";
         var typeOpens = new HashSet<int>();
         var functionOpens = new HashSet<int>();
         var functionCloses = new HashSet<int>();
@@ -62,6 +64,14 @@ internal static class SqlSpacing
                     {
                         var token = fragment.ScriptTokenStream[i];
                         if (token.TokenType == TSqlTokenType.EqualsSign) comparison.Add(token.Offset);
+                    }
+                }
+                if (booleanSpacing && fragment is DeclareVariableElement { Value: { } initializer })
+                {
+                    for (int i = fragment.FirstTokenIndex; i < initializer.FirstTokenIndex; i++)
+                    {
+                        var token = fragment.ScriptTokenStream[i];
+                        if (token.TokenType == TSqlTokenType.EqualsSign) assignment.Add(token.Offset);
                     }
                 }
                 if (fragment is BooleanComparisonExpression comparisonExpression)
@@ -123,11 +133,40 @@ internal static class SqlSpacing
             var length = right.Offset - start;
             if (length < 0) continue;
             var gap = parsed.Source.Substring(start, length);
-            if (gap.Any(ch => ch is '\r' or '\n') || gap.Any(ch => !char.IsWhiteSpace(ch))) continue;
+            if (gap.Any(ch => !char.IsWhiteSpace(ch))) continue;
+            if (gap.Any(ch => ch is '\r' or '\n'))
+            {
+                if (expanded && right.Column == 1 && arithmetic.Contains(right.Offset)
+                    && Get(options, "spacing.arithmeticOperators") == "insert")
+                {
+                    // A leading binary operator belongs to the continued expression.
+                    int line = parsed.Source.LastIndexOf('\n', left.Offset) + 1;
+                    int width = 0;
+                    while (line + width < left.Offset && parsed.Source[line + width] == ' ') width++;
+                    edits.Add(new TextEdit(new SqlTextSpan(right.Offset, 0), new string(' ', Math.Max(options.Indent.Size, width))));
+                }
+                if (booleanSpacing && left.TokenType == TSqlTokenType.As && index >= 2
+                    && tokens[index - 2].TokenType == TSqlTokenType.Execute
+                    && (right.Text.Equals("CALLER", StringComparison.OrdinalIgnoreCase)
+                        || right.Text.Equals("OWNER", StringComparison.OrdinalIgnoreCase)
+                        || right.Text.Equals("SELF", StringComparison.OrdinalIgnoreCase)))
+                    edits.Add(new TextEdit(new SqlTextSpan(start, length), " "));
+                continue;
+            }
             var rule = SelectRule(left, right, arithmetic, functionOpens, functionCloses,
                 emptyFunctionOpens);
             if (comparison.Contains(left.Offset) || comparison.Contains(right.Offset)) rule = "spacing.comparisonOperators";
             if (typeOpens.Contains(right.Offset)) rule = "spacing.beforeTypeParameters";
+            // Preserve alignment before a declaration's '='. Only normalize
+            // the operand side, including defaults of procedure parameters.
+            if (booleanSpacing && (assignment.Contains(left.Offset)
+                || assignment.Contains(right.Offset) && length == 0
+                || rule == null && (left.TokenType is TSqlTokenType.And or TSqlTokenType.Or or TSqlTokenType.Not
+                    || left.TokenType != TSqlTokenType.LeftParenthesis
+                        && right.TokenType is TSqlTokenType.And or TSqlTokenType.Or or TSqlTokenType.Not
+                    || left.TokenType == TSqlTokenType.Create && right.TokenType == TSqlTokenType.Procedure
+                    || left.TokenType == TSqlTokenType.Outer && right.Text.Equals("APPLY", StringComparison.OrdinalIgnoreCase))))
+                rule = "spacing.comparisonOperators";
             // The sign binds to its operand. Preserve the separator for nested
             // signs (two minus tokens would start a comment) and grouped operands.
             if (signs.Contains(left.Offset) && right.Text is not ("-" or "+" or "("))

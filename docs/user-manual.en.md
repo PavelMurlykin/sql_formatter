@@ -28,11 +28,11 @@ To use the parser in your C# project, add a reference to `src/TSqlFormatter.Core
 
 ## Local dotnet tool and CI examples
 
-The CLI packs as `TSqlFormatter.Tool` version `0.1.0-preview.10` with the `tsqlformat` command. Building needs a .NET 10 SDK and running needs a .NET 10 Runtime; a .NET 8 Runtime alone is insufficient. From the repository root, build and install into a Git-ignored directory (PowerShell):
+The CLI packs as `TSqlFormatter.Tool` version `0.1.0-preview.11` with the `tsqlformat` command. Building needs a .NET 10 SDK and running needs a .NET 10 Runtime; a .NET 8 Runtime alone is insufficient. From the repository root, build and install into a Git-ignored directory (PowerShell):
 
 ```powershell
 dotnet pack src/TSqlFormatter.Cli/TSqlFormatter.Cli.csproj -c Release -o release
-dotnet tool install TSqlFormatter.Tool --tool-path artifacts/tool-bin --source release --version 0.1.0-preview.10
+dotnet tool install TSqlFormatter.Tool --tool-path artifacts/tool-bin --source release --version 0.1.0-preview.11
 .\artifacts\tool-bin\tsqlformat.exe query.sql --check
 ```
 
@@ -44,7 +44,7 @@ The repository also has an active [GitHub Actions workflow](../.github/workflows
 
 ## Installers and local release
 
-Ready-made packages and profiles are in the repository-root `release/` directory: `TSqlFormatter.VS2022.vsix` and `TSqlFormatter.VS2026.vsix` version **0.2.17**, `TSqlFormatter.SSMS20.vsix` and `TSqlFormatter.SSMS22.vsix` version **0.6.16**, plus CLI `0.1.0-preview.10`. VS 2022 requires the 17.14 branch (x64); VS 2026 requires 18.x (x64); SSMS 20 is x86; SSMS 22 is x64. Running the extensions does not require the .NET 10 SDK.
+Ready-made packages and profiles are in the repository-root `release/` directory: `TSqlFormatter.VS2022.vsix` and `TSqlFormatter.VS2026.vsix` version **0.2.18**, `TSqlFormatter.SSMS20.vsix` and `TSqlFormatter.SSMS22.vsix` version **0.6.17**, plus CLI `0.1.0-preview.11`. VS 2022 requires the 17.14 branch (x64); VS 2026 requires 18.x (x64); SSMS 20 is x86; SSMS 22 is x64. Running the extensions does not require the .NET 10 SDK.
 
 Close the IDE before installation. For Visual Studio, open the corresponding VSIX. For SSMS 22, use the VSIX Installer from its installation directory. For SSMS 20, keep the VSIX beside `Install-SSMS20.ps1` and run `powershell -NoProfile -ExecutionPolicy Bypass -File .\Install-SSMS20.ps1` from that folder in an Administrator PowerShell. The script checks the generation and backs up an earlier installation when updating; the standard VSIX Installer does not work for this legacy shell. See the [installation guide](../release/README.en.md) for details and custom paths.
 
@@ -156,8 +156,8 @@ SSMS integration remains experimental. Tested generations, close scenarios and c
 
 ## VS and SSMS: environments and dangerous commands
 
-Stage 10 is included in the ready-made `release/` packages dated 2026-12-15:
-VS VSIX 0.2.17 / SSMS 0.6.16. Install the package matching your IDE generation
+Stage 10 is included in the ready-made `release/` packages dated 2026-12-17:
+VS VSIX 0.2.18 / SSMS 0.6.17. Install the package matching your IDE generation
 and restart the IDE; these features do not require a source build. Package
 contents and actual checks are recorded in [release validation](../release/VALIDATION.md).
 
@@ -208,8 +208,8 @@ appears in the dialog. Actual evidence and limits are in
 
 ## VS and SSMS: query results through the clipboard
 
-Stage 11 is included in the ready-made `release/` packages dated 2026-12-15:
-**VS 0.2.17 / SSMS 0.6.16**, stages 1–11. Install the VSIX for your IDE generation
+Stage 11 is included in the ready-made `release/` packages dated 2026-12-17:
+**VS 0.2.18 / SSMS 0.6.17**, stages 1–11. Install the VSIX for your IDE generation
 and restart the IDE; use the bundled installer script for SSMS20. A source build
 is unnecessary. [Package validation](../release/VALIDATION.md) is separate from
 [the VS2022 implementation check](development/stage-11-validation.md).
@@ -355,7 +355,7 @@ Both selectors list built-in styles and user profiles. Selecting one loads it in
 
 **Import profile…** accepts native JSON v1/v2 up to 1 MiB, including all rules/alignment, and suggests the file name as the profile name. Click **Save** after each import. **Export profile…** writes the current JSON snapshot immediately, prompting before overwriting; closing the window does not undo that file. SQL Complete/SQL Prompt XML/style files are not imported directly. User profiles are stored in per-user IDE settings; export `.tsqlformatter.json` beside SQL for the CLI. User profile names are not `--profile` IDs.
 
-This interface ships in VS **0.2.17** and SSMS **0.6.16** packages. Shared WinForms editor scenarios cover Russian/English and light/dark themes; this is separate from installed Visual Studio validation. See [UI validation](settings-ui-validation.md).
+This interface ships in VS **0.2.18** and SSMS **0.6.17** packages. Shared WinForms editor scenarios cover Russian/English and light/dark themes; this is separate from installed Visual Studio validation. See [UI validation](settings-ui-validation.md).
 
 ## AV and EPM working profiles from SQL Complete
 
@@ -1519,7 +1519,7 @@ long already expands. An internal comment also prevents compaction.
 The `layout.parenthesesCompact` threshold remains 120. A closing parenthesis
 on its own line aligns with the opening parenthesis.
 
-In a build from the current source, this expanded layout puts each of several
+This expanded layout puts each of several
 leading closing parentheses on its own line. Nested expressions are indented
 relative to the opening parenthesis. A predicate starting with `NOT` keeps
 its opening together, for example `(NOT EXISTS`. With space indentation, the
@@ -1527,11 +1527,23 @@ formatter expands tabs between tokens to the next indent stop and removes
 spaces on blank lines. Literal text is preserved.
 
 The `layout.normalizeCommentWhitespace` setting defaults to off.
-The development [ADIR_SQL_Main profile](../examples/profiles/ADIR_SQL_Main.json)
+The bundled [ADIR_SQL_Main profile](../release/ADIR_SQL_Main.json)
 enables it. In ordinary comments the formatter leaves one space between the
 leading dashes and the text, trims line ends and expands tabs when using space
 indentation. It preserves ordinary spaces between words. SQL Prompt directives
 and the regions they protect remain unchanged.
+
+In an ordinary block comment, `/*text*/` becomes `/* text */`. If one delimiter
+stands alone, the formatter puts the other on its own line too. It limits runs
+of blank lines in such comments to two, including standalone delimiter lines.
+It preserves manual separators and leaves groups of `--` comments as they are.
+
+The profile removes spaces around dots in qualified names, so `t . code`
+becomes `t.code`. It aligns parameter names and types across comments following
+a comma and inserts a space after `=` in default values. Tabs inside string
+literals, including dynamic SQL, are preserved. CLI `--check` indicates whether
+formatting would change the file again. Review TeamTools findings about types,
+names, permissions and query logic separately.
 
 Casing for `TRY`, `CATCH`, `THROW` and built-in functions such as `CAST` follows
 their syntactic role. These rules leave similarly named columns, schema-qualified
@@ -1539,14 +1551,13 @@ functions and dynamic SQL inside string literals intact.
 
 ADIR_SQL_Main keeps a unary sign next to its operand, as in `-CASE`. The
 expression `2 - -3` keeps the two minus signs separated. Parameter types
-line up even when a declaration includes `AS`. These refinements apply to
-source builds after CLI release `0.1.0-preview.10`.
+line up even when a declaration includes `AS`.
 
 In this build, ADIR_SQL_Main also uses `layout.listIndent` after `SELECT TOP`
 and `SELECT DISTINCT`. A leading comma stays on the same line as the opening
 parenthesis of a subquery. If a comment follows the first comma, the list uses
 trailing commas. A single space separates a comma from a trailing comment.
-In source builds a single space also separates an operator from a trailing
+A single space also separates an operator from a trailing
 `--` comment, as in `* -- weight`. With `layout.alignCommentGroups` enabled,
 continuation lines line up with the first `--` of the group. When `/*` and
 `*/` occupy separate lines, the closing marker determines the indentation
@@ -1565,7 +1576,7 @@ meets both conditions. Selection and current-statement formatting leave document
 containing such literals unchanged. A multiline quoted identifier still prevents
 formatting of the whole document.
 
-In VS 0.2.17 / SSMS 0.6.16 the profile also enables
+In VS 0.2.18 / SSMS 0.6.17 the profile also enables
 `syntax.removeOptionalBrackets=true` and `syntax.addSemicolons=true`. On
 **Formatting → Global → Basics → SQL syntax**, use **Remove optional square brackets**
 and **Terminate statements with semicolons**. For example, `USE [WorkDb]` becomes
@@ -1599,9 +1610,9 @@ are enabled in `release/ADIR_SQL_Main.json`.
   left of a multiplication. Parentheses enclosing comments stay in place.
   Reparsing checks the tokens and expression structure.
 
-#### ADIR_SQL_Main settings in builds from source
+#### ADIR_SQL_Main settings
 
-The development profile keeps a width of 160, four-space indentation, leading
+The bundled profile keeps a width of 160, four-space indentation, leading
 commas, CRLF and a separate final `GO` for SQL files. The compact layout
 thresholds for parentheses and subqueries are 120 and 160 respectively.
 Object names, variables and aliases retain their original case.
@@ -1613,16 +1624,16 @@ second one aligns the continuation line. To see the effect of the first
 switch, temporarily turn off the second in the preview.
 
 A saved profile with the same name does not update automatically. To compare
-profiles, import the [development JSON](../examples/profiles/ADIR_SQL_Main.json)
+profiles, import the [bundled JSON](../release/ADIR_SQL_Main.json)
 in a compatible build and save it under a different name. Project files
 named `.tsqlformatter.json` inherit omitted settings from the active profile.
 To turn off one inherited switch, explicitly set it to `false` in the
 `rules` object, for example `"syntax.wrapWhileBodies": false`.
 
-#### Validated syntax changes in builds from source
+#### Validated syntax changes
 
 **Formatting → Global → Basics → SQL syntax** offers 19 independent switches.
-All default to off. The development [ADIR_SQL_Main profile](../examples/profiles/ADIR_SQL_Main.json)
+All default to off. The bundled [ADIR_SQL_Main profile](../release/ADIR_SQL_Main.json)
 enables them. Select a setting and toggle it to compare the preview. In JSON, set
 the corresponding key in the `rules` object. Enabling any of these rules also
 permits formatting around multiline literals under the `layout.listFirstItem`
@@ -1685,9 +1696,8 @@ Find this setting in the IF section of the Blocks and variables page; `inherit` 
 `code.if.breakAfterElse`, while `always` wraps IF. Formatting an expression or WHERE
 selection does not terminate its enclosing statement outside the selection.
 
-Use **release/ADIR_SQL_Main.json** with VS 0.2.17, SSMS 0.6.16 and CLI 0.1.0-preview.10.
-Upgrade the extension or CLI before importing. The previous preview lacks
-`layout.concatSingleLine` and `layout.windowFunctionSingleLine`. Reimport the JSON,
+Use **release/ADIR_SQL_Main.json** with VS 0.2.18, SSMS 0.6.17 and CLI 0.1.0-preview.11.
+Upgrade the extension or CLI before importing. Reimport the JSON,
 replace the saved profile with the same name, select it as active and click
 **Save**. Update any project `.tsqlformatter.json` as well. Its settings take
 precedence over the IDE profile.

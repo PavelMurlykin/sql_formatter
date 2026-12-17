@@ -142,6 +142,22 @@ internal static partial class ProfileLayout
                         break;
                     case ProcedureStatementBodyBase procedure when expanded && procedure.Parameters.Count > 0:
                         AlignParameterPair(procedure, procedure.Parameters[0]);
+                        if (Flag("alignDeclarationValues") && NativeRules.Get(options, "stackedList.commaPlacement").Choice == "leading")
+                        {
+                            // A trailing comment after a leading comma occupies
+                            // the name's column. Continue the name below it.
+                            var parameters = procedure.Parameters;
+                            int nameColumn = editor.GetLineIndent(parameters[0].StartOffset);
+                            for (var i = 1; i < parameters.Count; i++)
+                            {
+                                var name = parameters[i].StartOffset;
+                                var separator = editor.Find(End(parameters[i - 1]), name, Is(","));
+                                if (i == 1 && separator?.Line == parameters[i].StartLine) nameColumn += 2;
+                                if (separator is not null && separator.Line < parameters[i].StartLine
+                                    && separator.Line > parameters[i - 1].StartLine && HasComment(parsed, separator.Offset, name))
+                                    editor.BeforeAtColumn(name, nameColumn);
+                            }
+                        }
                         break;
                     case DeclareTableVariableBody variable when expanded && variable.Definition is { ColumnDefinitions.Count: > 0 }:
                         AlignParameterPair(variable, variable.Definition.ColumnDefinitions[0]);
@@ -359,6 +375,9 @@ internal static partial class ProfileLayout
                 editor.Before(items[0].StartOffset, stacked ? "always" : "never", stacked ? indent : null,
                     spaceMode: !stacked && previous?.Text == "(" ? "remove" : "inherit", anchorOffset: anchor);
                 if (alignToSelect) editor.BeforeAtColumn(items[0].StartOffset, listColumn);
+                if (expanded && stacked && items[0] is DeclareVariableElement && previous is not null
+                    && previous.TokenType is TSqlTokenType.SingleLineComment or TSqlTokenType.MultilineComment)
+                    editor.BeforeAtColumn(items[0].StartOffset, indent.Column(editor.GetLineIndent(anchor), options.Indent.Size));
                 for (var i = 1; i < items.Length; i++)
                 {
                     var comma = editor.Find(End(items[i - 1]), items[i].StartOffset, t => t.Text == ",");
@@ -384,6 +403,9 @@ internal static partial class ProfileLayout
                         editor.BeforeAtColumn(items[i].StartOffset, column + (leading ? 2 : 0));
                     }
                     else if (alignToSelect) editor.BeforeAtColumn(leadingHere ? comma.Offset : items[i].StartOffset, listColumn);
+                    else if (expanded && leadingHere && items[i] is ExecuteParameter or DeclareVariableElement
+                        && HasComment(parsed, End(items[i - 1]), comma.Offset))
+                        editor.BeforeAtColumn(comma.Offset, indent.Column(editor.GetLineIndent(anchor), options.Indent.Size));
                 }
             }
             void Parentheses(TSqlFragment whole, TSqlFragment? content)
