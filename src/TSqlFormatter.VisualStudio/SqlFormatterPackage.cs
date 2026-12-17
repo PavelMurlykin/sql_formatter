@@ -27,7 +27,7 @@ namespace TSqlFormatter.VisualStudio;
 [PackageRegistration(UseManagedResourcesOnly = true, AllowsBackgroundLoading = true)]
 [ProvideAutoLoad(UIContextGuids80.NoSolution, PackageAutoLoadFlags.BackgroundLoad)]
 [ProvideAutoLoad(UIContextGuids80.SolutionExists, PackageAutoLoadFlags.BackgroundLoad)]
-[ProvideMenuResource("Menus.ctmenu", 4)]
+[ProvideMenuResource("Menus.ctmenu", 5)]
 [ProvideOptionPage(typeof(GeneralOptionsPage), "T-SQL Formatter", "General", 0, 0, true)]
 [ProvideOptionPage(typeof(FullSettingsOptionsPage), "T-SQL Formatter", "All settings", 0, 0, true)]
 [ProvideOptionPage(typeof(PreviewOptionsPage), "T-SQL Formatter", "SQL Preview", 0, 0, true)]
@@ -91,6 +91,13 @@ public sealed class SqlFormatterPackage : AsyncPackage
                 format.Visible = format.Enabled = ActiveSqlEditor.TryRead(textManager, out _, monitorSelection);
             };
             commands.AddCommand(format);
+            var protectedRegion = new OleMenuCommand(ExecuteFormatProtectedRegion, new CommandID(CommandSet, 0x0201));
+            protectedRegion.BeforeQueryStatus += (_, _) =>
+            {
+                protectedRegion.Text = ProtectedReplacePreview.Title;
+                protectedRegion.Visible = protectedRegion.Enabled = ActiveSqlEditor.TryRead(textManager, out _, monitorSelection);
+            };
+            commands.AddCommand(protectedRegion);
             var analyze = new OleMenuCommand(ExecuteAnalyzeDocument, new CommandID(CommandSet, 0x0210));
             analyze.BeforeQueryStatus += (_, _) =>
             {
@@ -390,6 +397,55 @@ public sealed class SqlFormatterPackage : AsyncPackage
             {
                 NotifyFormat($"Restore failed: {ex.Message}", true);
             }
+        }
+    }
+
+    private void ExecuteFormatProtectedRegion(object sender, EventArgs e) =>
+        JoinableTaskFactory.RunAsync(FormatProtectedRegionAsync).FileAndForget("TSqlFormatter/FormatProtectedRegion");
+
+    private async Task FormatProtectedRegionAsync()
+    {
+        await JoinableTaskFactory.SwitchToMainThreadAsync(DisposalToken);
+        if (!ActiveSqlEditor.TryRead(textManager, out var editor, monitorSelection) || editorAdapters == null || undoRegistry == null
+            || !editor.TryCaptureSelection(editorAdapters, out var snapshot, out var selection)
+            || snapshot.Length > 16 * 1024 * 1024)
+        {
+            NotifyFormat(SettingsAppearance.Text("Выделите одну защищённую область вместе с обеими директивами.",
+                "Select one protected region including both directive lines."), true);
+            return;
+        }
+        try
+        {
+            string source = snapshot.GetText();
+            var span = new SqlTextSpan(selection.Start, selection.Length);
+            FormattingOptions defaults = CreateIdeOptions();
+            var result = await Task.Run(() => ProtectedReplacePreview.Prepare(editor.Path, source, span, defaults, DisposalToken), DisposalToken);
+            await JoinableTaskFactory.SwitchToMainThreadAsync(DisposalToken);
+            if (result.Diagnostics.Count != 0)
+            {
+                NotifyFormat(ProtectedReplacePreview.Message(result.Diagnostics[0]), true);
+                return;
+            }
+            if (!result.Changed)
+            {
+                NotifyFormat(SettingsAppearance.Text("Выбранная область уже отформатирована.", "The selected region is already formatted."));
+                return;
+            }
+            var edit = result.Edits[0];
+            var before = source.Substring(span.StartOffset, span.Length);
+            var after = result.Text.Substring(span.StartOffset, span.Length + edit.NewText.Length - edit.Span.Length);
+            using (var preview = new TransformationPreviewWindow(ProtectedReplacePreview.Title, before, after))
+                if (ShowDialog(preview) != System.Windows.Forms.DialogResult.OK) return;
+            if (!ActiveSqlEditor.TryRead(textManager, out var current, monitorSelection) || !ReferenceEquals(current.Buffer, editor.Buffer)
+                || !editor.TryApplyEdit(snapshot, edit.Span.StartOffset, edit.Span.Length, edit.NewText,
+                    ProtectedReplacePreview.Title, editorAdapters, undoRegistry))
+                NotifyFormat(SettingsAppearance.Text("За время предпросмотра SQL изменился.", "The SQL buffer changed during preview."), true);
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
+        {
+            await JoinableTaskFactory.SwitchToMainThreadAsync();
+            NotifyFormat(ex.Message, true);
         }
     }
 

@@ -1685,6 +1685,30 @@ stay as written. The preview shows the result and explains unrecognized
 decoration. Include the whole comment when formatting a selection.
 The installed packages will get this setting in the next delivery.
 
+#### Nested REPLACE and protected regions
+
+In a build from source, open **Global → Basics** and find
+**Nested REPLACE width**. The development ProfileA profile uses
+**Fit the configured width** (`"layout.nestedReplace": "fitWidth"` in
+`rules`). Profiles without this key use `inherit`.
+
+For a long chain of built-in REPLACE calls, the formatter places one
+opening call per line. It picks an indent step from the profile's usual
+step down to one space and preserves COLLATE, arguments and call order.
+The rule supports nesting through the first argument with string values
+as the second and third arguments. The preview explains when the chain
+is too wide even with the smallest indent step.
+
+Ordinary formatting with ProfileA preserves
+`-- SQL Prompt formatting off/on` regions. To format a region explicitly,
+select both directive lines of one region containing a REPLACE chain in
+RETURN and open **SQL Formatter → Format Selected Protected Region**.
+Review the comparison and click **Apply**. The command keeps both
+directives and adds a single RETURN terminator if `syntax.addSemicolons`
+is enabled. The editor records one undoable edit. Partial, nested or
+unclosed regions require correcting the selection or the directive pair.
+The installed packages will get this command in the next delivery.
+
 #### ProfileA settings
 
 The bundled profile keeps a width of 160, four-space indentation, leading

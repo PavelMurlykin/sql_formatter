@@ -201,13 +201,32 @@ internal static class SqlSyntaxPolicy
         int? start = null;
         foreach (var token in parsed.Tokens.Where(t => t.TokenType == TSqlTokenType.SingleLineComment))
         {
-            var marker = Regex.Match(token.Text, @"^--\s*SQL Prompt formatting (off|on)\s*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-            if (!marker.Success) continue;
-            if (marker.Groups[1].Value.Equals("off", StringComparison.OrdinalIgnoreCase)) start ??= token.Offset;
+            var enabled = DirectiveEnabled(token);
+            if (enabled is null) continue;
+            if (enabled == false) start ??= token.Offset;
             else if (start is { } offset) { spans.Add(new SqlTextSpan(offset, token.Offset - offset)); start = null; }
         }
         if (start is { } remaining) spans.Add(new SqlTextSpan(remaining, parsed.Source.Length - remaining));
         return spans;
+    }
+
+    internal static bool? DirectiveEnabled(TSqlParserToken token)
+    {
+        if (token.TokenType != TSqlTokenType.SingleLineComment) return null;
+        var marker = Regex.Match(token.Text, @"^--\s*SQL Prompt formatting (off|on)\s*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        return marker.Success ? marker.Groups[1].Value.Equals("on", StringComparison.OrdinalIgnoreCase) : (bool?)null;
+    }
+
+    internal static bool CanTerminateProtectedReturn(SqlParseResult parsed, ReturnStatement statement,
+        int regionEnd, CancellationToken cancellationToken)
+    {
+        var options = FormattingOptions.Default;
+        options = options.With(rules: options.Rules.With("syntax.addSemicolons", RuleValue.FromBoolean(true))
+            .With("layout.respectFormattingDirectives", RuleValue.FromBoolean(false)));
+        var span = new SqlTextSpan(statement.StartOffset, regionEnd - statement.StartOffset);
+        int end = statement.Expression.StartOffset + statement.Expression.FragmentLength;
+        return GetEdits(parsed, options, cancellationToken, span)
+            .Any(e => e.Span.StartOffset == end && e.Span.Length == 0 && e.NewText == ";");
     }
     private static bool WordCharacter(char value) => char.IsLetterOrDigit(value) || value is '_' or '@' or '#' or '$';
 }

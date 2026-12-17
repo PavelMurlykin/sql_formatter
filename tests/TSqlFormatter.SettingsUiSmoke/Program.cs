@@ -132,6 +132,17 @@ internal static class Program
         bool HasNormalizedDecoration() => result.Text.Contains("-- Price history") && result.Text.Contains("-- ======");
         for (int attempt = 0; attempt < 50 && !HasNormalizedDecoration(); attempt++) await Task.Delay(100);
         Require(HasNormalizedDecoration(), "The preview must normalize the heading and keep the divider width");
+        const string nestedReplaceId = "rules.layout.nestedReplace";
+        search.Text = nestedReplaceId;
+        var nestedReplace = Descendants(editor).OfType<ComboBox>().Single(c => c.AccessibleName == nestedReplaceId);
+        Require(nestedReplace.SelectedIndex == 0 && nestedReplace.Items.Count == 2, "Nested REPLACE must be opt-in");
+        code.Text = "RETURN " + string.Concat(Enumerable.Repeat("REPLACE(", 20)) + "@value"
+            + string.Concat(Enumerable.Repeat(" COLLATE Cyrillic_General_CS_AS, N'а', N'a')", 20)) + ";";
+        nestedReplace.SelectedIndex = 1;
+        bool HasNestedReplace() => result.Lines.Count(line => line.TrimEnd().EndsWith("REPLACE(")) == 20
+            && result.Lines.All(line => line.Length <= 160);
+        for (int attempt = 0; attempt < 50 && !HasNestedReplace(); attempt++) await Task.Delay(100);
+        Require(HasNestedReplace(), "The preview must fit all nested calls in the configured width");
         code.Text = "select Id, N'Test' from dbo.Items; -- comment";
         Require(result.Text == "", "Typing retained stale preview");
         int selectionStart = code.SelectionStart; code.Select(0, 6); Color keyword = code.SelectionColor;

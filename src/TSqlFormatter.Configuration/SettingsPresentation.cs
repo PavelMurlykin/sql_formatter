@@ -155,6 +155,8 @@ public sealed class SettingsPresentation
         "layout.normalizeCommentDecorations" =>
             "--- Price history ---\nSELECT 1;\n\n-- -------\nSELECT 2;\n"
             + "/*\n** Details about item prices\n*/\nSELECT 3;",
+        "layout.nestedReplace" => "RETURN " + string.Concat(Enumerable.Repeat("REPLACE(", 12))
+            + "@input" + string.Concat(Enumerable.Repeat(" COLLATE Cyrillic_General_CS_AS, N'а', N'a')", 12)) + ";",
         "layout.normalizeCommentWhitespace" =>
             "--Example\nSELECT 1; --\tExample\n/* Text   \n\tMore text\n*/",
         "layout.concatSingleLine" =>
@@ -282,6 +284,8 @@ mergeConditionComments|Комментарий между MATCHED и AND|Comment 
 combineCommentGroups|Преобразовывать серии соседних комментариев в блоки|Convert consecutive comments to blocks
 quoteCommentedStarProjection|Обрамлять проекции с завершающей звёздочкой обратными кавычками|Use backticks around commented projections ending with an asterisk
 normalizeCommentDecorations|Нормализовать разделители и обрамление комментариев|Normalize comment dividers and decoration
+nestedReplace|Ширина вложенных REPLACE|Nested REPLACE width
+fitWidth|Уложить в заданную ширину|Fit the configured width
 normalizeCommentWhitespace|Нормализовать пробелы и табуляцию внутри комментариев|Normalize spaces and tabs inside comments
 setValueOnNewLineIfLong|Переносить длинное значение SET|Wrap long SET values
 newLineAfterTop|Перенос после DISTINCT и TOP|Wrap after DISTINCT and TOP

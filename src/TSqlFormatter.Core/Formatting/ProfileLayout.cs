@@ -12,11 +12,16 @@ internal static partial class ProfileLayout
         SqlDialectVersion dialect, CancellationToken cancellationToken, string? originalSource = null)
     {
         var singleLine = MayHaveSingleLineCalls(options, source, 0, source.Length);
+        var nestedReplace = NestedReplaceLayout.MayApply(source, options);
         // Expression preferences alone must not trigger document-wide whitespace normalization.
         if (!options.Rules.Overrides.Keys.Any(k => k.StartsWith("layout.", StringComparison.Ordinal)
             && k is not ("layout.concatSingleLine" or "layout.windowFunctionSingleLine" or "layout.normalizeCommentWhitespace"
-                or MergeConditionComments.Key or CommentGroups.CombineKey or CommentGroups.QuoteProjectionKey or CommentDecorations.Key)))
-            return singleLine ? Pass(source, SingleLine) : source;
+                or MergeConditionComments.Key or CommentGroups.CombineKey or CommentGroups.QuoteProjectionKey or CommentDecorations.Key
+                or NestedReplaceLayout.Key)))
+        {
+            if (singleLine) source = Pass(source, SingleLine);
+            return nestedReplace ? Pass(source, ReplaceChains) : source;
+        }
         var expanded = Choice("parenthesesStyle") == "expandedToStatement";
         // Whitespace and offsets change between passes. Opening parentheses retain
         // their ordinal because Pass accepts only token-preserving edits.
@@ -32,6 +37,7 @@ internal static partial class ProfileLayout
         source = Pass(source, p => Align(p, false));
         source = Pass(source, Separate);
         source = Pass(source, Whitespace);
+        if (nestedReplace) source = Pass(source, ReplaceChains);
         return Flag("respectFormattingDirectives") && originalSource is not null
             ? RestoreDirectives(originalSource, source, parser, dialect, cancellationToken) : source;
 
@@ -53,12 +59,25 @@ internal static partial class ProfileLayout
             return edits.Count == 0 ? parsed.Source : KeywordCasing.Apply(parsed.Source, edits, cancellationToken);
         }
 
+        NestedReplaceLayout.Chain[] ReplaceTargets(SqlParseResult parsed, IEnumerable<TSqlFragment> nodes) =>
+            nestedReplace ? NestedReplaceLayout.Find(parsed, nodes, options, cancellationToken)
+                .Where(chain => chain.NeedsLayout(parsed.Source, options)).ToArray() : Array.Empty<NestedReplaceLayout.Chain>();
+
+        string ReplaceChains(SqlParseResult parsed)
+        {
+            var edits = ReplaceTargets(parsed, Fragments(parsed)).OrderBy(c => c.Span.StartOffset)
+                .Select(c => (c.Span, Text: c.Render(parsed.Source, options))).Where(e => e.Text is not null)
+                .Select(e => new TextEdit(e.Span, e.Text!)).ToArray();
+            return edits.Length == 0 ? parsed.Source : KeywordCasing.Apply(parsed.Source, edits, cancellationToken);
+        }
+
         string Layout(SqlParseResult parsed)
         {
             var editor = new SqlTokenGapEditor(parsed, options);
             var indent = NativeRules.Get(options, "layout.listIndent").Indent;
             var firstMode = Choice("listFirstItem");
             var fragments = Fragments(parsed).ToArray();
+            var replaceTargets = ReplaceTargets(parsed, fragments);
             var protectedSpans = SqlSyntaxPolicy.ProtectedSpans(parsed, options);
             var stackedQueryItems = new HashSet<int>();
             var pairIndices = parsed.Tokens.Where(t => t.TokenType == TSqlTokenType.LeftParenthesis)
@@ -195,7 +214,8 @@ internal static partial class ProfileLayout
                             searchStart = End(action);
                         }
                         break;
-                    case FunctionCall call when Choice("functionArguments") != "inherit" && call.Parameters.Count > 0:
+                    case FunctionCall call when Choice("functionArguments") != "inherit" && call.Parameters.Count > 0
+                        && !replaceTargets.Any(c => call.StartOffset >= c.Span.StartOffset && End(call) <= c.Span.EndOffset):
                         Arguments(call, call.FunctionName.StartOffset, call.Parameters.Cast<TSqlFragment>().ToArray());
                         break;
                     case IIfCall iif when expanded && Choice("functionArguments") != "inherit":
@@ -612,12 +632,14 @@ internal static partial class ProfileLayout
             var edits = new List<TextEdit>();
             var lastEnd = -1;
             var fragments = Fragments(parsed).ToArray();
+            var replaceTargets = ReplaceTargets(parsed, fragments);
             var keepMultiline = parsed.Tokens.Where(t => t.TokenType == TSqlTokenType.LeftParenthesis)
                 .Where((_, index) => expandedPairs.Contains(index)).Select(t => t.Offset).ToArray();
             foreach (var f in fragments.OrderBy(f => f.StartOffset).ThenByDescending(f => f.FragmentLength))
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (f.StartOffset < lastEnd || f.FragmentLength <= 0) continue;
+                if (f.StartOffset < lastEnd || f.FragmentLength <= 0 || replaceTargets.Any(c =>
+                    c.Span.StartOffset < End(f) && c.Span.EndOffset > f.StartOffset)) continue;
                 string? key = f switch
                 {
                     SelectStatement { WithCtesAndXmlNamespaces: null } or InsertStatement or UpdateStatement or DeleteStatement => "dmlCompact",
