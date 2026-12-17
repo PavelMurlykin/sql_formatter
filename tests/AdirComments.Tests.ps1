@@ -29,9 +29,6 @@ $before = @(
     'dbo.protected_text.sql warning CV0268 35'
 )
 $after = @(
-    'dbo.comment_examples.sql warning RD0240 17'
-    'dbo.comment_examples.sql warning RD0241 17'
-    'dbo.comment_examples.sql warning RD0242 24'
     'dbo.mixed_name.sql warning RD0249 17'
     'dbo.mixed_name.sql hint NM0854 18'
     'dbo.protected_text.sql warning FM0255 24'
@@ -49,4 +46,4 @@ foreach ($side in 'before','after') {
     $diff = Compare-Object $expected @($actual) -CaseSensitive
     if ($diff) { throw "Unexpected $side diagnostics. $($diff | Out-String)" }
 }
-'FM0276 and CV0245 fixed. Six intentional warnings and one contextual hint retained.'
+'FM0276, CV0245 and RD0240–RD0242 fixed. Three intentional warnings and one contextual hint retained.'

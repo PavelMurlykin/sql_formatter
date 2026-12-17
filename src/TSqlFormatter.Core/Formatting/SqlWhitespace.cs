@@ -53,6 +53,7 @@ internal static class SqlWhitespace
     {
         var casing = KeywordCasing.GetEdits(parsed, options, cancellationToken);
         var normalize = NativeRules.Get(options, "layout.normalizeCommentWhitespace").Boolean;
+        var formatDecorations = NativeRules.Get(options, CommentDecorations.Key).Boolean;
         var merge = MergeConditionComments.MayApply(parsed.Source, options)
             ? MergeConditionComments.GetEdits(parsed, options, cancellationToken, joinGaps, selection) : null;
         if (!normalize && merge is not { Count: > 0 }) return casing;
@@ -67,7 +68,10 @@ internal static class SqlWhitespace
                 if (replacement != null) edits.Add(replacement);
                 continue;
             }
-            if (!normalize) continue;
+            // Inserting a space in a dash ruler would widen it before it is
+            // converted to equals signs.
+            if (!normalize || formatDecorations && token.TokenType == TSqlTokenType.SingleLineComment
+                && CommentDecorations.IsRuler(token.Text)) continue;
             var value = NormalizeComment(token, options.Indent);
             if (value != token.Text)
                 edits.Add(new TextEdit(new SqlTextSpan(token.Offset, token.Text.Length), value));

@@ -122,6 +122,7 @@
     "layout.mergeConditionComments": "inlineBlock",
     "layout.combineCommentGroups": true,
     "layout.quoteCommentedStarProjection": true,
+    "layout.normalizeCommentDecorations": true,
     "layout.setValueOnNewLineIfLong": true,
     "layout.newLineAfterTop": true,
     "layout.restoreMoveOnNewLine": true,

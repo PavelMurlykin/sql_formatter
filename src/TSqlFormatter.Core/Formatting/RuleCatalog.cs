@@ -296,6 +296,7 @@ public sealed class RuleCatalog
             choices: new[] { "preserve", "inlineBlock" });
         yield return new RuleDescriptor(CommentGroups.CombineKey, scope, RuleValue.FromBoolean(false));
         yield return new RuleDescriptor(CommentGroups.QuoteProjectionKey, scope, RuleValue.FromBoolean(false));
+        yield return new RuleDescriptor(CommentDecorations.Key, scope, RuleValue.FromBoolean(false));
         yield return new RuleDescriptor("layout.concatSingleLine", scope, RuleValue.FromChoice("inherit"),
             choices: new[] { "inherit", "errorLogging", "always" });
         yield return new RuleDescriptor("layout.windowFunctionSingleLine", scope, RuleValue.FromBoolean(false));

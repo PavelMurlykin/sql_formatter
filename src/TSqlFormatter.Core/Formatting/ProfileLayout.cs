@@ -15,7 +15,7 @@ internal static partial class ProfileLayout
         // Expression preferences alone must not trigger document-wide whitespace normalization.
         if (!options.Rules.Overrides.Keys.Any(k => k.StartsWith("layout.", StringComparison.Ordinal)
             && k is not ("layout.concatSingleLine" or "layout.windowFunctionSingleLine" or "layout.normalizeCommentWhitespace"
-                or MergeConditionComments.Key or CommentGroups.CombineKey or CommentGroups.QuoteProjectionKey)))
+                or MergeConditionComments.Key or CommentGroups.CombineKey or CommentGroups.QuoteProjectionKey or CommentDecorations.Key)))
             return singleLine ? Pass(source, SingleLine) : source;
         var expanded = Choice("parenthesesStyle") == "expandedToStatement";
         // Whitespace and offsets change between passes. Opening parentheses retain

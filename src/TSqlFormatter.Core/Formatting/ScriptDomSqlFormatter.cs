@@ -22,11 +22,11 @@ public sealed class ScriptDomSqlFormatter : ISqlFormatter
         var request = FormatRequest.ForFile("preview.sql");
         var result = Format(sample, options, request, cancellationToken);
         if (!result.ParseSucceeded || !MergeConditionComments.MayApply(result.Text, options)
-            && !CommentGroups.MayApply(result.Text, options)) return result;
+            && !CommentFormatting.MayApply(result.Text, options)) return result;
         var notices = result.Diagnostics.ToList();
         var parsed = _parser.Parse(result.Text, request.Dialect, cancellationToken);
         MergeConditionComments.GetEdits(parsed, options, cancellationToken, joinGaps: false, notices: notices);
-        CommentGroups.Plan(parsed, options, _parser, cancellationToken, notices: notices);
+        CommentFormatting.Plan(parsed, options, _parser, cancellationToken, notices: notices);
         return new FormatResult(result.Text, result.Changed, true, result.Edits, notices);
     }
 
@@ -34,15 +34,24 @@ public sealed class ScriptDomSqlFormatter : ISqlFormatter
         string source,
         FormattingOptions options,
         FormatRequest request,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        Format(source, options, request, cancellationToken, rewriteComments: true);
+
+    // Keep the profile during layout, but delay rewrites that can change the
+    // comment token count until the original document and edit span are known.
+    internal FormatResult FormatLayout(string source, FormattingOptions options, FormatRequest request,
+        CancellationToken cancellationToken) => Format(source, options, request, cancellationToken, rewriteComments: false);
+
+    private FormatResult Format(string source, FormattingOptions options, FormatRequest request,
+        CancellationToken cancellationToken, bool rewriteComments)
     {
         var result = FormatSql(source, options, request, cancellationToken);
         if (!result.ParseSucceeded || result.Diagnostics.Count != 0) return result;
-        if (request.Scope == FormatScope.Document)
+        if (rewriteComments && request.Scope == FormatScope.Document)
         {
-            var grouped = CommentGroups.Apply(result.Text, options, _parser, request.Dialect, cancellationToken);
-            if (grouped != result.Text) result = grouped == source ? Unchanged(source, true)
-                : new FormatResult(grouped, true, true, new[] { new TextEdit(new SqlTextSpan(0, source.Length), grouped) });
+            var decorated = CommentFormatting.Apply(result.Text, options, _parser, request.Dialect, cancellationToken);
+            if (decorated != result.Text) result = decorated == source ? Unchanged(source, true)
+                : new FormatResult(decorated, true, true, new[] { new TextEdit(new SqlTextSpan(0, source.Length), decorated) });
         }
         var finish = request.IsScriptFile && NativeRules.Get(options, "syntax.addFinalGo").Boolean;
         var trim = options.General.TrimTrailingWhitespace && request.Scope == FormatScope.Document
@@ -313,7 +322,7 @@ public sealed class ScriptDomSqlFormatter : ISqlFormatter
                 "TSF3003", "Selection is empty, outside the document, or cuts through a token.",
                 FormatterDiagnosticSeverity.Warning, selection));
         }
-        if (CommentGroups.Plan(parsed, options, _parser, cancellationToken, selection).Count > 0)
+        if (CommentFormatting.Plan(parsed, options, _parser, cancellationToken, selection).Count > 0)
             return new EditorSqlFormatter().Format(source, options, selection, request.Dialect, cancellationToken);
 
         int start = selection.StartOffset;
@@ -428,7 +437,7 @@ public sealed class ScriptDomSqlFormatter : ISqlFormatter
             return Unchanged(source, true);
         var scopedOptions = options.With(general: new GeneralOptions(
             options.General.MaxLineWidth, options.General.LineEnding, finalNewline: false));
-        var formatted = Format(fragment, CommentGroups.Disable(scopedOptions),
+        var formatted = FormatLayout(fragment, scopedOptions,
             new FormatRequest(dialect: request.Dialect), cancellationToken);
         if (!formatted.ParseSucceeded || formatted.Diagnostics.Any(d => d.Severity == FormatterDiagnosticSeverity.Error))
         {
@@ -441,7 +450,7 @@ public sealed class ScriptDomSqlFormatter : ISqlFormatter
         string output = source.Substring(0, statementStart) + formatted.Text +
             source.Substring(statementStart + statementLength);
         if (request.Scope == FormatScope.Statement)
-            output = CommentGroups.Apply(output, options, _parser, request.Dialect, cancellationToken,
+            output = CommentFormatting.Apply(output, options, _parser, request.Dialect, cancellationToken,
                 new SqlTextSpan(statementStart, formatted.Text.Length));
         if (output == source) return Unchanged(source, true);
         if (!_parser.Parse(output, request.Dialect, cancellationToken).ParseSucceeded)

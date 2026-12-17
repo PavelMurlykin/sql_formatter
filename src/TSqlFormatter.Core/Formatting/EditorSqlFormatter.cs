@@ -38,9 +38,9 @@ public sealed class EditorSqlFormatter
             if (skipped != null)
                 return new FormatResult(source, false, true, diagnostics: new[] { skipped });
         }
-        var scoped = CommentGroups.Disable(options).With(general: new GeneralOptions(
+        var scoped = options.With(general: new GeneralOptions(
             options.General.MaxLineWidth, options.General.LineEnding, false));
-        var isolated = formatter.Format(source.Substring(start, end - start), scoped, new FormatRequest(dialect: dialect), cancellationToken);
+        var isolated = formatter.FormatLayout(source.Substring(start, end - start), scoped, new FormatRequest(dialect: dialect), cancellationToken);
         string replacement;
         if ((!original.ParseSucceeded || ContainsCompleteStatements(original, start, end, cancellationToken))
             && isolated.ParseSucceeded && !isolated.Diagnostics.Any(d => d.Severity == FormatterDiagnosticSeverity.Error)) replacement = isolated.Text;
@@ -57,7 +57,7 @@ public sealed class EditorSqlFormatter
                 fragmentOptions = fragmentOptions.With(rules: fragmentOptions.Rules.With("syntax.removeRedundantParentheses",
                     RuleValue.FromBoolean(false)));
             fragmentOptions = SyntaxConventions.Disable(fragmentOptions);
-            var formatted = formatter.Format(source, fragmentOptions, new FormatRequest(dialect: dialect), cancellationToken);
+            var formatted = formatter.FormatLayout(source, fragmentOptions, new FormatRequest(dialect: dialect), cancellationToken);
             if (!formatted.ParseSucceeded || formatted.Diagnostics.Any(d => d.Severity == FormatterDiagnosticSeverity.Error)) return Rejected(source, span);
             var before = Significant(original).ToArray();
             var after = Significant(parser.Parse(formatted.Text, dialect, cancellationToken)).ToArray();
@@ -75,7 +75,7 @@ public sealed class EditorSqlFormatter
         replacement = output.Substring(start, output.Length - start - (source.Length - end));
         var validated = parser.Parse(output, dialect, cancellationToken);
         if (original.ParseSucceeded && (!validated.ParseSucceeded || !SqlTokenSafety.PreservesTokens(original, validated, options, cancellationToken, span))) return Rejected(source, span);
-        output = CommentGroups.Apply(output, options, parser, dialect, cancellationToken,
+        output = CommentFormatting.Apply(output, options, parser, dialect, cancellationToken,
             new SqlTextSpan(start, replacement.Length));
         replacement = output.Substring(start, output.Length - start - (source.Length - end));
         bool changed = output != source;
