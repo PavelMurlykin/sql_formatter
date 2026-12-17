@@ -38,6 +38,8 @@ public sealed class EditorSqlFormatter
             if (skipped != null)
                 return new FormatResult(source, false, true, diagnostics: new[] { skipped });
         }
+        if (SqlSyntaxPolicy.ProtectedSpans(original, options).Any(p => CommentFormatting.Overlaps(p, span)))
+            return new FormatResult(source, false, original.ParseSucceeded);
         var scoped = options.With(general: new GeneralOptions(
             options.General.MaxLineWidth, options.General.LineEnding, false));
         var isolated = formatter.FormatLayout(source.Substring(start, end - start), scoped, new FormatRequest(dialect: dialect), cancellationToken);

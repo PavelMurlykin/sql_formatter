@@ -22,11 +22,16 @@ public sealed class ScriptDomSqlFormatter : ISqlFormatter
         var request = FormatRequest.ForFile("preview.sql");
         var result = Format(sample, options, request, cancellationToken);
         if (!result.ParseSucceeded || !MergeConditionComments.MayApply(result.Text, options)
-            && !CommentFormatting.MayApply(result.Text, options)) return result;
+            && !CommentFormatting.MayApply(result.Text, options) && !NestedReplaceLayout.MayApply(result.Text, options)) return result;
         var notices = result.Diagnostics.ToList();
         var parsed = _parser.Parse(result.Text, request.Dialect, cancellationToken);
         MergeConditionComments.GetEdits(parsed, options, cancellationToken, joinGaps: false, notices: notices);
         CommentFormatting.Plan(parsed, options, _parser, cancellationToken, notices: notices);
+        if (parsed.ParseSucceeded && parsed.Root is { } root)
+            foreach (var chain in NestedReplaceLayout.Find(parsed, new SqlFragmentWalker().Walk(root, cancellationToken), options, cancellationToken))
+                if (chain.NeedsLayout(result.Text, options) && chain.Render(result.Text, options) is null)
+                    notices.Add(new FormatterDiagnostic("TSF3133", "The chain cannot fit the configured line width, even with one space per level.",
+                        FormatterDiagnosticSeverity.Info, chain.Span));
         return new FormatResult(result.Text, result.Changed, true, result.Edits, notices);
     }
 
@@ -322,6 +327,8 @@ public sealed class ScriptDomSqlFormatter : ISqlFormatter
                 "TSF3003", "Selection is empty, outside the document, or cuts through a token.",
                 FormatterDiagnosticSeverity.Warning, selection));
         }
+        if (SqlSyntaxPolicy.ProtectedSpans(parsed, options).Any(p => CommentFormatting.Overlaps(p, selection)))
+            return Unchanged(source, true);
         if (CommentFormatting.Plan(parsed, options, _parser, cancellationToken, selection).Count > 0)
             return new EditorSqlFormatter().Format(source, options, selection, request.Dialect, cancellationToken);
 
@@ -420,6 +427,9 @@ public sealed class ScriptDomSqlFormatter : ISqlFormatter
         int statementStart = statement.StartOffset;
         int statementLength = statement.FragmentLength;
         string fragment = source.Substring(statementStart, statementLength);
+        if (SqlSyntaxPolicy.ProtectedSpans(parsed, options)
+            .Any(p => p.StartOffset <= statementStart && statementStart < p.EndOffset))
+            return Unchanged(source, true);
         if (MergeConditionComments.MayApply(fragment, options))
         {
             if (SqlSyntaxPolicy.ProtectedSpans(parsed, options, force: true)

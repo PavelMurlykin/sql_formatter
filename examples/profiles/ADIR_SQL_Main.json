@@ -123,6 +123,7 @@
     "layout.combineCommentGroups": true,
     "layout.quoteCommentedStarProjection": true,
     "layout.normalizeCommentDecorations": true,
+    "layout.nestedReplace": "fitWidth",
     "layout.setValueOnNewLineIfLong": true,
     "layout.newLineAfterTop": true,
     "layout.restoreMoveOnNewLine": true,

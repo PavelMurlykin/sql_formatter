@@ -20,10 +20,12 @@ public sealed class SettingsPresentationTests
         Assert.Equal("SQL Formatter", menu.Element(ns + "Strings")!.Element(ns + "ButtonText")!.Value);
         Assert.Contains(document.Descendants(ns + "Group"), g => (string?)g.Element(ns + "Parent")!.Attribute("id") == "IDM_VS_CTXT_CODEWIN");
         var buttons = document.Descendants(ns + "Button").ToArray();
-        Assert.Equal(17, buttons.Length);
+        Assert.Equal(18, buttons.Length);
         Assert.Contains(buttons, b => (string?)b.Attribute("id") == "cmdCheckDangerousCommands");
         Assert.Contains(buttons, b => (string?)b.Attribute("id") == "cmdSettings");
         Assert.Contains(buttons, b => (string?)b.Attribute("id") == "cmdFormatDocument");
+        Assert.Contains(buttons, b => (string?)b.Attribute("id") == "cmdFormatProtectedRegion"
+            && (string?)b.Element(ns + "Parent")!.Attribute("id") == "grpSqlFormatter");
         Assert.Contains(buttons, b => (string?)b.Attribute("id") == "cmdAnalyzeDocument");
         Assert.Contains(buttons, b => (string?)b.Attribute("id") == "cmdClearAnalysisMarkers");
         Assert.Contains(buttons, b => (string?)b.Attribute("id") == "cmdInsertSnippet");
