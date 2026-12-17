@@ -24,6 +24,16 @@ public sealed class EditorSqlFormatter
         while (start < end && char.IsWhiteSpace(source[start])) start++;
         while (end > start && char.IsWhiteSpace(source[end - 1])) end--;
         if (start == end) return new FormatResult(source, false, original.ParseSucceeded);
+        if (original.ParseSucceeded && MergeConditionComments.MayApply(source, options))
+        {
+            // An isolated selection could lose a directive or one of the
+            // surrounding keywords. Check the original header before extraction.
+            var notices = new List<FormatterDiagnostic>();
+            MergeConditionComments.GetEdits(original, options, cancellationToken, joinGaps: false, span, notices);
+            var skipped = notices.FirstOrDefault(d => d.Code is "TSF3102" or "TSF3105");
+            if (skipped != null)
+                return new FormatResult(source, false, true, diagnostics: new[] { skipped });
+        }
         var scoped = options.With(general: new GeneralOptions(options.General.MaxLineWidth, options.General.LineEnding, false));
         var isolated = formatter.Format(source.Substring(start, end - start), scoped, new FormatRequest(), cancellationToken);
         string replacement;

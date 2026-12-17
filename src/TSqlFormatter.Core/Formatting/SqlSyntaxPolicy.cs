@@ -194,9 +194,9 @@ internal static class SqlSyntaxPolicy
             _ => Enumerable.Empty<TSqlStatement>()
         }).Distinct();
 
-    internal static IReadOnlyList<SqlTextSpan> ProtectedSpans(SqlParseResult parsed, FormattingOptions options)
+    internal static IReadOnlyList<SqlTextSpan> ProtectedSpans(SqlParseResult parsed, FormattingOptions options, bool force = false)
     {
-        if (!NativeRules.Get(options, "layout.respectFormattingDirectives").Boolean) return Array.Empty<SqlTextSpan>();
+        if (!force && !NativeRules.Get(options, "layout.respectFormattingDirectives").Boolean) return Array.Empty<SqlTextSpan>();
         var spans = new List<SqlTextSpan>();
         int? start = null;
         foreach (var token in parsed.Tokens.Where(t => t.TokenType == TSqlTokenType.SingleLineComment))

@@ -17,6 +17,17 @@ public sealed class ScriptDomSqlFormatter : ISqlFormatter
         _parser = parser ?? new ScriptDomSqlParser();
     }
 
+    public FormatResult FormatPreview(string sample, FormattingOptions options, CancellationToken cancellationToken = default)
+    {
+        var request = FormatRequest.ForFile("preview.sql");
+        var result = Format(sample, options, request, cancellationToken);
+        if (!result.ParseSucceeded || !MergeConditionComments.MayApply(result.Text, options)) return result;
+        var notices = result.Diagnostics.ToList();
+        var parsed = _parser.Parse(result.Text, request.Dialect, cancellationToken);
+        MergeConditionComments.GetEdits(parsed, options, cancellationToken, joinGaps: false, notices: notices);
+        return new FormatResult(result.Text, result.Changed, true, result.Edits, notices);
+    }
+
     public FormatResult Format(
         string source,
         FormattingOptions options,
@@ -53,7 +64,8 @@ public sealed class ScriptDomSqlFormatter : ISqlFormatter
         // Enclosing layout changes anchors; syntax edits can also change width thresholds.
         // Normalize these interacting passes to a bounded fixed point.
         if (!first.Changed || !first.ParseSucceeded || request.Scope != FormatScope.Document
-            || !SqlSyntaxPolicy.Enabled(options) && !options.Rules.Overrides.Values.Any(value => value.Kind == RuleValueKind.Indent
+            || !SqlSyntaxPolicy.Enabled(options) && !MergeConditionComments.MayApply(source, options)
+                && !options.Rules.Overrides.Values.Any(value => value.Kind == RuleValueKind.Indent
                 && value.Indent.Style is "relativeSpaces" or "absoluteSpaces")) return first;
         var original = _parser.Parse(source, request.Dialect, cancellationToken);
         var current = first;
@@ -175,7 +187,7 @@ public sealed class ScriptDomSqlFormatter : ISqlFormatter
             }
 
             rendered = KeywordCasing.Apply(rendered,
-                SqlWhitespace.TokenEdits(reparsed, options, cancellationToken),
+                SqlWhitespace.TokenEdits(reparsed, options, cancellationToken, joinGaps: true),
                 cancellationToken);
             rendered = SqlSpacing.ApplySafe(rendered, options, _parser, request.Dialect, cancellationToken);
             rendered = SqlStackedListsAndBatches.ApplySafe(rendered, options, _parser,
@@ -229,7 +241,7 @@ public sealed class ScriptDomSqlFormatter : ISqlFormatter
                 new[] { new TextEdit(new SqlTextSpan(0, source.Length), rendered) });
         }
 
-        var edits = SqlWhitespace.TokenEdits(parsed, options, cancellationToken);
+        var edits = SqlWhitespace.TokenEdits(parsed, options, cancellationToken, joinGaps: true);
         var cased = KeywordCasing.Apply(source, edits, cancellationToken);
         var output = SqlSpacing.ApplySafe(cased, options, _parser, request.Dialect, cancellationToken);
         output = SqlStackedListsAndBatches.ApplySafe(output, options, _parser,
@@ -388,11 +400,22 @@ public sealed class ScriptDomSqlFormatter : ISqlFormatter
         string source = parsed.Source;
         int statementStart = statement.StartOffset;
         int statementLength = statement.FragmentLength;
+        string fragment = source.Substring(statementStart, statementLength);
+        if (MergeConditionComments.MayApply(fragment, options))
+        {
+            if (SqlSyntaxPolicy.ProtectedSpans(parsed, options, force: true)
+                .Any(p => p.StartOffset <= statementStart && statementStart < p.EndOffset))
+                return Unchanged(source, true);
+            // Extracting the full enclosing statement would also authorize
+            // changes to headers outside an expression selection.
+            if (request.Scope == FormatScope.Selection &&
+                (requestSpan.StartOffset > statementStart || requestSpan.EndOffset < statementStart + statementLength))
+                return new EditorSqlFormatter().Format(source, options, requestSpan, cancellationToken);
+        }
         // A directive outside the statement would be invisible after extracting the fragment.
         if (ProfileLayout.MayHaveSingleLineCalls(options, source, statementStart, statementLength)
             && SqlSyntaxPolicy.ProtectedSpans(parsed, options).Any(p => p.StartOffset <= statementStart && statementStart < p.EndOffset))
             return Unchanged(source, true);
-        string fragment = source.Substring(statementStart, statementLength);
         var scopedOptions = options.With(general: new GeneralOptions(
             options.General.MaxLineWidth, options.General.LineEnding, finalNewline: false));
         var formatted = Format(fragment, scopedOptions,
