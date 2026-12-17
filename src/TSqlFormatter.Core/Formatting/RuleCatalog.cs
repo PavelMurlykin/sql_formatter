@@ -292,6 +292,8 @@ public sealed class RuleCatalog
         foreach (var key in new[] { "listFirstItem", "functionArguments", "functionParameters", "inValues" })
             yield return new RuleDescriptor("layout." + key, scope, RuleValue.FromChoice("inherit"),
                 choices: new[] { "inherit", "always", "never", "multiple", "ifLong" });
+        yield return new RuleDescriptor(MergeConditionComments.Key, scope, RuleValue.FromChoice("preserve"),
+            choices: new[] { "preserve", "inlineBlock" });
         yield return new RuleDescriptor("layout.concatSingleLine", scope, RuleValue.FromChoice("inherit"),
             choices: new[] { "inherit", "errorLogging", "always" });
         yield return new RuleDescriptor("layout.windowFunctionSingleLine", scope, RuleValue.FromBoolean(false));

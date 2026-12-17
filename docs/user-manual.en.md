@@ -1610,6 +1610,40 @@ are enabled in `release/ADIR_SQL_Main.json`.
   left of a multiplication. Parentheses enclosing comments stay in place.
   Reparsing checks the tokens and expression structure.
 
+#### Comment between MATCHED and AND
+
+In a source build after CLI `0.1.0-preview.11`, open
+**Formatting → Data changes → MERGE → WHEN branches**.
+The [working ADIR_SQL_Main profile](../examples/profiles/ADIR_SQL_Main.json)
+selects **Inline as /* … */**. In the JSON `rules` object this is
+`"layout.mergeConditionComments": "inlineBlock"`.
+Select **Keep as written** (`preserve`, the default) to disable the conversion.
+This setting is independent of comment whitespace normalization. The VS 0.2.18,
+SSMS 0.6.17 and CLI `0.1.0-preview.11` packages in `release/` do not yet
+support this key. Use the profile from that directory with those builds.
+
+Before formatting
+
+```sql
+WHEN MATCHED -- Existing item
+AND -- Price changed
+    trg.price <> src.price THEN
+```
+
+After formatting
+
+```sql
+WHEN MATCHED /* Existing item */ AND -- Price changed
+    trg.price <> src.price THEN
+```
+
+For selection formatting, include the full header from `WHEN` through `AND`.
+This applies only to one ordinary comment following `WHEN MATCHED` with
+`AND` at the start of the next line. The width check includes the text
+after `AND`. The preview explains skips due to width, an ambiguous group of
+comments, a directive or an embedded `/*` or `*/` delimiter. SQL Prompt
+protected regions remain intact.
+
 #### ADIR_SQL_Main settings
 
 The bundled profile keeps a width of 160, four-space indentation, leading

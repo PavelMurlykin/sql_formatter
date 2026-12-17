@@ -187,7 +187,7 @@ internal sealed class FullSettingsControl : UserControl
                 else
                 {
                     var choice = new SettingsComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 270, AccessibleName = field.Id };
-                    choice.Items.AddRange(field.Choices.Select(v => new Choice(v, presentation.ChoiceLabel(v))).Cast<object>().ToArray()); choice.SelectedIndex = field.Choices.ToList().IndexOf((string)current);
+                    choice.Items.AddRange(field.Choices.Select(v => new Choice(v, presentation.ChoiceLabel(field, v))).Cast<object>().ToArray()); choice.SelectedIndex = field.Choices.ToList().IndexOf((string)current);
                     choice.SelectedIndexChanged += (_, _) => { if (choice.SelectedItem is Choice value) Change(field, value.Value); }; editor = FieldRow(label, choice);
                 }
                 editors.Controls.Add(editor);
@@ -278,7 +278,19 @@ internal sealed class FullSettingsControl : UserControl
             if (task.IsCanceled) { error.Text = T("Превышено время форматирования примера.", "Example formatting timed out."); return; }
             if (task.IsFaulted) { error.Text = task.Exception?.GetBaseException().Message; return; }
             var diagnostic = task.Result.Diagnostics.FirstOrDefault(d => d.Severity == FormatterDiagnosticSeverity.Error);
-            if (diagnostic is null && task.Result.Result is { } formatted) result.Text = formatted.Text;
+            if (diagnostic is null && task.Result.Result is { } formatted)
+            {
+                result.Text = formatted.Text;
+                var info = task.Result.Diagnostics.FirstOrDefault(d => d.Severity == FormatterDiagnosticSeverity.Info);
+                error.Text = info?.Code switch
+                {
+                    "TSF3101" => T("Между MATCHED и AND нужен один обычный комментарий.", info.Message),
+                    "TSF3102" => T("Заголовок MERGE защищён директивами SQL Prompt.", info.Message),
+                    "TSF3103" => T("Возможна директива, подсказка или граница блока комментария.", info.Message),
+                    "TSF3104" => T("Строка MERGE после объединения превысит заданную ширину.", info.Message),
+                    _ => ""
+                };
+            }
             else error.Text = diagnostic is null ? T("Не удалось отформатировать пример.", "Unable to format example.") : diagnostic.Code + ": " + diagnostic.Message;
         }, TaskScheduler.FromCurrentSynchronizationContext());
     }

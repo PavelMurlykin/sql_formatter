@@ -1,6 +1,7 @@
 tests/TSqlFormatter.Core.Tests/SqlCompleteParity/*.tsv text eol=lf
 tests/TSqlFormatter.Core.Tests/Adir/*.sql text eol=crlf
 tests/TSqlFormatter.Core.Tests/AdirLayout/*.sql text eol=crlf
+tests/TSqlFormatter.Core.Tests/AdirComments/*.sql text eol=crlf
 tests/TSqlFormatter.Core.Tests/AdirSyntax/**/*.sql text eol=crlf
 tests/TSqlFormatter.Core.Tests/AdirBlocks/**/*.sql text eol=crlf
 tests/TSqlFormatter.Core.Tests/SingleLine/**/*.sql text eol=crlf

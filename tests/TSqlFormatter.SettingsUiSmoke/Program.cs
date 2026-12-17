@@ -82,6 +82,16 @@ internal static class Program
         for (int attempt = 0; attempt < 50 && !HasCompactWindow(); attempt++) await Task.Delay(100);
         Require(HasCompactWindow(), "The entire window function must fit on one preview line");
         Capture(window, english, dark, "single-line");
+        const string mergeId = "rules.layout.mergeConditionComments";
+        search.Text = mergeId;
+        var mergeComments = Descendants(editor).OfType<ComboBox>().Single(c => c.AccessibleName == mergeId);
+        Require(mergeComments.SelectedIndex == 0 && mergeComments.Items.Count == 2 &&
+            mergeComments.Items[0].ToString() == (english ? "Keep as written" : "Оставить как есть"),
+            "Incorrect MERGE comment default or localization");
+        mergeComments.SelectedIndex = 1;
+        for (int attempt = 0; attempt < 50 && !result.Text.Contains("MATCHED /*"); attempt++) await Task.Delay(100);
+        Require(result.Text.Contains("MATCHED /* Existing item */ AND -- Price changed"), "MERGE comment preview failed");
+        var mergeSample = code.Text;
         search.Text = "rules.execute.parameters.listIndent";
         Require(tree.SelectedNode?.Tag is SettingsField[] fields && fields.Length > 5 && fields.Count(f => f.RuleKey == "execute.parameters.listIndent") == 5, "Navigation must group related rules");
         Require(Descendants(editor).OfType<Label>().Any(c => c.AccessibleName == "Section:execute.parameters"), "Details must have a heading in the right pane");
@@ -89,6 +99,13 @@ internal static class Program
         Require(code.Text.StartsWith("EXEC ", StringComparison.Ordinal), "Search must choose an example for the visible detail section");
         var offset = Descendants(editor).OfType<NumericUpDown>().Single(c => c.AccessibleName == "rules.execute.parameters.listIndent.offset");
         offset.Value = 2; Require((int)editor.Model.Get(offset.AccessibleName) == 2, "Immediate numeric edit failed");
+        code.Text = mergeSample.Replace("Existing item", "unsafe */ text");
+        FormatButton().PerformClick();
+        bool HasSkipReason() => Descendants(editor).OfType<Label>().Any(c => c.Text.Contains(english ? "delimiter" : "граница блока"));
+        for (int attempt = 0; attempt < 50 && !HasSkipReason(); attempt++) await Task.Delay(100);
+        Require(HasSkipReason() && result.Text.Contains("-- unsafe */ text"), "Unsafe MERGE comment was not explained");
+        search.Text = mergeId;
+        Descendants(editor).OfType<ComboBox>().Single(c => c.AccessibleName == mergeId).SelectedIndex = 0;
         code.Text = "select Id, N'Test' from dbo.Items; -- comment";
         Require(result.Text == "", "Typing retained stale preview");
         int selectionStart = code.SelectionStart; code.Select(0, 6); Color keyword = code.SelectionColor;

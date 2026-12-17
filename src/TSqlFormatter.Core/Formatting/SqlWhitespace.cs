@@ -49,16 +49,25 @@ internal static class SqlWhitespace
     // Used both by the writer and by token validation. No other change to a
     // comment is permitted, including edits to ordinary spaces between words.
     internal static IReadOnlyList<TextEdit> TokenEdits(SqlParseResult parsed, FormattingOptions options,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, bool joinGaps = false, SqlTextSpan? selection = null)
     {
         var casing = KeywordCasing.GetEdits(parsed, options, cancellationToken);
-        if (!NativeRules.Get(options, "layout.normalizeCommentWhitespace").Boolean) return casing;
+        var normalize = NativeRules.Get(options, "layout.normalizeCommentWhitespace").Boolean;
+        var merge = MergeConditionComments.MayApply(parsed.Source, options)
+            ? MergeConditionComments.GetEdits(parsed, options, cancellationToken, joinGaps, selection) : null;
+        if (!normalize && merge is not { Count: > 0 }) return casing;
         var spans = SqlSyntaxPolicy.ProtectedSpans(parsed, options);
         var edits = new List<TextEdit>();
         foreach (var token in parsed.Tokens)
         {
             if (token.TokenType is not (TSqlTokenType.SingleLineComment or TSqlTokenType.MultilineComment)
                 || IsProtected(token, spans)) continue;
+            if (merge != null && merge.TryGetValue(token.Offset, out var replacement))
+            {
+                if (replacement != null) edits.Add(replacement);
+                continue;
+            }
+            if (!normalize) continue;
             var value = NormalizeComment(token, options.Indent);
             if (value != token.Text)
                 edits.Add(new TextEdit(new SqlTextSpan(token.Offset, token.Text.Length), value));

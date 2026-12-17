@@ -15,26 +15,29 @@ public static partial class SqlTokenSafety
     {
         if (!before.ParseSucceeded || !after.ParseSucceeded) return false;
         var protectedSpans = SqlSyntaxPolicy.ProtectedSpans(before, options);
-        var casing = SqlWhitespace.TokenEdits(before, options, cancellationToken)
+        var casing = SqlWhitespace.TokenEdits(before, options, cancellationToken, selection: allowedSpan)
             .Where(edit => allowedSpan is null || edit.Span.StartOffset >= allowedSpan.Value.StartOffset && edit.Span.EndOffset <= allowedSpan.Value.EndOffset)
             .Where(edit => !protectedSpans.Any(span => edit.Span.StartOffset >= span.StartOffset && edit.Span.StartOffset < span.EndOffset))
             .ToDictionary(edit => edit.Span.StartOffset, edit => edit.NewText);
-        if (SqlSyntaxPolicy.Enabled(options))
+        // A permitted -- to /* */ rewrite changes the token kind. Reparse only the
+        // exact planned spelling, then compare every token including all comments.
+        if (SqlSyntaxPolicy.Enabled(options) || MergeConditionComments.MayApply(before.Source, options))
         {
             var edits = before.Tokens.Where(t => casing.ContainsKey(t.Offset)).Select(t =>
                 new TextEdit(new SqlTextSpan(t.Offset, t.Text.Length), casing[t.Offset])).ToArray();
             string expected = KeywordCasing.Apply(before.Source, edits, cancellationToken);
             var parser = new ScriptDomSqlParser();
-            int syntaxSourceLength = expected.Length;
-            expected = SqlSyntaxPolicy.ApplySafe(expected, options, parser, before.RequestedDialect, cancellationToken, allowedSpan);
+            SqlTextSpan? syntaxSpan = allowedSpan is { } range
+                ? new SqlTextSpan(range.StartOffset, range.Length + expected.Length - before.Source.Length) : null;
+            expected = SqlSyntaxPolicy.ApplySafe(expected, options, parser, before.RequestedDialect, cancellationToken, syntaxSpan);
             var permitted = parser.Parse(expected, before.RequestedDialect, cancellationToken);
             if (!permitted.ParseSucceeded) return false;
             // Removing quotes makes identifier/alias casing eligible even when quoted-name
             // casing is disabled. Match that permitted composition on subsequent passes.
             SqlTextSpan? mappedSpan = allowedSpan is { } span
-                ? new SqlTextSpan(span.StartOffset, span.Length + expected.Length - syntaxSourceLength) : null;
+                ? new SqlTextSpan(span.StartOffset, span.Length + expected.Length - before.Source.Length) : null;
             var protectedAfterSyntax = SqlSyntaxPolicy.ProtectedSpans(permitted, options);
-            var afterSyntaxCasing = SqlWhitespace.TokenEdits(permitted, options, cancellationToken)
+            var afterSyntaxCasing = SqlWhitespace.TokenEdits(permitted, options, cancellationToken, selection: mappedSpan)
                 .Where(edit => mappedSpan is null || edit.Span.StartOffset >= mappedSpan.Value.StartOffset && edit.Span.EndOffset <= mappedSpan.Value.EndOffset)
                 .Where(edit => !protectedAfterSyntax.Any(p => edit.Span.StartOffset >= p.StartOffset && edit.Span.StartOffset < p.EndOffset))
                 .ToArray();

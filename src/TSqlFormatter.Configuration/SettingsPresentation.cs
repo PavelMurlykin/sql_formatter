@@ -22,12 +22,16 @@ public sealed class SettingsPresentation
         .Take(GroupId(field).Split('.').Length - 1).Select(Word).ToArray());
     public string FieldLabel(SettingsField field) => field.Member is null ? Title(field) : Word(field.Member);
     public string ChoiceLabel(string value) => Word(value is "insert" or "on" ? "choice." + value : value);
+    public string ChoiceLabel(SettingsField field, string value) =>
+        field.RuleKey == "layout.mergeConditionComments" && value == "preserve"
+            ? Text("Оставить как есть", "Keep as written") : ChoiceLabel(value);
     public string Context(SettingsField field) => string.Join(" → ", Path(field).Concat(new[] { Title(field) }));
 
     // Stable, compact navigation: a group and one page level. Catalog detail stays in the page.
     public string PageId(SettingsField field)
     {
         string key = GroupId(field);
+        if (key == "layout.mergeConditionComments") return "data.merge";
         return field.Category switch
         {
             "general" or "indent" or "misc" or "syntax" => "global.basics",
@@ -56,6 +60,7 @@ public sealed class SettingsPresentation
     public string SectionId(SettingsField field)
     {
         string key = GroupId(field);
+        if (key == "layout.mergeConditionComments") return "merge.when";
         if (key is "layout.concatSingleLine" or "layout.windowFunctionSingleLine") return "singleLineFunctions";
         int dot = key.LastIndexOf('.');
         return dot < 0 ? key : key.Substring(0, dot);
@@ -139,6 +144,10 @@ public sealed class SettingsPresentation
         "syntax.collapseEmptyBatches" => "SELECT 1;\nGO\nGO\nSELECT 2;",
         "layout.alignListComments" or "layout.alignCommentGroups" =>
             "SELECT\n    t.id -- key\n    , t.display_name -- name\n    -- shown in reports\nFROM dbo.items AS t;",
+        "layout.mergeConditionComments" =>
+            "MERGE dbo.prices AS trg USING dbo.changes AS src ON trg.id = src.id\n"
+            + "WHEN MATCHED -- Existing item\nAND -- Price changed\n"
+            + "    trg.price <> src.price THEN UPDATE SET price = src.price;",
         "layout.normalizeCommentWhitespace" =>
             "--Example\nSELECT 1; --\tExample\n/* Text   \n\tMore text\n*/",
         "layout.concatSingleLine" =>
@@ -174,6 +183,7 @@ public sealed class SettingsPresentation
         if (key.Contains(".compute")) return "SELECT Amount FROM dbo.Items ORDER BY Amount COMPUTE SUM(Amount) BY Amount;";
         if (key.StartsWith("select.for", StringComparison.Ordinal)) return "SELECT Id, Name FROM dbo.Items FOR XML PATH('item'), ROOT('items');";
         if (key.StartsWith("select.option", StringComparison.Ordinal)) return "SELECT Id, Name FROM dbo.Items WHERE Id > 0 OPTION (RECOMPILE, MAXDOP 1);";
+        if (key == "layout.mergeConditionComments") return "data.merge";
         return field.Category switch
         {
             "insert" => "INSERT TOP (10) INTO dbo.Items (Id, Name) OUTPUT inserted.Id, inserted.Name VALUES (1, N'First'), (2, N'Second');",
@@ -261,6 +271,7 @@ alignDdlTypes|Выравнивать типы колонок|Align column data t
 alignDdlConstraints|Выравнивать ограничения после типа колонки|Align constraints after column data types
 alignListComments|Выравнивать комментарии списков|Align list comments
 alignCommentGroups|Выравнивать группы однострочных комментариев|Align single line comment groups
+mergeConditionComments|Комментарий между MATCHED и AND|Comment between MATCHED and AND
 normalizeCommentWhitespace|Нормализовать пробелы и табуляцию внутри комментариев|Normalize spaces and tabs inside comments
 setValueOnNewLineIfLong|Переносить длинное значение SET|Wrap long SET values
 newLineAfterTop|Перенос после DISTINCT и TOP|Wrap after DISTINCT and TOP
@@ -467,6 +478,7 @@ onNewLineOnly|Только на новой строке|Only on a new line
 transparent|Сохранять вложенные отступы|Retain nested indentation
 value|Порог|Threshold
 inherit|Как в общих настройках|Inherit defaults
+inlineBlock|В одну строку как /* … */|Inline as /* … */
 errorLogging|При логировании ошибок|When logging errors
 always|Всегда|Always
 never|Никогда|Never

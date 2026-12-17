@@ -119,6 +119,7 @@
     "layout.alignListComments": true,
     "layout.alignCommentGroups": true,
     "layout.normalizeCommentWhitespace": true,
+    "layout.mergeConditionComments": "inlineBlock",
     "layout.setValueOnNewLineIfLong": true,
     "layout.newLineAfterTop": true,
     "layout.restoreMoveOnNewLine": true,
