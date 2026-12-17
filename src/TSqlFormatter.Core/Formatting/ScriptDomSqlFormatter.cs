@@ -21,10 +21,12 @@ public sealed class ScriptDomSqlFormatter : ISqlFormatter
     {
         var request = FormatRequest.ForFile("preview.sql");
         var result = Format(sample, options, request, cancellationToken);
-        if (!result.ParseSucceeded || !MergeConditionComments.MayApply(result.Text, options)) return result;
+        if (!result.ParseSucceeded || !MergeConditionComments.MayApply(result.Text, options)
+            && !CommentGroups.MayApply(result.Text, options)) return result;
         var notices = result.Diagnostics.ToList();
         var parsed = _parser.Parse(result.Text, request.Dialect, cancellationToken);
         MergeConditionComments.GetEdits(parsed, options, cancellationToken, joinGaps: false, notices: notices);
+        CommentGroups.Plan(parsed, options, _parser, cancellationToken, notices: notices);
         return new FormatResult(result.Text, result.Changed, true, result.Edits, notices);
     }
 
@@ -36,6 +38,12 @@ public sealed class ScriptDomSqlFormatter : ISqlFormatter
     {
         var result = FormatSql(source, options, request, cancellationToken);
         if (!result.ParseSucceeded || result.Diagnostics.Count != 0) return result;
+        if (request.Scope == FormatScope.Document)
+        {
+            var grouped = CommentGroups.Apply(result.Text, options, _parser, request.Dialect, cancellationToken);
+            if (grouped != result.Text) result = grouped == source ? Unchanged(source, true)
+                : new FormatResult(grouped, true, true, new[] { new TextEdit(new SqlTextSpan(0, source.Length), grouped) });
+        }
         var finish = request.IsScriptFile && NativeRules.Get(options, "syntax.addFinalGo").Boolean;
         var trim = options.General.TrimTrailingWhitespace && request.Scope == FormatScope.Document
             && Regex.IsMatch(result.Text, @"[ \t](?=[\r\n]|\z)");
@@ -305,6 +313,8 @@ public sealed class ScriptDomSqlFormatter : ISqlFormatter
                 "TSF3003", "Selection is empty, outside the document, or cuts through a token.",
                 FormatterDiagnosticSeverity.Warning, selection));
         }
+        if (CommentGroups.Plan(parsed, options, _parser, cancellationToken, selection).Count > 0)
+            return new EditorSqlFormatter().Format(source, options, selection, request.Dialect, cancellationToken);
 
         int start = selection.StartOffset;
         int end = selection.EndOffset;
@@ -418,7 +428,7 @@ public sealed class ScriptDomSqlFormatter : ISqlFormatter
             return Unchanged(source, true);
         var scopedOptions = options.With(general: new GeneralOptions(
             options.General.MaxLineWidth, options.General.LineEnding, finalNewline: false));
-        var formatted = Format(fragment, scopedOptions,
+        var formatted = Format(fragment, CommentGroups.Disable(scopedOptions),
             new FormatRequest(dialect: request.Dialect), cancellationToken);
         if (!formatted.ParseSucceeded || formatted.Diagnostics.Any(d => d.Severity == FormatterDiagnosticSeverity.Error))
         {
@@ -428,9 +438,12 @@ public sealed class ScriptDomSqlFormatter : ISqlFormatter
                 FormatterDiagnosticSeverity.Warning, requestSpan));
         }
 
-        if (!formatted.Changed) return Unchanged(source, true);
         string output = source.Substring(0, statementStart) + formatted.Text +
             source.Substring(statementStart + statementLength);
+        if (request.Scope == FormatScope.Statement)
+            output = CommentGroups.Apply(output, options, _parser, request.Dialect, cancellationToken,
+                new SqlTextSpan(statementStart, formatted.Text.Length));
+        if (output == source) return Unchanged(source, true);
         if (!_parser.Parse(output, request.Dialect, cancellationToken).ParseSucceeded)
         {
             return Unchanged(source, true, new FormatterDiagnostic(
@@ -439,7 +452,8 @@ public sealed class ScriptDomSqlFormatter : ISqlFormatter
         }
 
         return new FormatResult(output, true, true,
-            new[] { new TextEdit(new SqlTextSpan(statementStart, statementLength), formatted.Text) });
+            new[] { new TextEdit(new SqlTextSpan(statementStart, statementLength),
+                output.Substring(statementStart, output.Length - (source.Length - statementLength))) });
     }
 
     private static bool BoundaryCutsToken(SqlParseResult parsed, int offset)

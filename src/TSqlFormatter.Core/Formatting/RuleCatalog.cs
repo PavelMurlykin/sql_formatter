@@ -294,6 +294,8 @@ public sealed class RuleCatalog
                 choices: new[] { "inherit", "always", "never", "multiple", "ifLong" });
         yield return new RuleDescriptor(MergeConditionComments.Key, scope, RuleValue.FromChoice("preserve"),
             choices: new[] { "preserve", "inlineBlock" });
+        yield return new RuleDescriptor(CommentGroups.CombineKey, scope, RuleValue.FromBoolean(false));
+        yield return new RuleDescriptor(CommentGroups.QuoteProjectionKey, scope, RuleValue.FromBoolean(false));
         yield return new RuleDescriptor("layout.concatSingleLine", scope, RuleValue.FromChoice("inherit"),
             choices: new[] { "inherit", "errorLogging", "always" });
         yield return new RuleDescriptor("layout.windowFunctionSingleLine", scope, RuleValue.FromBoolean(false));

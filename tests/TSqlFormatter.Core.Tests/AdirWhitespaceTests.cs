@@ -27,13 +27,13 @@ public sealed class AdirWhitespaceTests
     public void Comment_spacing_is_opt_in_and_checked_against_the_exact_expected_text()
     {
         const string input = "PRINT 1; --note  here  \r\n/* text  \r\n\tmore */\r\n";
-        var profile = Profile;
+        var profile = Profile.With(rules: Profile.Rules.With("layout.combineCommentGroups", RuleValue.FromBoolean(false)));
         const string key = "layout.normalizeCommentWhitespace";
         Assert.False(FormattingOptions.Default.Rules.Get(key).Boolean);
         Assert.True(profile.Rules.Get(key).Boolean);
         var disabled = profile.With(rules: profile.Rules.With(key, RuleValue.FromBoolean(false)));
         Assert.Contains("--note  here  \r\n/* text  \r\n\tmore */", Format(input, disabled));
-        var sql = Format(input);
+        var sql = Format(input, profile);
         Assert.Contains("-- note  here\r\n/* text\r\n    more */", sql);
         var parser = new ScriptDomSqlParser();
         SqlParseResult Parse(string s) => parser.Parse(s, SqlDialectVersion.Sql2019);

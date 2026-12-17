@@ -58,6 +58,19 @@ public static partial class SqlTokenSafety
         return true;
     }
 
+    internal static bool PreservesCommentGroupEdits(SqlParseResult before, SqlParseResult after,
+        FormattingOptions options, ISqlParser parser, CancellationToken cancellationToken, SqlTextSpan? allowedSpan)
+    {
+        if (!before.ParseSucceeded || !after.ParseSucceeded) return false;
+        var permitted = CommentGroups.Plan(before, options, parser, cancellationToken, allowedSpan);
+        return KeywordCasing.Apply(before.Source, permitted, cancellationToken) == after.Source
+            && ExecutableTokens(before).SequenceEqual(ExecutableTokens(after));
+
+        static IEnumerable<(TSqlTokenType, string)> ExecutableTokens(SqlParseResult parsed) => parsed.Tokens
+            .Where(t => Meaningful(t) && t.TokenType is not (TSqlTokenType.SingleLineComment or TSqlTokenType.MultilineComment))
+            .Select(t => (t.TokenType, t.Text));
+    }
+
     internal static bool PreservesScriptEnding(SqlParseResult before, SqlParseResult after)
     {
         if (!before.ParseSucceeded || !after.ParseSucceeded) return false;

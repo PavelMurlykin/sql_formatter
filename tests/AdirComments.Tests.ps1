@@ -28,9 +28,18 @@ $before = @(
     'dbo.protected_text.sql warning FM0255 24'
     'dbo.protected_text.sql warning CV0268 35'
 )
+$after = @(
+    'dbo.comment_examples.sql warning RD0240 17'
+    'dbo.comment_examples.sql warning RD0241 17'
+    'dbo.comment_examples.sql warning RD0242 24'
+    'dbo.mixed_name.sql warning RD0249 17'
+    'dbo.mixed_name.sql hint NM0854 18'
+    'dbo.protected_text.sql warning FM0255 24'
+    'dbo.protected_text.sql warning CV0268 35'
+)
 $rows = Get-Content -LiteralPath "$directory/files.json" -Raw | ConvertFrom-Json
 foreach ($side in 'before','after') {
-    $expected = if ($side -eq 'before') { $before } else { $before | Where-Object { $_ -notmatch ' FM0276 ' } }
+    $expected = if ($side -eq 'before') { $before } else { $after }
     $actual = foreach ($row in $rows) {
         foreach ($issue in $row.issues) {
             $entry = $issue.$side
@@ -40,4 +49,4 @@ foreach ($side in 'before','after') {
     $diff = Compare-Object $expected @($actual) -CaseSensitive
     if ($diff) { throw "Unexpected $side diagnostics. $($diff | Out-String)" }
 }
-'MERGE fixed. Seven intentional warnings and one contextual hint retained.'
+'FM0276 and CV0245 fixed. Six intentional warnings and one contextual hint retained.'

@@ -9,14 +9,18 @@ public sealed class EditorSqlFormatter
 {
     public FormatResult Format(string source, FormattingOptions options, SqlTextSpan? selection = null,
         CancellationToken cancellationToken = default)
+        => Format(source, options, selection, SqlDialectVersion.Auto, cancellationToken);
+
+    internal FormatResult Format(string source, FormattingOptions options, SqlTextSpan? selection,
+        SqlDialectVersion dialect, CancellationToken cancellationToken)
     {
         var formatter = new ScriptDomSqlFormatter();
         if (selection is null || selection.Value.Length == 0)
-            return formatter.Format(source, options, new FormatRequest(), cancellationToken);
+            return formatter.Format(source, options, new FormatRequest(dialect: dialect), cancellationToken);
         var span = selection.Value;
         if (span.EndOffset > source.Length) return Rejected(source, span);
         var parser = new ScriptDomSqlParser();
-        var original = parser.Parse(source, SqlDialectVersion.Auto, cancellationToken);
+        var original = parser.Parse(source, dialect, cancellationToken);
         if (original.Tokens.Any(t => t.TokenType != TSqlTokenType.WhiteSpace &&
             (t.Offset < span.StartOffset && span.StartOffset < t.Offset + t.Text.Length ||
              t.Offset < span.EndOffset && span.EndOffset < t.Offset + t.Text.Length))) return Rejected(source, span);
@@ -34,8 +38,9 @@ public sealed class EditorSqlFormatter
             if (skipped != null)
                 return new FormatResult(source, false, true, diagnostics: new[] { skipped });
         }
-        var scoped = options.With(general: new GeneralOptions(options.General.MaxLineWidth, options.General.LineEnding, false));
-        var isolated = formatter.Format(source.Substring(start, end - start), scoped, new FormatRequest(), cancellationToken);
+        var scoped = CommentGroups.Disable(options).With(general: new GeneralOptions(
+            options.General.MaxLineWidth, options.General.LineEnding, false));
+        var isolated = formatter.Format(source.Substring(start, end - start), scoped, new FormatRequest(dialect: dialect), cancellationToken);
         string replacement;
         if ((!original.ParseSucceeded || ContainsCompleteStatements(original, start, end, cancellationToken))
             && isolated.ParseSucceeded && !isolated.Diagnostics.Any(d => d.Severity == FormatterDiagnosticSeverity.Error)) replacement = isolated.Text;
@@ -52,10 +57,10 @@ public sealed class EditorSqlFormatter
                 fragmentOptions = fragmentOptions.With(rules: fragmentOptions.Rules.With("syntax.removeRedundantParentheses",
                     RuleValue.FromBoolean(false)));
             fragmentOptions = SyntaxConventions.Disable(fragmentOptions);
-            var formatted = formatter.Format(source, fragmentOptions, new FormatRequest(), cancellationToken);
+            var formatted = formatter.Format(source, fragmentOptions, new FormatRequest(dialect: dialect), cancellationToken);
             if (!formatted.ParseSucceeded || formatted.Diagnostics.Any(d => d.Severity == FormatterDiagnosticSeverity.Error)) return Rejected(source, span);
             var before = Significant(original).ToArray();
-            var after = Significant(parser.Parse(formatted.Text, SqlDialectVersion.Auto, cancellationToken)).ToArray();
+            var after = Significant(parser.Parse(formatted.Text, dialect, cancellationToken)).ToArray();
             if (before.Length != after.Length) return Rejected(source, span);
             int first = Array.FindIndex(before, t => t.Offset >= start);
             int last = Array.FindLastIndex(before, t => t.Offset + t.Text.Length <= end);
@@ -65,11 +70,14 @@ public sealed class EditorSqlFormatter
         string output = source.Substring(0, start) + replacement + source.Substring(end);
         // A mixed clause/statement selection can contain complete executable statements.
         // Apply syntax only within the copied fragment, after token-to-token layout mapping.
-        output = SqlSyntaxPolicy.ApplySafe(output, scoped, parser, SqlDialectVersion.Auto,
+        output = SqlSyntaxPolicy.ApplySafe(output, scoped, parser, dialect,
             cancellationToken, new SqlTextSpan(start, replacement.Length));
         replacement = output.Substring(start, output.Length - start - (source.Length - end));
-        var validated = parser.Parse(output, SqlDialectVersion.Auto, cancellationToken);
+        var validated = parser.Parse(output, dialect, cancellationToken);
         if (original.ParseSucceeded && (!validated.ParseSucceeded || !SqlTokenSafety.PreservesTokens(original, validated, options, cancellationToken, span))) return Rejected(source, span);
+        output = CommentGroups.Apply(output, options, parser, dialect, cancellationToken,
+            new SqlTextSpan(start, replacement.Length));
+        replacement = output.Substring(start, output.Length - start - (source.Length - end));
         bool changed = output != source;
         return new FormatResult(output, changed, true, changed ? new[] { new TextEdit(new SqlTextSpan(start, end - start), replacement) } : null);
     }
