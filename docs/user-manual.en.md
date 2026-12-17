@@ -1644,6 +1644,26 @@ after `AND`. The preview explains skips due to width, an ambiguous group of
 comments, a directive or an embedded `/*` or `*/` delimiter. SQL Prompt
 protected regions remain intact.
 
+#### Consecutive comments
+
+In a build from source, open **Global → Basics** and find
+`layout.combineCommentGroups` and `layout.quoteCommentedStarProjection`.
+The development ProfileA profile enables both. Profiles without these
+keys retain their previous behavior.
+
+The first setting combines three or more consecutive `--` comments into
+one block. When a block is already present, the formatter wraps each line
+comment in its own `/* … */` and keeps the existing block. A blank line can
+separate paragraphs in one group. Include the whole group when formatting
+a selection.
+
+The second setting works with the first. It wraps a recognized commented
+projection ending with an asterisk in backticks, for example
+``/* `, p.price, p.*` */``. ExternalAnalyzer accepts this spelling and the
+asterisk stays in the text. The preview explains skips due to directives,
+embedded delimiters and unsuitable content. The packages under `release/`
+will get these settings in the next delivery.
+
 #### ProfileA settings
 
 The bundled profile keeps a width of 160, four-space indentation, leading
