@@ -1786,8 +1786,10 @@ The `syntax.addSemicolons` option attaches a separator before `WITH` to
 the preceding statement and keeps a required separator before `THROW`.
 When comments appear on both sides of `;`, the separator stays between them.
 The formatter retains square brackets around `[catch]`, `[try]`, `[throw]` and
-names mixing Latin and Cyrillic letters. If RD0249 remains, check the declaration
-and references before renaming the identifier.
+names mixing Latin and Cyrillic letters. ExternalAnalyzer may report `RD0249`
+for such a name. Removing the brackets may replace it with `NM0259`,
+and double quotes may add `CV0736`. Formatting preserves the exact name,
+including lookalike letters from different alphabets.
 
 `code.if.breakAfterElseIf=never` keeps `ELSE IF` on one line and every branch in the
 chain at the original IF column. A genuinely nested IF in the body retains its indent.
