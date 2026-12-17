@@ -99,6 +99,42 @@ internal static class SqlWhitespace
                 text = Regex.Replace(text, @"(?<=\S) *\t[ \t]*\*/\z", " */");
             }
         }
-        return indent.UseTabs ? text : ExpandTabs(text, token.Column - 1, indent.Size);
+        if (!indent.UseTabs) text = ExpandTabs(text, token.Column - 1, indent.Size);
+        return token.TokenType == TSqlTokenType.MultilineComment ? BlockComment(text) : text;
+    }
+
+    private static string BlockComment(string text)
+    {
+        // Keep documentation, directives, empty separators and nested comments intact.
+        if (text.Length < 5 || text[2] is '*' or '!' or '#' or ':' || text.IndexOf("/*", 2, StringComparison.Ordinal) >= 0)
+            return text;
+        var body = text.Substring(2, text.Length - 4);
+        if (string.IsNullOrWhiteSpace(body)) return text;
+        var newline = body.Contains("\r\n") ? "\r\n" : body.Contains("\n") ? "\n" : "\r";
+        if (!body.Contains(newline)) return "/* " + body.Trim(' ', '\t') + " */";
+
+        // Both markers must use the same style. Only adjust whitespace at
+        // their boundaries, never split the text on an internal SQL token.
+        var first = body.Substring(0, body.IndexOf(newline, StringComparison.Ordinal));
+        var last = body.Substring(body.LastIndexOf(newline, StringComparison.Ordinal) + newline.Length);
+        bool open = string.IsNullOrWhiteSpace(first), close = string.IsNullOrWhiteSpace(last);
+        if (close && !open)
+            body = newline + last + body.TrimStart(' ', '\t');
+        else if (open && !close)
+            body = body.TrimEnd(' ', '\t') + newline;
+        else if (!open)
+            body = " " + body.Trim(' ', '\t') + " ";
+        // Standalone markers count as blank lines. Treat CRLF as a unit.
+        var lines = body.Split(new[] { newline }, StringSplitOptions.None);
+        var kept = new List<string>(lines.Length);
+        int blanks = 0;
+        foreach (var line in lines)
+        {
+            blanks = string.IsNullOrWhiteSpace(line) ? blanks + 1 : 0;
+            if (blanks <= 2) kept.Add(line);
+        }
+        if (blanks > 2) kept[kept.Count - 1] = lines[lines.Length - 1];
+        body = string.Join(newline, kept);
+        return "/*" + body + "*/";
     }
 }

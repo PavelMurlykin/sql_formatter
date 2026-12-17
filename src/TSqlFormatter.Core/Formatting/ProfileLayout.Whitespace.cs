@@ -28,7 +28,7 @@ internal static partial class ProfileLayout
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (token.TokenType is TSqlTokenType.WhiteSpace or TSqlTokenType.EndOfFile) continue;
-            var gap = NormalizeGap(offset, token.Offset);
+            var gap = previous == null ? "" : NormalizeGap(offset, token.Offset);
             var lastBreak = gap.LastIndexOfAny(LineBreaks);
             var startsLine = lastBreak >= 0 || previous is null;
             if (lastBreak >= 0)
@@ -36,8 +36,7 @@ internal static partial class ProfileLayout
                 line++;
                 column = 0;
                 closingLine = false;
-                if (previous?.TokenType == TSqlTokenType.Comma && token.TokenType is not
-                    (TSqlTokenType.SingleLineComment or TSqlTokenType.MultilineComment))
+                if (previous?.TokenType == TSqlTokenType.Comma)
                     output.Append(newline);
                 else
                     output.Append(gap, 0, lastBreak + 1);
