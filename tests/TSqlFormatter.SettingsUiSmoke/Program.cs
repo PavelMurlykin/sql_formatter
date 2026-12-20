@@ -47,6 +47,7 @@ internal static class Program
         var code = controls.OfType<RichTextBox>().Single(c => !c.ReadOnly); var result = controls.OfType<RichTextBox>().Single(c => c.ReadOnly);
         Button FormatButton() => Descendants(editor).OfType<Button>().Single(c => c.Text == (english ? "Format example" : "Форматировать пример"));
         Require(tabs.TabCount == 2 && tabs.TabPages[0].Text == (english ? "General" : "Общие"), "General tab must be first and localized");
+        VerifyGeneralLayout(window, tabs.TabPages[0], english, dark);
         if (english) Require(!controls.Any(c => c.Text.Any(ch => ch >= 'А' && ch <= 'я')), "Russian text leaked into English settings");
         Require(code.BackColor.GetBrightness() < 0.5f == dark, "SQL preview theme mismatch");
         tabs.SelectedIndex = 1;
@@ -179,7 +180,8 @@ internal static class Program
         Require(analysisEnabled.Text == (english ? "Enable analysis on command" : "Включить анализ по команде"), "Analysis controls not localized");
         int saves = 0; string? savedJson = null, savedFeatures = null;
         editor.SaveRequested += () => { saves++; savedJson = editor.Model.Export(); savedFeatures = editor.Features.Serialize(); };
-        Require(editor.Save(), "Save failed"); Require(saves == 1 && window.Visible, "Save must persist without closing");
+        Descendants(tabs.TabPages[0]).OfType<Button>().Single(c => c.Text == (english ? "Save" : "Сохранить")).PerformClick();
+        Require(saves == 1 && window.Visible, "Save must persist without closing");
         Require(editor.Profiles.Contains("UI smoke") && editor.Profiles.DefaultProfileId == "user:UI smoke", "Save must update the active named profile");
         Require(UserProfileStore.Deserialize(editor.Profiles.Serialize()).DefaultProfileId == "user:UI smoke", "Active profile not persisted");
         var restoredFeatures = EditorFeaturesSettings.Deserialize(savedFeatures);
@@ -225,6 +227,39 @@ internal static class Program
         VerifySafetyWindow(window, english, dark);
         VerifyQueryResultsWindows(window, english, dark);
         window.DialogResult = DialogResult.Cancel;
+    }
+    private static void VerifyGeneralLayout(Form window, TabPage generalTab, bool english, bool dark)
+    {
+        var scroll = Descendants(generalTab).OfType<Panel>().Single(c => c.AutoScroll);
+        var save = Descendants(generalTab).OfType<Button>().Single(c => c.Text == (english ? "Save" : "Сохранить"));
+        var add = Descendants(generalTab).OfType<Button>().Single(c => c.AccessibleName == "AddEnvironmentRule");
+        var remove = Descendants(generalTab).OfType<Button>().Single(c => c.AccessibleName == "RemoveEnvironmentRule");
+        var dialogButtons = Descendants(window).OfType<Button>().Where(c => c.Parent?.Parent == window).ToArray();
+        var originalSize = window.Size;
+        foreach (var size in new[] { originalSize, window.MinimumSize })
+        {
+            window.Size = size; Application.DoEvents();
+            scroll.AutoScrollPosition = Point.Empty; Application.DoEvents();
+            Require(FullyVisible(save), "General Save is clipped at the top of the scroll area");
+            var savePosition = save.PointToScreen(Point.Empty);
+            scroll.AutoScrollPosition = new Point(0, scroll.VerticalScroll.Maximum); Application.DoEvents();
+            Capture(window, english, dark, size == originalSize ? "general-bottom" : "general-bottom-minimum");
+            Require(FullyVisible(save) && save.PointToScreen(Point.Empty) == savePosition, "General Save moved or was clipped while scrolling");
+            Require(FullyVisible(add) && FullyVisible(remove), "Environment actions cannot be fully reached by scrolling");
+            Require(dialogButtons.Length == 2 && dialogButtons.All(FullyVisible), "Settings dialog actions are clipped");
+        }
+        window.Size = originalSize; scroll.AutoScrollPosition = Point.Empty; Application.DoEvents();
+    }
+    private static bool FullyVisible(Control control)
+    {
+        var bounds = control.RectangleToScreen(control.ClientRectangle);
+        for (Control? parent = control.Parent; parent != null; parent = parent.Parent)
+            if (!parent.RectangleToScreen(parent.ClientRectangle).Contains(bounds))
+            {
+                Console.WriteLine($"{control.Text}: {bounds} outside {parent.GetType().Name} {parent.RectangleToScreen(parent.ClientRectangle)}");
+                return false;
+            }
+        return control.Visible;
     }
     private static void VerifySafetyWindow(Form owner, bool english, bool dark)
     {

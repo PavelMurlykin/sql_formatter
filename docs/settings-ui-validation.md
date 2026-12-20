@@ -1,4 +1,22 @@
-# Current settings validation — 2026-11-13
+# Current settings validation — 2026-12-20
+
+The shared General tab now has an auto-sized content panel inside a separate
+scroll viewport. Save stays in a fixed footer, and the window's Save and close
+and Close buttons have an auto-sized action panel.
+
+All four RU/EN × light/dark standalone WinForms smoke scenarios passed. The
+layout regression checks the normal 1280 × 860 and minimum 1000 × 680 window
+sizes. It verifies the complete bounds of Save at both ends of the scroll range,
+its fixed position while scrolling, and the visibility of both environment
+rule buttons and both dialog actions. The test clicks the General Save button
+to verify the existing persistence and keep-open behavior. The English dark
+and Russian light minimum-size captures were visually inspected.
+
+Screenshots are in `artifacts/settings-ui/*-general-bottom*.png`. The test uses
+the shared controls in an isolated WinForms window. Installed IDE and display
+DPI checks for this revision remain pending.
+
+## Stage 11 validation — 2026-11-13
 
 Stage 11 release packages: VS **0.2.15** / SSMS **0.6.14**, **1728 tests**.
 All four RU/EN × light/dark UI variants pass: TSV header/text defaults and edits,

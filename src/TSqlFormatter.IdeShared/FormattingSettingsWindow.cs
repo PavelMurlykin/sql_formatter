@@ -13,7 +13,8 @@ internal sealed class FormattingSettingsWindow : Form
         Size = new Size(1280, 860);
         MinimumSize = new Size(1000, 680);
         ShowInTaskbar = false;
-        var buttons = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 46, FlowDirection = FlowDirection.RightToLeft, Padding = new Padding(8) };
+        var buttons = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            FlowDirection = FlowDirection.RightToLeft, WrapContents = false, Padding = new Padding(8) };
         var cancel = new Button { Text = SettingsAppearance.Text("Закрыть", "Close"), DialogResult = DialogResult.Cancel, AutoSize = true };
         var ok = new Button { Text = SettingsAppearance.Text("Сохранить и закрыть", "Save and close"), AutoSize = true };
         ok.Click += (_, _) => { if (editor.Save()) DialogResult = DialogResult.OK; };

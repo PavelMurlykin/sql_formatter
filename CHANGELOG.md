@@ -1,7 +1,25 @@
 ﻿# Changelog
 
-This repository has no published stable release. The entries below describe
-locally built preview packages; version numbers belong to separate adapters.
+The current local release is 1.0.0. The entries below describe locally built
+packages and earlier previews.
+
+## Settings window layout and documentation — 2026-12-20
+
+- General settings scroll within their own viewport. **Save** remains visible
+  below the settings, and the window's action buttons size to their labels.
+- Added layout regression checks for the normal and minimum window sizes in
+  Russian/English and light/dark, including scrolling to the environment rules
+  and saving through the actual button.
+- Reorganized the root README around installation, features, profiles, CLI,
+  building and testing, and project structure. Updated both user manuals.
+
+## ProfileA 1.0.0 local delivery — 2026-12-18
+
+- Consolidated the four IDE installers and the CLI at version 1.0.0.
+- Completed ProfileA comment normalization and nested REPLACE formatting, including
+  the explicit **Format Selected Protected Region** command.
+- Verified the DatasetA and DatasetB SQL corpora and the installed VS 2022 editor
+  in the documented test profile. See the [release validation](release/VALIDATION.md).
 
 ## Single-line logging and window functions — 2026-12-15
 

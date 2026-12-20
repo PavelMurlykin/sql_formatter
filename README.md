@@ -1,139 +1,209 @@
 # T-SQL Formatter
 
-An extensible T-SQL formatter under active development. The current Core exposes
-a ScriptDom-based parser, token helpers, a line map, a layout renderer, an
-AST-to-document builder, and programmatic formatting for supported SELECT/INSERT/UPDATE/DELETE/MERGE/OUTPUT/CTE/subquery/CASE/window/set-operator/FROM/JOIN
-queries. The CLI supports stdin or one file to stdout, recursive directories and
-multiple files with `--write`/`--check`, configuration discovery, and local
-`dotnet tool` packaging. Broader SQL coverage is planned in
-[`CODEX_DEVELOPMENT_PLAN.md`](CODEX_DEVELOPMENT_PLAN.md).
-The current development branch also provides static analysis (`--analyze` and IDE
-commands), SQL snippets, variable/alias rename, script navigation, SQL transformations,
-CRUD templates from CREATE TABLE, analysis settings and local save/close history
-with configurable retention. Stages 3 and 9 are complete in the
-[development roadmap](docs/development/ROADMAP.md); see the
-[installed-host evidence and limits](docs/development/stages-3-9-validation.md).
-The current installers include stage 10 (VS 1.0.0 / SSMS 1.0.0): per-user
-DEV/TEST/PROD matching rules and **Check Dangerous Commands**, with a colored
-context label and a separate PROD warning. See [stage 10 validation](docs/development/stage-10-validation.md).
-The installers in `release/` include completed stages 1–11, with analysis
-settings, close-time history and environment/safety checks. See [release validation](release/VALIDATION.md).
-Stage 11 is shipped in VS 1.0.0 / SSMS 1.0.0: clipboard
-TSV to IN/INSERT, explicit headers/text mode, profile-aware previews with one Undo,
-and numeric-cell statistics. See [stage 11 validation](docs/development/stage-11-validation.md).
-Stage 12 consolidates these features into the local 1.0.0 delivery; the
-[development roadmap](docs/development/ROADMAP.md) is complete. The packages are distributed locally.
-The extension provides **Format Document**, **Format Selected Protected Region**, **Analyze
-Document**, editor tools, **Restore Closed Script** and **Settings**.
-Formatting affects the selection, or the whole active `.sql` when no text is
-selected, and also appears in the editor context menu. Settings include named
-profiles, shortcut assignment, grouped rules and syntax-highlighted previews,
-with Russian/English labels and IDE theme colors. Separate installers target
-VS 2022/2026 and SSMS 20/22; see release validation for the exact automated
-checks and remaining installed-host validation gaps.
-The Release VSIX can be checked with `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Verify-Vsix.ps1`.
+T-SQL Formatter is a configurable Microsoft SQL Server formatting engine, editor
+extension for Visual Studio and SQL Server Management Studio (SSMS), and
+command-line tool for formatting and static analysis. All four IDE adapters and
+the CLI share the same ScriptDom-based engine. Formatting and analysis work
+locally without executing SQL or requiring a database connection.
 
-Current usage: [English manual](docs/user-manual.en.md) ·
-[Русское руководство](docs/user-manual.ru.md).
-Local packaging and support boundaries: [release-candidate guide](docs/release-candidate.md) ·
-[changelog](CHANGELOG.md).
+The current local release is **1.0.0**. The extension roadmap (stages 1–12) is
+complete.
 
-Installers and converted SQL Prompt / SQL Complete profiles are delivered in
-[`release/`](release/), as required by [AGENTS.md](AGENTS.md).
-Use the [installation guide](release/README.en.md) and
-[validation results](release/VALIDATION.md).
-The updated ProfileA uses a subquery threshold of 160, adds a final
-`GO` to complete SQL files and removes redundant parentheses in supported
-expressions. Update the extension or CLI first, then reimport the JSON and
-update any project `.tsqlformatter.json`. See the [ProfileA checks](docs/development/profile-a-linter-plan.ru.md).
+[Русское руководство](docs/user-manual.ru.md) · [English manual](docs/user-manual.en.md) ·
+[Changelog](CHANGELOG.md)
+
+## Installation
+
+Choose the package for your IDE. All extensions target .NET Framework 4.7.2
+and include the formatter dependencies.
+
+| Host | Supported versions | Installer |
+| --- | --- | --- |
+| Visual Studio 2022 | 17.14–17.x, x64 | [VS2022.vsix](release/TSqlFormatter.VS2022.vsix) |
+| Visual Studio 2026 | 18.x, x64 | [VS2026.vsix](release/TSqlFormatter.VS2026.vsix) |
+| SSMS 20 | 20.x, x86 | [SSMS20.vsix](release/TSqlFormatter.SSMS20.vsix) + [Install-SSMS20.ps1](release/Install-SSMS20.ps1) |
+| SSMS 22 | 22.x, x64 | [SSMS22.vsix](release/TSqlFormatter.SSMS22.vsix) |
+| CLI | .NET 10 Runtime | [TSqlFormatter.Tool.1.0.0.nupkg](release/TSqlFormatter.Tool.1.0.0.nupkg) |
+
+SSMS 20 uses the bundled PowerShell installer. SSMS 22 uses the VSIX Installer
+supplied with SSMS. Restart the IDE after installation. See the installation and
+upgrade guides in [English](release/README.en.md) and [Russian](release/README.ru.md).
+
+The packages are unsigned and distributed locally. Package SHA-256 values,
+automated verification and installed-host evidence are recorded in the
+[release manifest](release/release-manifest.json) and
+[validation report](release/VALIDATION.md).
+
+## Using the IDE extension
+
+1. Open a `.sql` document. In Visual Studio choose **Extensions → SQL Formatter**.
+   In SSMS, open the **SQL Formatter** menu.
+2. Choose **Settings…** and select or import a formatting profile. Use
+   **Save** or **Save and close** to apply it.
+3. Use **Format Document** to format the selection or the whole active document
+   when no text is selected. Formatting can be undone with one Undo.
+
+Formatting is also available in the SQL editor context menu.
+
+### Features
+
+| Area | Available functionality |
+| --- | --- |
+| Formatting | SELECT, JOIN/APPLY, CTE, subqueries, CASE, window functions, set operators, INSERT/UPDATE/DELETE/MERGE/OUTPUT, declarations, control flow, routines, tables, triggers and EXEC in supported forms |
+| Editor settings | Named profiles, custom shortcut, grouped rules with search, editable syntax-highlighted SQL preview, Russian/English interface and IDE theme colors |
+| Static analysis | TSQL001–TSQL005 findings, configurable rules/severities, source markers and navigation |
+| Editor tools | Snippets, variable/alias rename, script outline, go to declaration, SQL transformations with preview, CRUD generation from CREATE TABLE |
+| Local history | Snapshots on save and close (including unsaved text), configurable retention and restore to a new document |
+| Environments | DEV/TEST/PROD matching rules and **Check Dangerous Commands** for DROP, TRUNCATE and UPDATE/DELETE without WHERE |
+| Query results | Clipboard TSV conversion to IN or INSERT with preview, explicit headers/text mode, and numeric-cell statistics |
+
+See the user manuals for each command's supported input, options and limits.
+
+### Settings
+
+The **General** tab contains the formatting shortcut, active profile,
+import/export, static analysis, local history and environment rules.
+**Formatting** contains four rule groups, twelve pages, a search box and
+side-by-side SQL preview. **Save** stays visible below the scrollable General
+settings and above the Formatting rules. It applies the draft while keeping
+the window open. **Save and close** also closes it. **Close** discards changes
+made since the last save.
+
+Visual Studio also provides optional format-on-save under **Tools → Options →
+T-SQL Formatter → General**. It is off by default.
+
+## Formatting profiles and configuration
+
+The IDE provides built-in formatting styles. The CLI provides `Default`,
+`Compact` and `Expanded`. Customize an IDE profile in the Formatting tab or
+import a native JSON v1/v2 file through
+**Settings… → General → Import profile…**, then save and select it.
+
+Optional rules control line width, indentation, casing, list layout, compact
+subqueries, syntax normalization, single-line functions, comment normalization
+and nested REPLACE. The **Format Selected Protected Region** command previews
+eligible protected RETURN regions.
+
+For shared project settings, export a profile as `.tsqlformatter.json` beside
+your SQL files or in a parent project directory. Effective formatting options
+are resolved in this order, with later sources taking precedence by field.
+
+1. IDE active profile or CLI built-in profile (`Default` by default).
+2. Supported `.editorconfig` properties.
+3. Nearest `.tsqlformatter.json`.
+
+Stdin uses the selected CLI built-in profile. The file lookup and all options
+are documented in the [user manual](docs/user-manual.en.md#json-configuration).
+
+## Command-line interface
+
+Install the local .NET tool from the repository root using the .NET SDK.
+Running the tool requires the .NET 10 Runtime.
+
+```powershell
+dotnet tool install TSqlFormatter.Tool --tool-path artifacts/tool-bin --source release --version 1.0.0
+./artifacts/tool-bin/tsqlformat.exe query.sql --check
+```
+
+### Commands
+
+The examples below use `tsqlformat` from the tool directory or `PATH`.
+
+```powershell
+# Format one file to stdout
+tsqlformat query.sql
+# Format stdin to stdout
+'select Id from dbo.Items' | tsqlformat -
+# Write formatted SQL to files
+tsqlformat query.sql --write
+# Check a directory recursively
+tsqlformat ./sql --check
+# Analyze without changing files
+tsqlformat ./sql --analyze
+# Select a built-in profile and exclude a subtree
+tsqlformat ./sql --check --profile Compact --exclude generated
+```
+
+| Exit code | Meaning |
+| --- | --- |
+| `0` | Success, no formatting required in `--check`, or no findings in `--analyze` |
+| `1` | Formatting required (`--check`) or findings reported (`--analyze`) |
+| `2` | SQL, configuration, file or argument error |
+
+Optional [GitHub Actions, Azure Pipelines and pre-commit examples](examples/ci/)
+show how to integrate `--check` with a SQL repository. Set the SQL path for the
+target project before enabling a check.
+
+## Building and testing
+
+### Requirements
+
+- .NET 10 SDK (version 10.0.100 or a newer 10.0 feature band, per `global.json`).
+- Windows and Visual Studio 2026 with the Visual Studio extension development
+  component for the full solution and VSIX builds.
+- Core and CLI can be built and tested independently on Windows or Linux.
+
+### Build
+
+```powershell
+dotnet restore TSqlFormatter.sln
+dotnet build TSqlFormatter.sln -c Release --no-restore
+```
+
+For the CLI alone, build `src/TSqlFormatter.Cli/TSqlFormatter.Cli.csproj`.
+
+### Tests
+
+```powershell
+dotnet test TSqlFormatter.sln -c Release --no-build --no-restore
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Verify-SettingsUi.ps1
+```
+
+The suite covers Core, configuration, real CLI processes, valid and malformed
+SQL corpora, golden formatting cases and seeded property/fuzz checks. The
+standalone Windows settings smoke exercises both tabs, profiles, preview,
+editor feature settings, and dialog layout in Russian/English and light/dark.
+The [GitHub Actions workflow](.github/workflows/ci.yml) runs Core/CLI and golden
+tests on Linux and Windows, CLI packaging smoke, and Windows VSIX/settings
+verification.
+
+### Local release
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Build-Release.ps1
 ```
 
-This builds and checks four VSIX packages, all three profiles, the settings UI,
-and the locally packaged CLI. Rerunning refreshes the same release directory.
+This builds the solution, runs tests, verifies all four VSIX packages, checks
+native JSON configuration and the shared settings UI, and packages and checks the CLI.
+Deliverables and checksums are saved to `release/`, with build outputs and test
+logs under `artifacts/`, `bin/` and `obj/`. See the
+[release validation](release/VALIDATION.md) for results by host and package.
 
-## Prerequisites
+## Project structure
 
-- .NET 10 SDK (the repository accepts newer 10.0 feature bands)
-- For the VSIX project and the full solution build: Windows and Visual Studio 2026 with the Visual Studio extension development component
+| Directory | Purpose |
+| --- | --- |
+| [`src/TSqlFormatter.Core`](src/TSqlFormatter.Core/) | ScriptDom parser, token/layout engine, analysis and editor-independent SQL tools (`netstandard2.0`) |
+| [`src/TSqlFormatter.Configuration`](src/TSqlFormatter.Configuration/) | JSON settings, profiles and file configuration discovery (`netstandard2.0`) |
+| [`src/TSqlFormatter.Cli`](src/TSqlFormatter.Cli/) | Command-line tool (`net10.0`) |
+| [`src/TSqlFormatter.IdeShared`](src/TSqlFormatter.IdeShared/) | Shared Windows editor UI and commands |
+| [`src/TSqlFormatter.VisualStudio2022`](src/TSqlFormatter.VisualStudio2022/) / [`src/TSqlFormatter.VisualStudio`](src/TSqlFormatter.VisualStudio/) | VS 2022 and VS 2026 (`net472`) |
+| [`src/TSqlFormatter.Ssms20`](src/TSqlFormatter.Ssms20/) / [`src/TSqlFormatter.Ssms`](src/TSqlFormatter.Ssms/) | SSMS 20 (x86) and SSMS 22 (x64), `net472` |
+| [`tests/`](tests/) | Core, CLI, golden, settings UI, installer and package verification |
+| [`benchmarks/`](benchmarks/) | Renderer benchmarks and SQL/workflow validation |
+| [`examples/`](examples/) | Native profiles and CI examples |
+| [`release/`](release/) | Local installers, CLI package, profiles, instructions and validation results |
 
-## Build
+`Directory.Build.props` and `.editorconfig` define the C# build/style baseline.
+Dependency versions are pinned in `Directory.Packages.props`.
 
-```powershell
-dotnet restore TSqlFormatter.sln
-dotnet build TSqlFormatter.sln --no-restore
-```
+## Further documentation
 
-## CLI
+- [Architecture decisions](docs/adr/) and [technical design (Russian)](docs/development/technical.ru.md)
+- [Extension development roadmap](docs/development/ROADMAP.md)
+- [Settings UI validation](docs/settings-ui-validation.md) and [release candidate guide](docs/release-candidate.md)
+- [Large-procedure performance baseline](docs/performance/large-procedure-baseline.md) and [editor workflow validation](docs/performance/editor-workflow-validation.md)
 
-```powershell
-dotnet run --project src/TSqlFormatter.Cli/TSqlFormatter.Cli.csproj --no-restore -- query.sql
-dotnet run --project src/TSqlFormatter.Cli/TSqlFormatter.Cli.csproj --no-restore -- query.sql --write
-dotnet run --project src/TSqlFormatter.Cli/TSqlFormatter.Cli.csproj --no-restore -- query.sql --check
-dotnet run --project src/TSqlFormatter.Cli/TSqlFormatter.Cli.csproj --no-restore -- ./sql --check
-```
+## License
 
-`--check` returns 0 for an already formatted file, 1 when formatting is needed,
-or 2 on an error. See the manuals for stdin and `.tsqlformatter.json` behavior.
-
-To build and install the CLI tool from this repository:
-
-```powershell
-dotnet pack src/TSqlFormatter.Cli/TSqlFormatter.Cli.csproj -c Release -o release
-dotnet tool install TSqlFormatter.Tool --tool-path artifacts/tool-bin --source release --version 1.0.0
-.\artifacts\tool-bin\tsqlformat.exe query.sql --check
-```
-
-The package is not published. The active [GitHub Actions workflow](.github/workflows/ci.yml)
-builds and tests Core/CLI on Linux and Windows, verifies the VSIX package on Windows,
-and smoke-tests the locally packed CLI tool. It does not check a user SQL directory.
-Optional GitHub Actions, Azure Pipelines, and pre-commit examples are under
-[`examples/ci`](examples/ci/); set their SQL directory before enabling them.
-
-## Test
-
-```powershell
-dotnet test TSqlFormatter.sln
-```
-
-The shared C# baseline is defined in `Directory.Build.props` and `.editorconfig`:
-nullable reference types and implicit usings are enabled, and warnings in project
-code fail the build.
-
-Package versions, including `Microsoft.SqlServer.TransactSql.ScriptDom`, are
-pinned in `Directory.Packages.props`.
-
-The test suite includes real CLI-process integration checks for stdout, exit codes,
-file writing, and configuration discovery, plus seeded property/fuzz checks for
-formatting and configuration parsing. The representative `ValidCorpus` and malformed
-`CrashCorpus` cases run with the normal suite. Add minimal crash reproducers to
-`tests/TSqlFormatter.Core.Tests/CrashCorpus/`.
-The [large-procedure baseline](docs/performance/large-procedure-baseline.md) is a
-separate reproducible, non-gating smoke measurement.
-See the architecture decision records in `docs/adr/`.
-
-## Projects
-
-- `src/TSqlFormatter.Core` — parser, token helpers, line map, and layout engine (`netstandard2.0`).
-- `src/TSqlFormatter.Configuration` — JSON settings, profiles, and discovery (`netstandard2.0`).
-- `src/TSqlFormatter.Cli` — command-line formatter (`net10.0`; .NET 10 runtime required).
-- `src/TSqlFormatter.VisualStudio2022` / `src/TSqlFormatter.VisualStudio` — VS 2022 17.14 / VS 2026 18.x adapters (`net472`).
-- `src/TSqlFormatter.Ssms20` / `src/TSqlFormatter.Ssms` — SSMS 20 x86 / SSMS 22 x64 adapters (`net472`).
-- `tests/TSqlFormatter.Core.Tests` — Core, configuration, and CLI tests (`net10.0`).
-- `tests/TSqlFormatter.GoldenTests` — golden formatting tests (`net10.0`).
-- `benchmarks/TSqlFormatter.Benchmarks` — renderer microbenchmarks (`net10.0`).
-
-Further formatting rules and CLI options are planned for later roadmap tasks. See
-the manuals for the supported subset.
-
-SQL Complete working profiles ProfileB and ProfileC are available as
-native import JSON for VSIX 0.2.8 / SSMS 0.6.7. Their source mapping, explicit numeric-mode
-approximations and audit against both ReferenceDatabaseSuite database projects are described in
-[the working-profile report](docs/sql-complete-working-profiles.md).
-The current release includes these profiles and ProfileA in `release/`, with
-Visual Studio packages 1.0.0 and SSMS packages 1.0.0.
-The bundled `ProfileA.json` keeps error-logging `CONCAT` calls and window
-functions on one line when safe. After upgrading, reimport the JSON to update a
-saved profile. Review local overrides before replacing it.
+Released under the [MIT License](LICENSE).

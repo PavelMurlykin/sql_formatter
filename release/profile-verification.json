@@ -1,5 +1,5 @@
 {
-  "date": "2026-12-18",
+  "date": "2026-12-20",
   "scope": "Extracted-installer libraries: analysis/history, environment/safety and TSV/IN/INSERT/statistics; profile reimport, editor/store round trip, ProfileA comment rules and protected REPLACE preview, formatting including 12 ProfileA single-line fixtures, permitted casing/syntax edits, idempotence, identical outputs. Separate from installed-IDE UI validation.",
   "profiles": [
     {
@@ -19,7 +19,7 @@
     {
       "host": "VS2022",
       "file": "TSqlFormatter.VS2022.vsix",
-      "sha256": "98f7b069f9b313f83c633bcaa77d48b6a3d8c7e20b165270ba0307fdfdbeab9c",
+      "sha256": "793d42451be6ff48478f7e7b91d11e09e19c928dba0cbe1be7212732c3802832",
       "cases": 69,
       "architecture": "x64",
       "result": "passed",
@@ -38,7 +38,7 @@
     {
       "host": "VS2026",
       "file": "TSqlFormatter.VS2026.vsix",
-      "sha256": "969857c5358d83748a6b8125e42f3313d764f10840c9cb5039b52d0b8bd00f6c",
+      "sha256": "92924034ba91c1de38580832eac653b24574a58e62162ef7c2f6165d36dda5ff",
       "cases": 69,
       "architecture": "x64",
       "result": "passed",
@@ -57,7 +57,7 @@
     {
       "host": "SSMS20",
       "file": "TSqlFormatter.SSMS20.vsix",
-      "sha256": "9062d7acdd5c1a4fdc8be6ffd2ef9e0d3c526d0420e7c9558a23c9e37b2b65dd",
+      "sha256": "7fbbe2afbb14328e7c35e05326e95e136e839db5771484274b78c56ad5fc122f",
       "cases": 69,
       "architecture": "x86",
       "result": "passed",
@@ -76,7 +76,7 @@
     {
       "host": "SSMS22",
       "file": "TSqlFormatter.SSMS22.vsix",
-      "sha256": "0ebcc304afe0a488beb99a603af9871f84888267775f593bf64ea8ec2b0e56cd",
+      "sha256": "1b1f40d080a6acaf1d84a7bb02b8f84a23690e646a62d19435951a83597f7cf9",
       "cases": 69,
       "architecture": "x64",
       "result": "passed",

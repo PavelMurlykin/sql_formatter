@@ -4,7 +4,7 @@
 
 T-SQL parsing, token navigation, comment classification, offset-to-line mapping, layout document construction and rendering, keyword casing, and formatting for supported `SELECT`, `INSERT`, `UPDATE`, `DELETE`, and `MERGE` forms are available through `TSqlFormatter.Core`, including CTEs, subqueries, `CASE`, window functions, `FROM`, `JOIN`, `APPLY`, and simple control-flow and stored-code forms. JSON settings, named profiles, and a limited `.editorconfig` subset are available through `TSqlFormatter.Configuration`. The CLI formats SQL from stdin or one file to stdout; multiple files and directories support `--write` and `--check` with configuration discovery for each file. The CLI can be built and installed as a local `dotnet tool`. The VSIX formats selected text or the entire active `.sql` document and loads file configuration. Separate SSMS 20 and 22 VSIX packages format the active `.sql` document.
 
-The repository now includes a verifiable requirements inventory for two user-supplied SQL Complete profiles and T-SQL examples for 20 categories. All 969 applicable ledger paths have native settings; 8 OptionHints paths were declared not applicable. This is capability coverage with documented safe-layout limitations, not byte-for-byte SQL Complete output. XML profiles are not imported. The available user settings are listed below under “JSON configuration.”
+Formatting settings can be edited in the IDE, exchanged as native JSON, or shared through project configuration. The available options and formatting limits are described in the JSON configuration and statement-specific sections below.
 
 ### Control flow and stored code
 
@@ -55,9 +55,9 @@ by the old installer inside the IDE directory, where the shell could load an old
 Use `-BackupDirectory` to choose another directory outside the IDE.
 The fixed installer is included in this release; replace older copies of the script.
 
-`release/` also includes `ProfileA.json` (SQL Prompt), `ProfileB.json` and `ProfileC.json` (SQL Complete). Import each using **Settings… → General → Import profile…**, then **Save** under its own name. The nearest `.tsqlformatter.json` retains precedence; profile conversion limitations are described below.
+Choose a built-in formatting style or import your own native JSON using **Settings… → General → Import profile…**, then click **Save**. The nearest `.tsqlformatter.json` retains precedence.
 
-To reproducibly build all four extensions and the CLI and verify profiles, run `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Build-Release.ps1` from the repository root. The previous `Build-ReleaseCandidate.ps1` name invokes the same process. If NuGet is unavailable, pass a local cache through `-RestoreSource`. Rerunning updates the files in `release/`; the project rule forbids another delivery directory. Temporary files and logs stay in `artifacts/`. The script does not publish anything. SHA-256 values are in `release-manifest.json`, automated checks of all three profiles are in `profile-verification.json`, and installed-IDE checks are recorded separately in [release validation](../release/VALIDATION.md). No stable published release is available yet.
+To reproducibly build and verify all four extensions and the CLI, run `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Build-Release.ps1` from the repository root. The previous `Build-ReleaseCandidate.ps1` name invokes the same process. If NuGet is unavailable, pass a local cache through `-RestoreSource`. Rerunning updates the files in `release/`. Temporary files and logs stay in `artifacts/`. SHA-256 values are in `release-manifest.json`. [Release validation](../release/VALIDATION.md) records automated package checks and installed-IDE results.
 
 ## VS and SSMS: formatting a document
 
@@ -321,7 +321,7 @@ Open **Formatting → Global → Basics → Single-line functions** or search fo
 }
 ```
 
-Inside `CATCH`, a `CONCAT` call containing `ERROR_MESSAGE()` can exceed the configured line width. The bundled `ProfileA` profile formats a long assignment as follows.
+Inside `CATCH`, a `CONCAT` call containing `ERROR_MESSAGE()` can exceed the configured line width when `layout.concatSingleLine` is set to `errorLogging`. A long assignment can be formatted as follows.
 
 ```sql
 SET @message =
@@ -330,7 +330,7 @@ SET @message =
 
 The rule also applies to a call nested in an `IIF` branch. General settings still control line breaks in the surrounding `IIF` and assignment. The error number can come from a variable. The rule excludes `CONCAT_WS` and schema-qualified calls.
 
-The formatter skips compaction if the call contains a comment or a multiline literal. A comment after the call is fine. When formatting a selection, include the entire call. The `ProfileA` profile respects `SQL Prompt formatting off/on` regions. The formatter leaves the directives in place.
+The formatter skips compaction if the call contains a comment or a multiline literal. A comment after the call is fine. When formatting a selection, include the entire call. The formatter preserves regions protected by `SQL Prompt formatting off/on` directives.
 
 **Window functions.** Enable **Keep window functions on one line (OVER)** or set `"layout.windowFunctionSingleLine": true` in `rules`. The formatter and preview keep the entire call including `OVER (...)` on one line, even when it exceeds the line width or the threshold for parentheses.
 
@@ -343,71 +343,34 @@ FROM dbo.ledger_entry AS le;
 
 This rule applies in the `SELECT` list and the outer `ORDER BY`, including queries with `TOP (1) WITH TIES`. Sort directions and `ROWS` or `RANGE` frames are preserved. General settings still control indentation, list commas and aliases. To format a selection, include the entire call from the function name through the closing parenthesis of `OVER`. The same safeguards for comments, literals and protected regions apply as for `CONCAT`.
 
-Import `release/ProfileA.json`. It enables both rules as shown above. Other functions still use `layout.functionArguments = ifLong`, and the line width stays at 160.
-
 Older profiles without these keys use general settings. If the project’s `.tsqlformatter.json` specifies only one key, the other preference is inherited from the active profile. Before importing a profile with the new keys into an older version of the application, remove them from a copy of the JSON file.
 
 ### Saving and exchanging profiles
 
 Both selectors list built-in styles and user profiles. Selecting one loads it into the draft and synchronizes both tabs. **Active profile name** saves changes under a name of 1–100 characters. Editing a user profile updates it; editing a built-in style saves a user copy. Another existing name requires replacement confirmation; names are case-insensitive. Switching profiles retains the previous profile's edits in the window draft.
 
-**Save** persists settings, profiles, active selection and shortcut without closing. **Save and close** also closes the window. **Close**, the window close button or Esc discards changes made since the last save. The compatible **All settings** page in classic IDE options contains the same editor and supports OK/Apply.
+**Save** stays visible below the scrollable **General** settings and at the top of **Formatting**. It persists settings, profiles, active selection and shortcut without closing. **Save and close** also closes the window. **Close**, the window close button or Esc discards changes made since the last save. The compatible **All settings** page in classic IDE options contains the same editor and supports OK/Apply.
 
-**Import profile…** accepts native JSON v1/v2 up to 1 MiB, including all rules/alignment, and suggests the file name as the profile name. Click **Save** after each import. **Export profile…** writes the current JSON snapshot immediately, prompting before overwriting; closing the window does not undo that file. SQL Complete/SQL Prompt XML/style files are not imported directly. User profiles are stored in per-user IDE settings; export `.tsqlformatter.json` beside SQL for the CLI. User profile names are not `--profile` IDs.
+**Import profile…** accepts native JSON v1/v2 up to 1 MiB, including all rules/alignment, and suggests the file name as the profile name. Click **Save** after each import. **Export profile…** writes the current JSON snapshot immediately, prompting before overwriting; closing the window does not undo that file. User profiles are stored in per-user IDE settings; export `.tsqlformatter.json` beside SQL for the CLI. User profile names are not `--profile` IDs.
 
 This interface ships in VS **1.0.0** and SSMS **1.0.0** packages. Shared WinForms editor scenarios cover Russian/English and light/dark themes; this is separate from installed Visual Studio validation. See [UI validation](settings-ui-validation.md).
 
-## ProfileB and ProfileC working profiles from SQL Complete
-
-`examples/profiles/ProfileB.json` and `examples/profiles/ProfileC.json`
-are additional JSON v2 profiles based on the two saved SQL Complete XML exports. Install
-Visual Studio VSIX **0.2.8** or SSMS VSIX **0.6.7**, restart the editor, and open
-**SQL Formatter → Settings… → General → Import profile…**. Import a file, save it under its name,
-optionally choose **Save**, and confirm OK. Save each profile separately:
-importing the second file changes the current draft. The nearest project configuration
-takes precedence. For CLI use, put the same JSON in `.tsqlformatter.json`; user profile
-names are not `--profile` IDs.
-
-Each profile includes 573 rules. Both exported XML files select trailing commas;
-ProfileB uses vertical SELECT columns; ProfileC uses automatic list layout. Identifiers, variables and aliases retain casing; keywords, built-in functions
-and types use uppercase. When quoted-identifier casing is enabled, a built-in `[int]`
-can become `[INT]`; user object and user-defined type names retain casing. Both profiles
-select width 120, four spaces, CRLF and a final newline. Width and global indent size
-are absent from the XML: these starting values can be changed for your project.
-
-Numeric list modes, condition wrapping modes and XML Style use explicitly stated native
-approximations. Identical SQL Complete output is not claimed. The
-[mapping](../examples/profiles/sql-complete-working-mapping.tsv) records each source field,
-chosen rule and confirmation status. The eight previously agreed OptionHints exclusions
-remain. Generic XML import is not added. Existing ReadableVertical and CompactQueries
-remain separate native styles.
+### Indentation units and formatting safety
 
 `relativeSpaces` and `absoluteSpaces` measure `offset` in spaces, from the anchor line's
-indentation and the left margin respectively. 5 means five spaces regardless of
-`indent.size`; negative offsets reduce indentation to a minimum of zero. Legacy
-`relative`/`absolute`/`anchor` measure offsets in indent levels. Other fields
-(enabled/onNewLineOnly/transparent) retain their meaning. For example:
-`{"enabled":true,"offset":5,"onNewLineOnly":true,"style":"relativeSpaces","transparent":false}`.
+indentation and the left margin respectively. A value of 5 means five spaces regardless of
+`indent.size`. Negative offsets reduce indentation to a minimum of zero.
+`relative`, `absolute` and `anchor` measure offsets in indent levels. The other fields
+(`enabled`, `onNewLineOnly`, `transparent`) retain their meaning. For example.
 
-For profiles using space offsets or enabled syntax rules, the engine normalizes interacting nested rules to a
-stable result, with a limit of eight passes. If layout fails to stabilize or tokens
-change beyond the permitted casing and syntax edits, it preserves the original SQL with warning
-TSF3006/TSF3007. Multiline literal text stays intact. These cases
-are counted separately from style matches. The [report](sql-complete-working-profiles.md)
-includes the DatasetC and DatasetD comparison and reproduction commands. External SQL
-is never modified or executed. Exports and projects may reflect different settings versions.
+```json
+{"enabled":true,"offset":5,"onNewLineOnly":true,"style":"relativeSpaces","transparent":false}
+```
 
-## Native alternatives to SQL Complete profiles (SC-26)
-
-`examples/profiles/` provides two original ready-to-use v2 JSON styles: `ReadableVertical.json` (width 100, vertical lists, supported alignment and module boundaries) and `CompactQueries.json` (width 120, compact lists and margin-fitting queries). The latter does not flatten all procedural code. Import a file through Settings… → General → Import profile… and save a named profile; for CLI use it as `.tsqlformatter.json` next to SQL after backing up any existing configuration. These are settings files, not new `--profile` IDs.
-
-They are **not ProfileB/ProfileC conversions** or promises of identical output. Numeric XML modes/Style lack verified control output: the plan's native-alternative fallback is used instead of guessing. `sql-complete-correspondence.tsv` includes all 977 paths/577 groups, exact original values of both profiles, native counterparts, both alternatives' effective values, decision, test and semantics. All 969 applicable fields remain available for manual selection in the editor; only the 8 previously agreed OptionHints paths are excluded. An indent object in the report does not decode numeric XML Style. Original XML is not published.
-
-To verify reproducibility from the repository root, run `pwsh -NoProfile -File scripts/Export-NativeProfileAlternatives.ps1` (PowerShell 7, restored dependencies). Without switches it changes no files; `-Write` regenerates only the three alternative artifacts. It leaves the snapshot/ledger untouched, does not read XML or execute SQL. Both presets are tested over 20 categories with reparsing, token and idempotence checks, plus 82 golden cases in SC-27. These are selected overrides: unspecified boundaries and indents inherit defaults, so complex MERGE tails, cursor queries or module bodies can retain their source layout. The complete set of individual controls remains available.
-
-## Coverage validation (SC-27)
-
-The [final audit](sql-complete-parity-audit.md) records the 577-group/977-path check, 82 golden cases for the two native alternatives, time/allocated-memory results and the limitations matrix. All 1143 Core tests and 145 golden tests pass; SC-27 is complete with narrow manual checks on the stated IDE versions, without claiming identical SQL Complete output or support for every SSMS 22.x build. Check the golden corpus with `pwsh -NoProfile -File scripts/Export-ParityGoldenCorpus.ps1`; without `-Write` it changes no files. Regenerating the baseline requires reviewing differences, not treating regeneration itself as correctness evidence.
+With space offsets or enabled syntax rules, the engine normalizes interacting nested rules
+until the layout stabilizes, with a limit of eight passes. If the result fails to stabilize
+or tokens change beyond permitted casing and syntax edits, the formatter preserves the original
+SQL with warning TSF3006 or TSF3007. Multiline literal text stays intact.
 
 ## CLI: stdin, files, and directories
 
@@ -561,9 +524,9 @@ For subqueries in JSON v2, `subquery.useSelectFormatting` defaults to `true`: ne
 {"version":2,"rules":{"subquery.useSelectFormatting":false,"subquery.list.stackColumns":"on","subquery.list.stackMode":"onePerLine","subquery.breakAfterOpen":"always"}}
 ```
 
-Five `subquery.singleLine.*` groups cover `allAnySomeExists`, `cteQueries`, `fromList`, `inOperator`, and `other`. Each has Boolean `any` and `whenFitsMargin`, plus threshold objects `maxWords` and `maxCharacters` such as `{"enabled":true,"value":10}`. One satisfied condition is enough: `any` compacts regardless of the right margin; `whenFitsMargin` requires the line to fit `general.maxLineLength`; thresholds require the word/character count to be **less than** the given value. For example, `{"version":2,"rules":{"subquery.useSelectFormatting":false,"subquery.singleLine.inOperator.whenFitsMargin":true}}`. A subquery with comments is not flattened. By default a newline in a literal or quoted identifier prevents formatting of the script. The ProfileA section explains when code around a literal can be formatted. Changed SQL is reparsed and checked for the same token sequence. Body indent currently applies to space indentation, not tabs.
+Five `subquery.singleLine.*` groups cover `allAnySomeExists`, `cteQueries`, `fromList`, `inOperator`, and `other`. Each has Boolean `any` and `whenFitsMargin`, plus threshold objects `maxWords` and `maxCharacters` such as `{"enabled":true,"value":10}`. One satisfied condition is enough: `any` compacts regardless of the right margin; `whenFitsMargin` requires the line to fit `general.maxLineLength`; thresholds require the word/character count to be **less than** the given value. For example, `{"version":2,"rules":{"subquery.useSelectFormatting":false,"subquery.singleLine.inOperator.whenFitsMargin":true}}`. A subquery with comments is not flattened. By default a newline in a literal or quoted identifier prevents formatting of the script. [Layout and syntax normalization](#layout-and-syntax-normalization) explains when code around a literal can be formatted. Changed SQL is reparsed and checked for the same token sequence. Body indent currently applies to space indentation, not tabs.
 
-For a nested query with `subquery.useSelectFormatting:false`, independent groups are available: `subquery.from.*`, `subquery.join.*`, `subquery.where.*`, `subquery.groupBy.*`, `subquery.having.*`, `subquery.orderBy.*`, `subquery.cte.*`, and `subquery.for.*`. Names after the prefix match the `select.*` rules described above: separate `breakBefore`/`breakAfter`, local indents, list stacking, and `AND`/`OR` wrapping. For example, `{"version":2,"rules":{"subquery.useSelectFormatting":false,"subquery.where.breakAfter":"always","subquery.from.stackList":"on","subquery.from.stackMode":"onePerLine"}}`. CTE rules affect its header and column list, while `subquery.for.*` affects valid `FOR XML` in a scalar subquery. `ORDER BY` in a derived subquery needs a valid context such as `TOP`; `OPTION (...)` inside a scalar/derived subquery or CTE definition is not valid T-SQL, by the agreed decision, the eight matching SQL Complete parameters are classified as not applicable to T-SQL, so `subquery.option.*` is not offered. If a nested query body contains a comment, structural layout of that body is conservatively skipped and the original comment is retained.
+For a nested query with `subquery.useSelectFormatting:false`, independent groups are available: `subquery.from.*`, `subquery.join.*`, `subquery.where.*`, `subquery.groupBy.*`, `subquery.having.*`, `subquery.orderBy.*`, `subquery.cte.*`, and `subquery.for.*`. Names after the prefix match the `select.*` rules described above: separate `breakBefore`/`breakAfter`, local indents, list stacking, and `AND`/`OR` wrapping. For example, `{"version":2,"rules":{"subquery.useSelectFormatting":false,"subquery.where.breakAfter":"always","subquery.from.stackList":"on","subquery.from.stackMode":"onePerLine"}}`. CTE rules affect its header and column list, while `subquery.for.*` affects valid `FOR XML` in a scalar subquery. `ORDER BY` in a derived subquery needs a valid context such as `TOP`; `OPTION (...)` inside a scalar/derived subquery or CTE definition is not valid T-SQL. The `subquery.option.*` group is therefore unavailable. If a nested query body contains a comment, structural layout of that body is conservatively skipped and the original comment is retained.
 
 ```csharp
 using System.IO;
@@ -912,7 +875,7 @@ In JSON v2, `case.*` controls boundaries through `breakBeforeCase`, `breakBefore
 {"version":2,"rules":{"case.breakAfterThenElse":"always","case.wrapCondition":"and","case.codeIndent":{"enabled":true,"offset":1,"onNewLineOnly":true,"style":"relative","transparent":false}}}
 ```
 
-Condition and result text, as well as comments, is preserved. A comment between `CASE` parts can prevent structural layout; the new rules only change safe whitespace gaps at recognized tokens and never cross a comment. Output is reparsed and compared by token sequence. Numeric modes from the source XML are neither imported nor treated as JSON values.
+Condition and result text, as well as comments, is preserved. A comment between `CASE` parts can prevent structural layout; the new rules only change safe whitespace gaps at recognized tokens and never cross a comment. Output is reparsed and compared by token sequence.
 
 ### Set operators
 
@@ -1084,7 +1047,7 @@ For example, save this `.tsqlformatter.json` next to the SQL file and format it 
 }
 ```
 
-The `insert.*` rules apply to a parsed `INSERT` with a named or variable table target and a `VALUES`/`SELECT` source, including statements in stored code. `INSERT ... EXEC` and `DEFAULT VALUES` retain their original layout. Comments and literals are not rewritten; gaps adjacent to comments are skipped, while other safe boundaries may change. Changes are reparsed and checked for the same tokens. SQL Complete profile numeric modes are not imported. Without explicit overrides, JSON v1 and the earlier output are retained.
+The `insert.*` rules apply to a parsed `INSERT` with a named or variable table target and a `VALUES`/`SELECT` source, including statements in stored code. `INSERT ... EXEC` and `DEFAULT VALUES` retain their original layout. Comments and literals are not rewritten; gaps adjacent to comments are skipped, while other safe boundaries may change. Changes are reparsed and checked for the same tokens. Without explicit overrides, JSON v1 and the earlier output are retained.
 
 ## UPDATE
 
@@ -1168,7 +1131,7 @@ WHERE
     a = 1;
 ```
 
-Rules apply to parsed UPDATE/DELETE statements, including stored code, TOP, variable table targets, JOIN/APPLY, and nested joins. `delete.target.*` controls the `DELETE [FROM] target` header, while `delete.from.*` controls the separate source FROM. `where.*` can change the boundary before `CURRENT OF` but does not rewrite the cursor. `output.*` controls the OUTPUT projection, including OUTPUT INTO and both OUTPUT clauses of one statement; INTO target columns are not part of that projection. OPTION retains hints and their order. Comments and literals are not rewritten; gaps adjacent to comments are skipped, while other safe boundaries may change. Edits are checked by reparsing and comparing tokens. By default a newline in a literal or quoted identifier prevents formatting of the script. Invalid SQL stays unchanged. XML numeric modes are not imported; without new overrides, JSON v1 and earlier output are retained. Use VS/SSMS All settings or a configuration file.
+Rules apply to parsed UPDATE/DELETE statements, including stored code, TOP, variable table targets, JOIN/APPLY, and nested joins. `delete.target.*` controls the `DELETE [FROM] target` header, while `delete.from.*` controls the separate source FROM. `where.*` can change the boundary before `CURRENT OF` but does not rewrite the cursor. `output.*` controls the OUTPUT projection, including OUTPUT INTO and both OUTPUT clauses of one statement; INTO target columns are not part of that projection. OPTION retains hints and their order. Comments and literals are not rewritten; gaps adjacent to comments are skipped, while other safe boundaries may change. Edits are checked by reparsing and comparing tokens. By default a newline in a literal or quoted identifier prevents formatting of the script. Invalid SQL stays unchanged. Without new overrides, JSON v1 and earlier output are retained. Use VS/SSMS All settings or a configuration file.
 
 ## OUTPUT
 
@@ -1256,7 +1219,7 @@ ON
     t.id = s.id WHEN MATCHED THEN DELETE;
 ```
 
-In this example, the branch stays on the condition's line: header settings do not control WHEN/THEN or actions — use the separate branch rules below. Use the SC-18 rules below for OUTPUT/OPTION/TOP. Header/source settings also work with CTEs, TOP, additional branch conditions, and stored code, without changing expressions or action order. Comments and literals are not rewritten; gaps adjacent to comments are skipped, while other safe boundaries may change. Edits are checked by reparsing and comparing tokens. By default a newline in a literal or quoted identifier prevents formatting of the script. Invalid SQL stays unchanged. XML numeric modes are not imported; JSON v1 and earlier output without new overrides are retained. Use VS/SSMS All settings or a configuration file.
+In this example, the branch stays on the condition's line: header settings do not control WHEN/THEN or actions — use the separate branch rules below. Use the SC-18 rules below for OUTPUT/OPTION/TOP. Header/source settings also work with CTEs, TOP, additional branch conditions, and stored code, without changing expressions or action order. Comments and literals are not rewritten; gaps adjacent to comments are skipped, while other safe boundaries may change. Edits are checked by reparsing and comparing tokens. By default a newline in a literal or quoted identifier prevents formatting of the script. Invalid SQL stays unchanged. JSON v1 and earlier output without new overrides are retained. Use VS/SSMS All settings or a configuration file.
 
 ## MERGE branches (SC-17)
 
@@ -1307,7 +1270,7 @@ Example configuration:
 "merge.output.breakBefore":"always","merge.output.stackList":"on","merge.option.breakBefore":"always"}}
 ```
 
-All 109 groups/181 scalar paths in the MERGE section have native counterparts. This is capability coverage, not a promise of byte-for-byte SQL Complete output; XML numeric modes still are not imported. Defaults and v1 output remain unchanged. Comment/literal safety, reparsing and token checks apply as described above. New settings are available through IDE All settings and JSON.
+Defaults and v1 output remain unchanged. Comment/literal safety, reparsing and token checks apply as described above. New settings are available through IDE All settings and JSON.
 
 ## DECLARE: variables and cursors (SC-19)
 
@@ -1333,7 +1296,7 @@ Verified `.tsqlformatter.json` example:
 "declare.cursor.breakBeforeFor":"always","declare.cursor.breakBeforeQuery":"always"}}
 ```
 
-Rules also apply inside stored code; variable order, values, cursor options and comments are preserved. Defaults/v1 retain previous behavior; invalid SQL and multiline literals are not rewritten. XML numeric Style is not interpreted. New keys are available through VS/SSMS All settings or JSON.
+Rules also apply inside stored code; variable order, values, cursor options and comments are preserved. Defaults/v1 retain previous behavior; invalid SQL and multiline literals are not rewritten. New keys are available through VS/SSMS All settings or JSON.
 
 ## Code, blocks and transactions (SC-20)
 
@@ -1361,7 +1324,7 @@ Verified configuration:
 "code.while.bodyIndent":{"enabled":true,"offset":1,"onNewLineOnly":true,"style":"relative","transparent":false}}}
 ```
 
-Works in Core/CLI and via IDE configuration files; selection formatting preserves neighboring text. New rules are opt-in, with previous v1/default output retained. With Code rules enabled, a trailing TRY/CATCH semicolon is preserved (the legacy structural mode without these rules could omit it). Reparsing checks tokens; invalid SQL/multiline literals remain unchanged. XML numeric modes are not guessed.
+Works in Core/CLI and via IDE configuration files; selection formatting preserves neighboring text. New rules are opt-in, with previous v1/default output retained. With Code rules enabled, a trailing TRY/CATCH semicolon is preserved (the legacy structural mode without these rules could omit it). Reparsing checks tokens; invalid SQL/multiline literals remain unchanged.
 
 ## Procedures, functions and views (SC-21)
 
@@ -1392,7 +1355,7 @@ Verified example:
 "view.columns.stackList":"off","view.query.singleLine.any":true}}
 ```
 
-Works in Core/CLI and adapters through configuration files, including current-statement scope. Defaults/v1 retain previous output; invalid SQL, multiline literals and gaps adjacent to comments are not rewritten. XML numeric modes are not imported. New switches are available through IDE All settings.
+Works in Core/CLI and adapters through configuration files, including current-statement scope. Defaults/v1 retain previous output; invalid SQL, multiline literals and gaps adjacent to comments are not rewritten. New switches are available through IDE All settings.
 
 ## CREATE TABLE (SC-22)
 
@@ -1417,7 +1380,7 @@ Verified configuration:
 "createTable.storage.breakBefore":"always","createTable.storage.stackList":"on"}}
 ```
 
-Regular/computed columns, constraints, indexes, PERIOD, graph tables with definitions and nested CREATE TABLE statements are supported. CTAS/CLONE and definition-free forms (such as FILETABLE) are not rewritten by this policy. Unknown syntax is safely declined; tokens, order, comments and literals are preserved with parser validation. Defaults/v1 retain previous output; access is through Core/CLI and IDE All settings/JSON, without XML numeric enum import.
+Regular/computed columns, constraints, indexes, PERIOD, graph tables with definitions and nested CREATE TABLE statements are supported. CTAS/CLONE and definition-free forms (such as FILETABLE) are not rewritten by this policy. Unknown syntax is safely declined; tokens, order, comments and literals are preserved with parser validation. Defaults/v1 retain previous output; access is through Core/CLI and IDE All settings/JSON.
 
 ## Triggers (SC-23)
 
@@ -1443,7 +1406,7 @@ Verified example:
 "trigger.body.codeIndent":{"enabled":true,"offset":1,"onNewLineOnly":true,"style":"relative","transparent":false}}}
 ```
 
-Core/CLI/IDE share the same configuration (through All settings or JSON in IDEs). New rules are opt-in; v1/default retain previous behavior. Tokens/comments are validated, gaps adjacent to comments are skipped, and multiline literals are not rewritten. XML numeric modes are not guessed.
+Core/CLI/IDE share the same configuration (through All settings or JSON in IDEs). New rules are opt-in; v1/default retain previous behavior. Tokens/comments are validated, gaps adjacent to comments are skipped, and multiline literals are not rewritten.
 
 ## EXECUTE and labels (SC-24)
 
@@ -1467,7 +1430,7 @@ Verified configuration:
 "labels.indent":{"enabled":true,"offset":0,"onNewLineOnly":true,"style":"absolute","transparent":false}}}
 ```
 
-Without new overrides/v1 behavior is unchanged. Common token/reparse/idempotence checks and safe preservation of invalid SQL/multiline literals apply. All 969 applicable profile-ledger paths now have implemented counterparts; 8 OptionHints paths were previously ruled inapplicable by the user. This does not import XML numeric modes. Access is through Core/CLI and IDE All settings/JSON.
+Without new overrides/v1 behavior is unchanged. Common token/reparse/idempotence checks and safe preservation of invalid SQL/multiline literals apply. Access is through Core/CLI and IDE All settings/JSON.
 
 ## Building a `Doc` from the AST
 
@@ -1486,37 +1449,26 @@ Console.Write(new DocRenderer().Render(document)); // unchanged source
 
 When parsing fails, `BuildDocument` also returns the unchanged source. You can register custom `ISqlFragmentDocBuilder` implementations for specific AST node types; earlier builders take precedence. `SqlFragmentWalker` traverses ScriptDom nodes. `ScriptDomSqlFormatter`, rather than a bare `SqlDocBuilder`, installs the built-in structural rules for `SELECT`, `INSERT`, `UPDATE`, `DELETE`, and `MERGE`.
 
-## Limitations
+## Advanced formatting rules
 
-### SQL Prompt ProfileA working profile
+### Layout and syntax normalization
 
-Select **release/ProfileA.json** with the settings described under [Single-line functions](#single-line-functions). Saved IDE profiles do not update automatically. When reimporting, review your customizations before replacing a saved profile and select the active profile.
-
-`release/ProfileA.json` is an importable native JSON v2 profile mapped from
-both SQL Prompt exports and 16 settings screenshots. Install the new VSIX build, open
-**SQL Formatter → Settings… → General → Import profile…**, select the file, save the profile as
-`ProfileA`, select it as the active profile and click **Save**. The nearest
-`.tsqlformatter.json` takes precedence; the same JSON can be used as project configuration.
-Older builds do not recognize the new keys and cannot import this profile.
-
-The style uses width 160, four spaces, leading commas, uppercase built-in SQL elements,
-and one blank line between statements and after GO. New optional `layout.*` settings are
-editable: conditional first-item wrapping, shared nested list/block policies, thresholds
-for short DML/DDL/CASE/subqueries/parentheses, function arguments, IN, type/value/comment
-alignment, long SET values and RESTORE MOVE/TO. `textCase.globalVariable` separates global
-from local variables; `spacing.comparisonOperators`, `spacing.beforeTypeParameters` and
+Optional `layout.*` settings control conditional first-item wrapping, shared nested
+list/block policies, compactness thresholds for DML, DDL, CASE, subqueries and parentheses,
+function arguments, IN lists, type/value/comment alignment, long SET values and RESTORE
+MOVE/TO. `textCase.globalVariable` controls global variable casing independently of local
+variables. `spacing.comparisonOperators`, `spacing.beforeTypeParameters` and
 `spacing.beforeSemicolon` control spacing. Blank-line counts accept 0–10; -1 disables
 their separate normalization. Thresholds
-use `enabled/value` and a strict “shorter than” comparison. Existing profiles do not enable
-these changes automatically.
+use `enabled/value` and a strict “shorter than” comparison.
 
 The `layout.parenthesesStyle=expandedToStatement` option
 aligns multiline query clauses with the actual position of `SELECT`, including
 after `RETURN`. Nested `JOIN` and `APPLY` clauses align with their own `FROM`.
-A subquery must fit both the `layout.subqueryCompact` threshold (160 in ProfileA)
-and the available line width after any preceding text. A subquery exactly 160 characters
-long already expands. An internal comment also prevents compaction.
-The `layout.parenthesesCompact` threshold remains 120. A closing parenthesis
+A subquery must fit both the configured `layout.subqueryCompact` threshold
+and the available line width after any preceding text. A subquery whose length equals
+the threshold expands. An internal comment also prevents compaction.
+The separate `layout.parenthesesCompact` threshold controls parenthesized expressions. A closing parenthesis
 on its own line aligns with the opening parenthesis.
 
 This expanded layout puts each of several
@@ -1527,8 +1479,7 @@ formatter expands tabs between tokens to the next indent stop and removes
 spaces on blank lines. Literal text is preserved.
 
 The `layout.normalizeCommentWhitespace` setting defaults to off.
-The bundled [ProfileA profile](../release/ProfileA.json)
-enables it. In ordinary comments the formatter leaves one space between the
+When enabled, the formatter leaves one space in ordinary comments between the
 leading dashes and the text, trims line ends and expands tabs when using space
 indentation. It preserves ordinary spaces between words. SQL Prompt directives
 and the regions they protect remain unchanged.
@@ -1538,23 +1489,22 @@ stands alone, the formatter puts the other on its own line too. It limits runs
 of blank lines in such comments to two, including standalone delimiter lines.
 It preserves manual separators and leaves groups of `--` comments as they are.
 
-The profile removes spaces around dots in qualified names, so `t . code`
-becomes `t.code`. It aligns parameter names and types across comments following
-a comma and inserts a space after `=` in default values. Tabs inside string
+Set `spacing.beforeDot` and `spacing.afterDot` to `remove` to turn `t . code`
+into `t.code`. The alignment and spacing options also control parameter names and
+types across comments following a comma and spaces after `=` in default values. Tabs inside string
 literals, including dynamic SQL, are preserved. CLI `--check` indicates whether
-formatting would change the file again. Review ExternalAnalyzer findings about types,
-names, permissions and query logic separately.
+formatting would change the file again.
 
 Casing for `TRY`, `CATCH`, `THROW` and built-in functions such as `CAST` follows
 their syntactic role. These rules leave similarly named columns, schema-qualified
 functions and dynamic SQL inside string literals intact.
 
-ProfileA keeps a unary sign next to its operand, as in `-CASE`. The
+Arithmetic spacing keeps a unary sign next to its operand, as in `-CASE`. The
 expression `2 - -3` keeps the two minus signs separated. Parameter types
 line up even when a declaration includes `AS`.
 
-In this build, ProfileA also uses `layout.listIndent` after `SELECT TOP`
-and `SELECT DISTINCT`. A leading comma stays on the same line as the opening
+The `layout.listIndent` setting also applies after `SELECT TOP`
+and `SELECT DISTINCT`. With leading commas enabled, the first comma stays on the same line as the opening
 parenthesis of a subquery. If a comment follows the first comma, the list uses
 trailing commas. A single space separates a comma from a trailing comment.
 A single space also separates an operator from a trailing
@@ -1571,32 +1521,28 @@ Whole-document formatting can change code around a multiline string literal,
 for example by changing `int` to `INT`. Reparsing verifies the exact literal text,
 including spaces and line endings. This requires a `layout.listFirstItem` value
 other than `inherit` and at least one of `syntax.removeOptionalBrackets`,
-`syntax.addSemicolons` or `syntax.removeRedundantParentheses`. ProfileA
-meets both conditions. Selection and current-statement formatting leave documents
+`syntax.addSemicolons` or `syntax.removeRedundantParentheses`. Selection and current-statement formatting leave documents
 containing such literals unchanged. A multiline quoted identifier still prevents
 formatting of the whole document.
 
-In VS 1.0.0 / SSMS 1.0.0 the profile also enables
-`syntax.removeOptionalBrackets=true` and `syntax.addSemicolons=true`. On
-**Formatting → Global → Basics → SQL syntax**, use **Remove optional square brackets**
-and **Terminate statements with semicolons**. For example, `USE [WorkDb]` becomes
+On **Formatting → Global → Basics → SQL syntax**, enable **Remove optional square brackets**
+(`syntax.removeOptionalBrackets`) and **Terminate statements with semicolons**
+(`syntax.addSemicolons`). With both enabled, `USE [WorkDb]` becomes
 `USE WorkDb;`. Reserved words, names containing spaces or an escaped `]` retain their
 brackets; literals and comments remain intact. Terminators follow statement boundaries,
 including block bodies, without terminating GO or a query inside an inline table-valued
 function. Existing `;` are not duplicated. Both rules default to false and can be
 enabled independently.
-After bracket removal, the selected identifier/alias casing applies;
-ProfileA preserves the original name casing.
+After bracket removal, the selected identifier and alias casing applies.
 
-The same section includes two more settings. Both are off by default and
-are enabled in `release/ProfileA.json`.
+The same section includes two more optional settings, both off by default.
 
 - **End SQL files with GO** (`syntax.addFinalGo`). Whole-file formatting of a
   `.sql` file in the editor, VS format on save and CLI file input use a final
   `GO` with one CRLF. A missing separator goes on its own line after the code
   and trailing comments. The added `GO` uses the profile’s line ending before it
   and a single CRLF after it. A comment following an existing `GO` stays in place.
-  No duplicate separator is added. ExternalAnalyzer may still report FL0308 in this case.
+  No duplicate separator is added.
   Empty files, comment-only files, protected script endings, selections, current
   statements, pasted text and standard input do not get a `GO`. The file BOM follows
   the `charset` policy described above. In the API, use `FormatRequest.ForFile(path)`
@@ -1614,11 +1560,10 @@ are enabled in `release/ProfileA.json`.
 
 In version 1.0.0, open
 **Formatting → Data changes → MERGE → WHEN branches**.
-The [working ProfileA profile](../examples/profiles/ProfileA.json)
-selects **Inline as /* … */**. In the JSON `rules` object this is
+Select **Inline as /* … */** for this conversion. In the JSON `rules` object this is
 `"layout.mergeConditionComments": "inlineBlock"`.
 Select **Keep as written** (`preserve`, the default) to disable the conversion.
-This setting is independent of comment whitespace normalization. Version 1.0.0 includes this rule. Reimport the ProfileA profile from `release/`.
+This setting is independent of comment whitespace normalization.
 
 Before formatting
 
@@ -1646,8 +1591,7 @@ protected regions remain intact.
 
 In version 1.0.0, open **Global → Basics** and find
 `layout.combineCommentGroups` and `layout.quoteCommentedStarProjection`.
-The ProfileA profile enables both. Profiles without these
-keys retain their previous behavior.
+Their default value is `false`.
 
 The first setting combines three or more consecutive `--` comments into
 one block. When a block is already present, the formatter wraps each line
@@ -1657,15 +1601,13 @@ a selection.
 
 The second setting works with the first. It wraps a recognized commented
 projection ending with an asterisk in backticks, for example
-``/* `, p.price, p.*` */``. ExternalAnalyzer accepts this spelling and the
-asterisk stays in the text. The preview explains skips due to directives,
+``/* `, p.price, p.*` */``. The asterisk stays in the text. The preview explains skips due to directives,
 embedded delimiters and unsuitable content. Version 1.0.0 includes both settings.
 
 #### Comment dividers and decoration
 
 In version 1.0.0, open **Global → Basics** and find
-**Normalize comment dividers and decoration**. The ProfileA
-profile enables this setting (`layout.normalizeCommentDecorations` in
+**Normalize comment dividers and decoration** (`layout.normalizeCommentDecorations` in
 `rules`). It defaults to off.
 
 The formatter replaces dash dividers with `=` while keeping their width
@@ -1684,7 +1626,7 @@ decoration. Include the whole comment when formatting a selection.
 #### Nested REPLACE and protected regions
 
 In version 1.0.0, open **Global → Basics** and find
-**Nested REPLACE width**. The ProfileA profile uses
+**Nested REPLACE width**. Select
 **Fit the configured width** (`"layout.nestedReplace": "fitWidth"` in
 `rules`). Profiles without this key use `inherit`.
 
@@ -1695,7 +1637,7 @@ The rule supports nesting through the first argument with string values
 as the second and third arguments. The preview explains when the chain
 is too wide even with the smallest indent step.
 
-Ordinary formatting with ProfileA preserves
+Ordinary formatting preserves
 `-- SQL Prompt formatting off/on` regions. To format a region explicitly,
 select both directive lines of one region containing a REPLACE chain in
 RETURN and open **SQL Formatter → Format Selected Protected Region**.
@@ -1704,31 +1646,22 @@ directives and adds a single RETURN terminator if `syntax.addSemicolons`
 is enabled. The editor records one undoable edit. Partial, nested or
 unclosed regions require correcting the selection or the directive pair.
 
-#### ProfileA settings
-
-The bundled profile keeps a width of 160, four-space indentation, leading
-commas, CRLF and a separate final `GO` for SQL files. The compact layout
-thresholds for parentheses and subqueries are 120 and 160 respectively.
-Object names, variables and aliases retain their original case.
+#### Comment alignment
 
 The previews for `layout.alignListComments` and `layout.alignCommentGroups`
-share a list example with a comment continuation. Both switches are on.
+share a list example with a comment continuation. Enable either switch to compare its effect.
 Either one aligns adjacent comments to the right of list items. Only the
 second one aligns the continuation line. To see the effect of the first
 switch, temporarily turn off the second in the preview.
 
-A saved profile with the same name does not update automatically. To compare
-profiles, import the [bundled JSON](../release/ProfileA.json)
-in a compatible build and save it under a different name. Project files
-named `.tsqlformatter.json` inherit omitted settings from the active profile.
+Project files named `.tsqlformatter.json` inherit omitted settings from the active profile.
 To turn off one inherited switch, explicitly set it to `false` in the
 `rules` object, for example `"syntax.wrapWhileBodies": false`.
 
 #### Validated syntax changes
 
 **Formatting → Global → Basics → SQL syntax** offers 19 independent switches.
-All default to off. The bundled [ProfileA profile](../release/ProfileA.json)
-enables them. Select a setting and toggle it to compare the preview. In JSON, set
+All default to off. Select a setting and toggle it to compare the preview. In JSON, set
 the corresponding key in the `rules` object. Enabling any of these rules also
 permits formatting around multiline literals under the `layout.listFirstItem`
 condition described above.
@@ -1742,7 +1675,7 @@ condition described above.
 | `syntax.twoWordJoins` | Spells a plain `JOIN` as `INNER JOIN`. Omits `OUTER` after `LEFT`, `RIGHT` and `FULL`. Skips joins with algorithm hints. |
 | `syntax.explicitTransactions` | Adds `TRANSACTION` to bare `COMMIT` and `ROLLBACK`. Preserves transaction names and the `WORK` form. |
 | `syntax.parenthesizeTop` | Converts `TOP 2` to `TOP (2)` for integer constants. |
-| `syntax.explicitTableHints` | Adds `WITH` to parenthesized table hints and separates hints with commas. Keeps every hint, including `NOLOCK`. CS0135 can still flag the hint itself. |
+| `syntax.explicitTableHints` | Adds `WITH` to parenthesized table hints and separates hints with commas. Keeps every hint, including `NOLOCK`. |
 | `syntax.simplifyGrouping` | Removes redundant parentheses in simple expressions and around `ON` conditions. Preserves operator precedence and parentheses enclosing comments. |
 | `syntax.canonicalTypes` | Changes the explicit built-in types `INTEGER` and `TIMESTAMP` to `INT` and `ROWVERSION`. |
 | `syntax.omitDeclarationAs` | Omits optional `AS` before a variable or parameter type. |
@@ -1781,9 +1714,7 @@ The `syntax.addSemicolons` option attaches a separator before `WITH` to
 the preceding statement and keeps a required separator before `THROW`.
 When comments appear on both sides of `;`, the separator stays between them.
 The formatter retains square brackets around `[catch]`, `[try]`, `[throw]` and
-names mixing Latin and Cyrillic letters. ExternalAnalyzer may report `RD0249`
-for such a name. Removing the brackets may replace it with `NM0259`,
-and double quotes may add `CV0736`. Formatting preserves the exact name,
+names mixing Latin and Cyrillic letters. Formatting preserves the exact name,
 including lookalike letters from different alphabets.
 
 `code.if.breakAfterElseIf=never` keeps `ELSE IF` on one line and every branch in the
@@ -1792,36 +1723,27 @@ Find this setting in the IF section of the Blocks and variables page; `inherit` 
 `code.if.breakAfterElse`, while `always` wraps IF. Formatting an expression or WHERE
 selection does not terminate its enclosing statement outside the selection.
 
-Use **release/ProfileA.json** with VS 1.0.0, SSMS 1.0.0 and CLI 1.0.0.
-Upgrade the extension or CLI before importing. Reimport the JSON,
-replace the saved profile with the same name, select it as active and click
-**Save**. Update any project `.tsqlformatter.json` as well. Its settings take
-precedence over the IDE profile.
-
-If ExternalAnalyzer requires UTF-8 with a BOM, set `charset = utf-8-bom` and
+If your project requires UTF-8 with a BOM, set `charset = utf-8-bom` and
 `end_of_line = crlf` in the `[*.sql]` section of `.editorconfig`.
 With `charset = utf-8`, Visual Studio can remove the BOM on save.
-Save the document before running the ExternalAnalyzer file check.
 
-The profile preserves `-- SQL Prompt formatting off/on` regions. If the first SELECT
+The formatter preserves `-- SQL Prompt formatting off/on` regions. If the first SELECT
 list item is protected, the formatter uses its position to indent
-the other items. Object and user-defined type casing is preserved. Casing cannot be
-resolved from database definitions. Complex constructs and multiline comment patterns
-can differ from SQL Prompt.
-See the [settings mapping and comparison command](sql-prompt-profile-a-profile.md) and
-[audit of files changed in Git during 2026](sql-prompt-profile-a-validation.md).
+the other items. Object and user-defined type casing follows the applicable settings.
+Casing cannot be resolved from database definitions.
 
-Saved profiles do not update automatically. `layout.functionParameters` independently
+`layout.functionParameters` independently
 controls CREATE/ALTER FUNCTION parameters: `inherit` keeps the shared `routine.parameters`
 rules, `always` wraps the list, `never` keeps it inline, `multiple` wraps multiple
 parameters, and `ifLong` wraps when the entire header exceeds the line width or the
-list contains comments. ProfileA uses `ifLong`; procedure parameter rules remain
-the same. `layout.alignDdlConstraints` aligns the first modifier after a column data
+list contains comments. Procedure parameter rules are configured separately.
+`layout.alignDdlConstraints` aligns the first modifier after a column data
 type (such as NULL/NOT NULL/IDENTITY), independently of `layout.alignDdlTypes`. The new
-rules default to `inherit`/`false`. The profile also explicitly wraps function RETURNS
+rules default to `inherit`/`false`. Options are also available for wrapping function RETURNS
 and view AS/query bodies. PERIOD, inline INDEX and derived table alias column lists
 use separate matching bracket pairs; JOIN AND/OR indent from ON.
-See the [additional audit and remaining differences](sql-prompt-profile-a-additional-validation.md).
+
+## Limitations
 
 - The CLI writes only stdin or one file to stdout; directories and multiple files require `--write` or `--check`. Configuration discovery applies to files; custom settings flags are not implemented yet.
 - Structural Doc formatting covers the documented SELECT, DML and stored-code forms. New Code, module, CREATE TABLE and trigger rules apply only to the documented AST boundaries when explicitly enabled; unsupported forms retain their original layout.

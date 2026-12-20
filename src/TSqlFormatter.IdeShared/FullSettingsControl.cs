@@ -44,15 +44,21 @@ internal sealed class FullSettingsControl : UserControl
         var generalTab = new TabPage(T("Общие", "General"));
         var formattingTab = new TabPage(T("Форматирование", "Formatting"));
         tabs.TabPages.AddRange(new[] { generalTab, formattingTab });
-        var general = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoScroll = true, FlowDirection = FlowDirection.TopDown, WrapContents = false, Padding = new Padding(24) };
+        var generalScroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true };
+        var general = new FlowLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            FlowDirection = FlowDirection.TopDown, WrapContents = false, Padding = new Padding(24) };
         general.Controls.Add(Title(T("Общие настройки профиля", "General profile settings")));
         general.Controls.Add(FieldRow(T("Горячие клавиши для форматирования", "Formatting shortcut"), shortcut));
         general.Controls.Add(FieldRow(T("Активный профиль", "Active profile"), generalProfiles));
         general.Controls.Add(FieldRow(T("Название активного профиля", "Active profile name"), profileName));
         general.Controls.Add(Row(Button(T("Импорт профиля…", "Import profile…"), Import), Button(T("Экспорт профиля…", "Export profile…"), Export)));
         general.Controls.Add(features);
-        general.Controls.Add(Button(T("Сохранить", "Save"), Save));
-        generalTab.Controls.Add(general);
+        var generalFooter = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            WrapContents = false, Padding = new Padding(24, 0, 24, 0) };
+        generalFooter.Controls.Add(Button(T("Сохранить", "Save"), Save));
+        generalScroll.Controls.Add(general);
+        generalTab.Controls.Add(generalScroll);
+        generalTab.Controls.Add(generalFooter);
         var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2, Padding = new Padding(6) };
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize)); layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         layout.Controls.Add(Row(new Label { Text = T("Активный профиль", "Active profile"), AutoSize = true, Padding = new Padding(0, 7, 8, 0) }, profiles, Button(T("Сохранить", "Save"), Save)), 0, 0);

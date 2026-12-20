@@ -1,6 +1,6 @@
 # Installing T-SQL Formatter
 
-Version 1.0.0, verified on 2026-12-18. Choose the package for your IDE:
+Version 1.0.0, settings layout rebuild on 2026-12-20. Choose the package for your IDE:
 
 | IDE | File | Extension version |
 | --- | --- | --- |
@@ -66,7 +66,7 @@ Analysis, history and environment settings are under **Settings… → General**
 - History captures save and normal close, including untitled SQL and discarded
   edits. Defaults: enabled, 100 snapshots, 1000000 characters, no age limit.
   Limits: 1–10000 snapshots, 1–16777216 characters and 0–36500 days (0 means no age limit).
-- Use **Save** / **Save and close**. Closing without saving discards the settings
+- Use **Save** (fixed below the scrollable General settings) or **Save and close**. Closing without saving discards the settings
   draft. Formatting profiles do not change these settings. History is independent
   of format-on-save; disabling collection keeps existing files under
   `%USERPROFILE%\.tsqlformatter\history`.
@@ -163,36 +163,28 @@ Package tests and installed IDE scenarios are listed separately in
 
 ## Profiles
 
-The distribution includes native JSON v2 profiles:
-
-- `ProfileA.json` — settings prepared from the SQL Prompt profile;
-- `ProfileB.json` and `ProfileC.json` — settings from SQL Complete profiles, with 573 rules each.
+Choose a built-in style (for example **Standard**, **Compact** or **Expanded**) or customize
+your own. Profiles can be exchanged as native JSON v1/v2 files.
 
 Open **SQL Formatter → Settings… → General** (in Visual Studio open **Extensions** first), click **Import profile…**, select a file, check its name and click **Save**. Repeat for each profile. Select the active profile on either tab. **Format Document** formats the selection, or the whole active `.sql` without a selection; it also appears in the editor context menu. On **General**, press the desired shortcut in its field and save it. The window follows the IDE UI language and theme.
 
 On **Formatting**, the tree contains four bold groups and twelve pages at one child level. Edit details on the right; search narrows pages and their parameter sections.
 
-Update the VSIX or CLI to the version in this delivery before importing
-**ProfileA**. The profile enables `syntax.addFinalGo` for complete files
-and `syntax.removeRedundantParentheses` for supported expressions.
-The subquery threshold is 160. The parentheses threshold is 120.
+Under **Formatting → Global → Basics → SQL syntax**, enable optional syntax
+normalization rules such as final `GO` for complete files and removal of supported
+redundant parentheses. **Single-line functions** contains independent options
+for `CONCAT` and window functions. Optional comment rules control whitespace,
+groups, dividers and decoration. Nested REPLACE can be fitted to the configured
+line width. Select both directive lines of a supported protected RETURN and use
+**Format Selected Protected Region** for a before/after comparison. The
+[manual](../docs/user-manual.en.md) explains the individual rules and limits.
 
-Under **Formatting → Global → Basics → Single-line functions**, this profile sets
-`layout.concatSingleLine = errorLogging` and `layout.windowFunctionSingleLine = true`.
-Error-logging `CONCAT` calls and window functions including `OVER (...)` may stay
-on one line beyond 160 characters. For a direct assignment, `SET @message =`
-stays on its own line. `SQL Prompt formatting off/on` directives still protect the text.
-This release also enables 19 syntax settings, comment whitespace normalization
-and removal of spaces around dots in ProfileA. Version 1.0.0 adds comment groups, dividers, decoration, and width fitting for nested REPLACE. Select both directive lines of a supported protected RETURN and use **Format Selected Protected Region** for a before/after comparison. The
-[manual](../docs/user-manual.en.md) explains the limits and how to disable individual rules.
-
-Saved profiles do not update automatically. Review any local changes,
-reimport `ProfileA.json`, replace the saved copy with the same name,
-select it as active and click **Save**. Find syntax options under
-**Formatting → Global → Basics → SQL syntax**. If the project requires UTF-8
+When importing settings created with a newer version, update the extension or
+CLI to a compatible version. Saved settings are updated when you save or replace
+the corresponding profile. If the project requires UTF-8
 with a BOM, check for `charset = utf-8-bom` and `end_of_line = crlf` in the
 `[*.sql]` section of `.editorconfig`. The CLI honors `charset` when writing UTF-8.
 
-The nearest `.tsqlformatter.json` overrides the selected IDE profile. For project settings, copy one JSON under that name beside your SQL files, backing up existing configuration first. Third-party XML/style files are not imported directly. The converted settings contain documented approximations and do not promise identical SQL Prompt/SQL Complete output.
+The nearest `.tsqlformatter.json` overrides the selected IDE profile. For project settings, export your settings as native JSON under that name beside your SQL files, backing up existing configuration first.
 
-[Validation results](VALIDATION.md), [English manual](../docs/user-manual.en.md), [русская инструкция установки](README.ru.md). `release-manifest.json` records installer/profile SHA-256 values; `profile-verification.json` records automated profile checks. The CLI package `TSqlFormatter.Tool.1.0.0.nupkg` requires the .NET 10 Runtime.
+[Validation results](VALIDATION.md), [English manual](../docs/user-manual.en.md), [русская инструкция установки](README.ru.md). `release-manifest.json` records package and configuration SHA-256 values. The CLI package `TSqlFormatter.Tool.1.0.0.nupkg` requires the .NET 10 Runtime.
