@@ -4,22 +4,22 @@
   "profiles": [
     {
       "file": "ProfileA.json",
-      "sha256": "8886ac50675716805157bbc1e11db1563faab2a0937bbd446e5ea666aaacb52d"
+      "sha256": "4a08083fd47b211a8d1d27148ffcb366120219b003d5a32262a3ed88cb15028f"
     },
     {
       "file": "ProfileB.json",
-      "sha256": "787f3e7ad6d38f267d54c1aa8cec3e7a6a5bf94f04900604871c305e8b5fc66e"
+      "sha256": "072846e7c4303fc914a856db9772cf9c17788d7321dc61d3969c339e5b6df7fb"
     },
     {
       "file": "ProfileC.json",
-      "sha256": "c3e0322c1cfc8b18de89821deb881f6e92d867ba4c35c03b5ca050fef41a6e6b"
+      "sha256": "4481e474f84f171d815129bbba2c12b02b80aa0709a7736fb0c616b9cd5cab26"
     }
   ],
   "packages": [
     {
       "host": "VS2022",
       "file": "TSqlFormatter.VS2022.vsix",
-      "sha256": "7009e2f9693d84d5dd01e32a2de232420159a3b376ea7989ca058fd96c8d4108",
+      "sha256": "43cb03030cef7dbbd9e9d52bfc94547945a4156a8be4a542982ecb71d641463a",
       "cases": 69,
       "architecture": "x64",
       "result": "passed",
@@ -38,7 +38,7 @@
     {
       "host": "VS2026",
       "file": "TSqlFormatter.VS2026.vsix",
-      "sha256": "c12266b4023de959177c59df6084783ed438ff196b9be87c3d10b3e51a073d90",
+      "sha256": "0eb66b0bf0fde96e0f79a4796071f7bd82c809cf5754be5ac66c50bd54bbca7d",
       "cases": 69,
       "architecture": "x64",
       "result": "passed",
@@ -57,7 +57,7 @@
     {
       "host": "SSMS20",
       "file": "TSqlFormatter.SSMS20.vsix",
-      "sha256": "a2f2466a8f02ab4dcf790181561464b9c7f4511e3a5b2836e9d3b5e6babde375",
+      "sha256": "958d1b3c7c85ad34778ca6ec2a59576141b8952f343b15dc1e690afc0a71a3d7",
       "cases": 69,
       "architecture": "x86",
       "result": "passed",
@@ -76,7 +76,7 @@
     {
       "host": "SSMS22",
       "file": "TSqlFormatter.SSMS22.vsix",
-      "sha256": "47617bbaee4820f1394bdd6f1d0dc19dea02ae9a9f3daf14a985d04061f7e33e",
+      "sha256": "13459b92e8d85bf18567329b0b7ac00f9092975bb093e768cdf9b5ffad5bebf9",
       "cases": 69,
       "architecture": "x64",
       "result": "passed",

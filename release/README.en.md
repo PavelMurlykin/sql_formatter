@@ -1,6 +1,6 @@
 # Installing T-SQL Formatter
 
-Version 1.0.0, settings layout rebuild on 2026-12-20. Choose the package for your IDE:
+Version 1.0.0, complete-profile support rebuild on 2026-12-20. Choose the package for your IDE:
 
 | IDE | File | Extension version |
 | --- | --- | --- |
@@ -165,6 +165,8 @@ Package tests and installed IDE scenarios are listed separately in
 
 Choose a built-in style (for example **Standard**, **Compact** or **Expanded**) or customize
 your own. Profiles can be exchanged as native JSON v1/v2 files.
+The current build also imports and exports complete JSON v2 profiles containing
+`materializedDefaults`. Use this build when opening profiles with that field.
 
 Open **SQL Formatter → Settings… → General** (in Visual Studio open **Extensions** first), click **Import profile…**, select a file, check its name and click **Save**. Repeat for each profile. Select the active profile on either tab. **Format Document** formats the selection, or the whole active `.sql` without a selection; it also appears in the editor context menu. On **General**, press the desired shortcut in its field and save it. The window follows the IDE UI language and theme.
 

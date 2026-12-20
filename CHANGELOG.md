@@ -3,6 +3,12 @@
 The current local release is 1.0.0. The entries below describe locally built
 packages and earlier previews.
 
+## Complete native formatting profiles — 2026-12-20
+
+- Added complete JSON v2 serialization with `materializedDefaults` to preserve
+  inherited values and the original active layout overrides.
+- Import, editing, saving, reset and export retain the complete rule catalog.
+
 ## Local reference data and public documentation — 2026-12-20
 
 - Replaced reference-profile, dataset and external analyzer names with consistent

@@ -113,8 +113,17 @@ public sealed class SettingsEditorModel
         if (f.RuleKey is { } key && document["rules"]![key] is null)
             document["rules"]![key] = defaults["rules"]![key]!.DeepClone();
         Replace(document, f, JToken.FromObject(value));
-        if (f.RuleKey is { } nativeKey && JToken.DeepEquals(document["rules"]![nativeKey], defaults["rules"]![nativeKey]))
-            ((JObject)document["rules"]!).Remove(nativeKey);
+        if (f.RuleKey is { } nativeKey)
+        {
+            bool isDefault = JToken.DeepEquals(document["rules"]![nativeKey], defaults["rules"]![nativeKey]);
+            if (document["materializedDefaults"] is JArray materialized)
+            {
+                materialized.FirstOrDefault(entry => entry.Value<string>() == nativeKey)?.Remove();
+                if (isDefault) materialized.Add(nativeKey);
+            }
+            else if (isDefault)
+                ((JObject)document["rules"]!).Remove(nativeKey);
+        }
         // Validation is atomic: the previous options remain usable after a rejected edit/import.
         Options = serializer.Deserialize(document.ToString());
     }
@@ -131,7 +140,8 @@ public sealed class SettingsEditorModel
         });
     }
 
-    public void ResetAll() => Options = FormattingOptions.Default.With(rules: new RuleOptions(Options.Rules.Catalog));
+    public void ResetAll() => Options = FormattingOptions.Default.With(rules: new RuleOptions(Options.Rules.Catalog, null,
+        includeDefaultsOnExport: Options.Rules.IncludeDefaultsOnExport));
     public string Export() => serializer.SerializeV2(Options);
     public void Import(string json) => Options = serializer.Deserialize(json);
 

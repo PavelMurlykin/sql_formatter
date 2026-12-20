@@ -20,11 +20,14 @@ public sealed class SqlFormatterConfigurationSerializer
     }
 
     public string Serialize(FormattingOptions options) => SerializeCore(options,
-        options?.Rules.Overrides.Count > 0);
+        options?.Rules.Overrides.Count > 0 || options?.Rules.IncludeDefaultsOnExport == true);
 
     public string SerializeV2(FormattingOptions options) => SerializeCore(options, true);
 
-    private static string SerializeCore(FormattingOptions options, bool version2)
+    /// <summary>Writes every native rule, preserving which options were inherited rather than active overrides.</summary>
+    public string SerializeCompleteV2(FormattingOptions options) => SerializeCore(options, true, true);
+
+    private static string SerializeCore(FormattingOptions options, bool version2, bool complete = false)
     {
         if (options is null) throw new ArgumentNullException(nameof(options));
 
@@ -73,7 +76,15 @@ public sealed class SqlFormatterConfigurationSerializer
             }
         };
 
-        if (version2) root["rules"] = RuleConfigurationV2.Write(options.Rules);
+        if (version2)
+        {
+            bool includeDefaults = complete || options.Rules.IncludeDefaultsOnExport;
+            root["rules"] = RuleConfigurationV2.Write(options.Rules, includeDefaults);
+            if (includeDefaults)
+                root["materializedDefaults"] = new JArray(options.Rules.Catalog.Definitions.Keys
+                    .Where(key => !options.Rules.Overrides.ContainsKey(key))
+                    .OrderBy(key => key, StringComparer.Ordinal));
+        }
 
         var builder = new StringBuilder();
         using (var textWriter = new StringWriter(builder, CultureInfo.InvariantCulture) { NewLine = "\n" })

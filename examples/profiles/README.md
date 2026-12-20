@@ -12,6 +12,10 @@ inputs use the aliases `ProfileA`, `ProfileB` and `ProfileC`. Set the local
 identity mapping in `local/name-mapping.md` separately from the repository.
 The original files are kept in `local/profiles/original/`.
 
+The prepared complete import files are held locally in `local/profiles/final/`.
+They use the full JSON v2 rule catalog and require a build that supports
+`materializedDefaults`.
+
 The test projects run normally without these files and report reference-dependent
 tests as skipped. With the complete local reference set present, the same test
 commands run all cases. To compare extracted packages with the local references,

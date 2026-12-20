@@ -7,10 +7,13 @@ namespace TSqlFormatter.Configuration;
 
 internal static class RuleConfigurationV2
 {
-    public static JObject Write(RuleOptions options)
+    public static JObject Write(RuleOptions options, bool includeDefaults = false)
     {
         var rules = new JObject();
-        foreach (var entry in options.Overrides.OrderBy(pair => pair.Key, StringComparer.Ordinal))
+        var values = includeDefaults
+            ? options.Catalog.Definitions.Keys.Select(key => new KeyValuePair<string, RuleValue>(key, options.Get(key)))
+            : options.Overrides;
+        foreach (var entry in values.OrderBy(pair => pair.Key, StringComparer.Ordinal))
         {
             rules[entry.Key] = entry.Value.Kind switch
             {
@@ -41,11 +44,13 @@ internal static class RuleConfigurationV2
     {
         var legacy = (JObject)root.DeepClone();
         legacy.Remove("rules");
+        legacy.Remove("materializedDefaults");
         legacy["version"] = 1;
         var baseResult = new SqlFormatterConfigurationSerializer(catalog)
             .Parse(legacy.ToString(Formatting.None), baseline);
         var errors = baseResult.Diagnostics.ToList();
         var values = new Dictionary<string, RuleValue>(StringComparer.Ordinal);
+        var materialized = ReadMaterializedDefaults(root, catalog, errors);
         if (root["rules"] is not null and not JObject)
         {
             errors.Add(Error("'rules' must be an object."));
@@ -62,7 +67,8 @@ internal static class RuleConfigurationV2
                 var value = ReadValue(descriptor, property.Value);
                 if (value is null || !descriptor.Accepts(value))
                     errors.Add(Error($"Invalid value for formatting rule '{property.Name}'."));
-                else values.Add(property.Name, value);
+                else if (!materialized.Contains(property.Name) || !descriptor.DefaultValue.Equals(value))
+                    values.Add(property.Name, value);
             }
         }
         if (errors.Count > 0)
@@ -74,8 +80,30 @@ internal static class RuleConfigurationV2
                 && descriptor is not null && descriptor.Accepts(pair.Value))
                 values.Add(pair.Key, pair.Value);
         }
-        var options = baseResult.Options!.With(rules: new RuleOptions(catalog, values));
+        var options = baseResult.Options!.With(rules: new RuleOptions(catalog, values,
+            root["materializedDefaults"] is not null || baseline.Rules.IncludeDefaultsOnExport));
         return new ConfigurationParseResult(options, Array.Empty<FormatterDiagnostic>());
+    }
+
+    private static HashSet<string> ReadMaterializedDefaults(JObject root, RuleCatalog catalog,
+        List<FormatterDiagnostic> errors)
+    {
+        var keys = new HashSet<string>(StringComparer.Ordinal);
+        if (root["materializedDefaults"] is not { } value) return keys;
+        if (value is not JArray entries)
+        {
+            errors.Add(Error("'materializedDefaults' must be an array of rule keys."));
+            return keys;
+        }
+
+        var rules = root["rules"] as JObject;
+        foreach (var entry in entries)
+        {
+            string? key = entry.Type == JTokenType.String ? entry.Value<string>() : null;
+            if (key is null || !catalog.TryGet(key, out _) || rules?[key] is null || !keys.Add(key))
+                errors.Add(Error($"Invalid or duplicate materialized default rule '{entry}'."));
+        }
+        return keys;
     }
 
     private static RuleValue? ReadValue(RuleDescriptor descriptor, JToken token)

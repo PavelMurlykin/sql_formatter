@@ -37,6 +37,31 @@ public sealed class SettingsEditorTests
     }
 
     [Fact]
+    public void Complete_profile_stays_complete_when_edited_saved_and_reset()
+    {
+        var serializer = new SqlFormatterConfigurationSerializer();
+        var model = new SettingsEditorModel();
+        model.Import(serializer.SerializeCompleteV2(FormattingOptions.Default));
+        var field = "rules.layout.concatSingleLine";
+        var key = "layout.concatSingleLine";
+        Assert.False(model.IsOverridden(field));
+        model.Set(field, "always");
+        Assert.True(model.IsOverridden(field));
+        Assert.Equal("always", model.Options.Rules.Get(key).Choice);
+        var store = new UserProfileStore();
+        store.Save("Example", model.Options);
+        var restored = UserProfileStore.Deserialize(store.Serialize()).Get("Example");
+        Assert.Equal(model.Export(), serializer.SerializeV2(restored));
+        Assert.Equal(RuleCatalog.Default.Definitions.Count, ((JObject)JObject.Parse(model.Export())["rules"]!).Count);
+
+        model.Reset(field);
+        Assert.False(model.IsOverridden(field));
+        Assert.Equal("inherit", model.Get(field));
+        model.ResetAll();
+        Assert.Equal(serializer.SerializeCompleteV2(FormattingOptions.Default), model.Export());
+    }
+
+    [Fact]
     public void Every_applicable_ledger_mapping_is_present_in_the_editor()
     {
         var fields = new SettingsEditorModel().Fields;

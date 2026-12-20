@@ -79,6 +79,10 @@ The IDE provides built-in formatting styles. The CLI provides `Default`,
 import a native JSON v1/v2 file through
 **Settings… → General → Import profile…**, then save and select it.
 
+A complete JSON v2 profile can record every native rule using `materializedDefaults`
+to preserve default inheritance and layout activation. Use an extension or CLI
+build with support for that field when importing a complete profile.
+
 Optional rules control line width, indentation, casing, list layout, compact
 subqueries, syntax normalization, single-line functions, comment normalization
 and nested REPLACE. The **Format Selected Protected Region** command previews

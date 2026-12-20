@@ -53,6 +53,79 @@ public sealed class RuleConfigurationV2Tests
     }
 
     [Fact]
+    public void Complete_profile_records_all_rules_without_activating_inherited_defaults()
+    {
+        var catalog = Catalog();
+        var serializer = new SqlFormatterConfigurationSerializer(catalog);
+        var original = FormattingOptions.Default.With(rules: new RuleOptions(catalog)
+            .With("sample.enabled", RuleValue.FromBoolean(true))
+            .With("sample.count", RuleValue.FromInteger(2))); // An explicitly assigned default remains active.
+        string json = serializer.SerializeCompleteV2(original);
+        using var document = JsonDocument.Parse(json);
+        var rules = document.RootElement.GetProperty("rules");
+        Assert.Equal(catalog.Definitions.Count, rules.EnumerateObject().Count());
+        var defaultKeys = document.RootElement.GetProperty("materializedDefaults").EnumerateArray()
+            .Select(item => item.GetString()).ToArray();
+        Assert.Equal(catalog.Definitions.Count - 2, defaultKeys.Length);
+        Assert.DoesNotContain("sample.count", defaultKeys);
+
+        var loaded = serializer.Deserialize(json);
+        Assert.True(loaded.Rules.IncludeDefaultsOnExport);
+        Assert.Equal(original.Rules.Overrides.OrderBy(entry => entry.Key), loaded.Rules.Overrides.OrderBy(entry => entry.Key));
+        Assert.All(catalog.Definitions.Keys, key => Assert.Equal(original.Rules.Get(key), loaded.Rules.Get(key)));
+        Assert.Equal(json, serializer.SerializeV2(loaded));
+        Assert.Equal(json, serializer.Serialize(loaded));
+
+        var baseline = FormattingOptions.Default.With(rules: new RuleOptions(catalog)
+            .With("sample.mode", RuleValue.FromChoice("never")));
+        var sparseOverlay = serializer.Parse(serializer.SerializeV2(original), baseline).Options!;
+        var completeOverlay = serializer.Parse(json, baseline).Options!;
+        Assert.Equal(sparseOverlay.Rules.Overrides.OrderBy(entry => entry.Key), completeOverlay.Rules.Overrides.OrderBy(entry => entry.Key));
+
+        string edited = json.Replace("\"sample.mode\": \"auto\"", "\"sample.mode\": \"always\"", StringComparison.Ordinal);
+        Assert.Equal("always", serializer.Deserialize(edited).Rules.Overrides["sample.mode"].Choice);
+    }
+
+    [Fact]
+    public void Materialized_defaults_must_reference_unique_rules_in_the_document()
+    {
+        var serializer = new SqlFormatterConfigurationSerializer(Catalog());
+        foreach (string json in new[]
+        {
+            """{"version":2,"rules":{},"materializedDefaults":true}""",
+            """{"version":2,"rules":{},"materializedDefaults":["sample.count"]}""",
+            """{"version":2,"rules":{"sample.count":2},"materializedDefaults":["sample.count","sample.count"]}""",
+            """{"version":2,"rules":{"sample.count":2},"materializedDefaults":[7]}"""
+        })
+        {
+            var result = serializer.Parse(json);
+            Assert.False(result.Succeeded);
+            Assert.Contains(result.Diagnostics, diagnostic => diagnostic.Code == "TSF2000");
+        }
+    }
+
+    [Fact]
+    public void Complete_profile_preserves_legacy_layout_and_line_endings()
+    {
+        var serializer = new SqlFormatterConfigurationSerializer();
+        var sparse = serializer.Deserialize("""
+            {"version":2,"general":{"lineEnding":"crlf","finalNewLine":true},"rules":{"select.list.stackColumns":"on"}}
+            """);
+        var complete = serializer.Deserialize(serializer.SerializeCompleteV2(sparse));
+        const string sql = "SELECT a, -- keep\nb FROM dbo.T;\nGO\nSELECT 2;";
+        var formatter = new ScriptDomSqlFormatter();
+        foreach (var request in new[] { new FormatRequest(), FormatRequest.ForFile("query.sql") })
+        {
+            var before = formatter.Format(sql, sparse, request);
+            var after = formatter.Format(sql, complete, request);
+            Assert.Equal(before.Text, after.Text);
+            Assert.Equal(before.Changed, after.Changed);
+            Assert.Equal(before.ParseSucceeded, after.ParseSucceeded);
+            Assert.Equal(before.Diagnostics.Select(d => d.Code), after.Diagnostics.Select(d => d.Code));
+        }
+    }
+
+    [Fact]
     public void Version_one_output_and_baseline_are_unchanged()
     {
         var serializer = new SqlFormatterConfigurationSerializer();

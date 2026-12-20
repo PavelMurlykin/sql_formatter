@@ -575,8 +575,13 @@ public sealed class RuleOptions
     private readonly IReadOnlyDictionary<string, RuleValue> overrides;
 
     public RuleOptions(RuleCatalog catalog, IEnumerable<KeyValuePair<string, RuleValue>>? values = null)
+        : this(catalog, values, false) { }
+
+    public RuleOptions(RuleCatalog catalog, IEnumerable<KeyValuePair<string, RuleValue>>? values,
+        bool includeDefaultsOnExport)
     {
         Catalog = catalog ?? throw new ArgumentNullException(nameof(catalog));
+        IncludeDefaultsOnExport = includeDefaultsOnExport;
         var map = new Dictionary<string, RuleValue>(StringComparer.Ordinal);
         foreach (var pair in values ?? Array.Empty<KeyValuePair<string, RuleValue>>())
         {
@@ -589,6 +594,8 @@ public sealed class RuleOptions
     }
 
     public RuleCatalog Catalog { get; }
+    /// <summary>Retain the complete serialized catalog while keeping only active layout overrides in memory.</summary>
+    public bool IncludeDefaultsOnExport { get; }
     public IReadOnlyDictionary<string, RuleValue> Overrides => overrides;
 
     public RuleValue Get(string key) => overrides.TryGetValue(key, out var value) ? value
@@ -599,6 +606,6 @@ public sealed class RuleOptions
     {
         var changed = overrides.ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
         changed[key] = value;
-        return new RuleOptions(Catalog, changed);
+        return new RuleOptions(Catalog, changed, IncludeDefaultsOnExport);
     }
 }

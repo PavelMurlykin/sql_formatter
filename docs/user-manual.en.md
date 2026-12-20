@@ -353,6 +353,13 @@ Both selectors list built-in styles and user profiles. Selecting one loads it in
 
 **Import profile…** accepts native JSON v1/v2 up to 1 MiB, including all rules/alignment, and suggests the file name as the profile name. Click **Save** after each import. **Export profile…** writes the current JSON snapshot immediately, prompting before overwriting; closing the window does not undo that file. User profiles are stored in per-user IDE settings; export `.tsqlformatter.json` beside SQL for the CLI. User profile names are not `--profile` IDs.
 
+A complete JSON v2 profile stores every supported native setting in `rules`.
+Its optional `materializedDefaults` array identifies settings whose recorded values
+are defaults. These retain the previous inheritance and layout activation behavior.
+A changed value for a listed rule becomes an active override. Importing, saving,
+editing and exporting a complete profile retain the full rule set. Use an extension
+or CLI build that understands `materializedDefaults` before importing such a file.
+
 This interface ships in VS **1.0.0** and SSMS **1.0.0** packages. Shared WinForms editor scenarios cover Russian/English and light/dark themes; this is separate from installed Visual Studio validation. See [UI validation](settings-ui-validation.md).
 
 ### Indentation units and formatting safety
@@ -495,6 +502,9 @@ Configuration version `2` retains the existing sections and adds a `"rules"` obj
 ```
 
 For keywords, `inherit` uses the older `keywords.case`; for functions and data types, it preserves the former token behavior (including keyword casing where applicable). Identifiers, variables, and aliases retain their spelling by default, and identifiers in `[]` or `""` stay unchanged even when `textCase.identifier` is set. Enable `textCase.formatQuotedIdentifier` explicitly to change those; name casing can matter under a case-sensitive SQL Server collation. Built-in casing applies to recognized calls from the supported list, not schema-qualified user functions. String literals and comments stay unchanged. Unknown rule keys produce `TSF2000`. Version-1 configurations keep their previous output, and ordinary serialization without new rules still writes version 1. Call `SqlFormatterConfigurationSerializer.SerializeV2(options)` for an explicit migration.
+
+Use `SqlFormatterConfigurationSerializer.SerializeCompleteV2(options)` to record
+the full catalog of rule values while preserving the original active overrides.
 
 Ten spacing rules are also available in `rules`: `spacing.beforeComma`, `spacing.afterComma`, `spacing.beforeDot`, `spacing.afterDot`, `spacing.beforeScopeResolution`, `spacing.afterScopeResolution`, `spacing.arithmeticOperators`, `spacing.beforeFunctionArguments`, `spacing.withinEmptyFunctionArguments`, and `spacing.withinFunctionArguments`. Each accepts `inherit` (default: retain prior layout), `insert` (exactly one space), or `remove` (no space). For example, `{"version":2,"rules":{"spacing.afterComma":"remove","spacing.beforeFunctionArguments":"insert"}}`. `::` is the scope-resolution operator; the arithmetic rule applies only to binary operators recognized in the syntax tree. These rules do not move tokens across lines or change literals or comments, and are skipped if the result fails reparsing or changes the token sequence.
 
