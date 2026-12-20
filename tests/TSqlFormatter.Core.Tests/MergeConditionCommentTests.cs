@@ -33,7 +33,7 @@ public sealed class MergeConditionCommentTests
         return first.Text;
     }
 
-    [Fact]
+    [LocalProfilesFact]
     public void Changes_only_the_first_comment_and_its_gaps_in_each_batch()
     {
         string input = Sql + "\r\nGO\r\n" + Sql.Replace("Existing item", "Уже  есть");
@@ -76,7 +76,7 @@ public sealed class MergeConditionCommentTests
         Assert.Equal(other, Format(other, options));
     }
 
-    [Fact]
+    [LocalProfilesFact]
     public void Leaves_not_matched_and_protected_prefixes_intact()
     {
         const string insert = "MERGE dbo.prices AS trg USING dbo.changes AS src ON trg.id = src.id\r\n"
@@ -99,7 +99,7 @@ public sealed class MergeConditionCommentTests
         Assert.Contains(SettingsPreview.Format(Sql, overflow).Diagnostics, d => d.Code == "TSF3104");
     }
 
-    [Fact]
+    [LocalProfilesFact]
     public void Preserves_the_other_batch_and_the_rest_of_the_predicate_in_the_editor()
     {
         const string input = Sql + "\r\nGO\r\n" + Sql;
@@ -109,7 +109,7 @@ public sealed class MergeConditionCommentTests
         Assert.Equal(Sql + "\r\nGO\r\n" + Sql.Replace(Short, Joined), result.Text);
     }
 
-    [Fact]
+    [LocalProfilesFact]
     public void Only_exact_permitted_edits_survive_token_validation()
     {
         var parser = new ScriptDomSqlParser();
@@ -127,7 +127,7 @@ public sealed class MergeConditionCommentTests
         }
     }
 
-    [Fact]
+    [LocalProfilesFact]
     public void Selection_must_contain_the_entire_header_and_respect_external_directives()
     {
         var formatter = new EditorSqlFormatter();

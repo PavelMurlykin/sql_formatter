@@ -12,7 +12,7 @@ public sealed class ProfileALayoutTests
     private static FormatResult Format(string source, FormatRequest request) =>
         new ScriptDomSqlFormatter().Format(source, Profile, request);
 
-    [Theory]
+    [LocalProfilesTheory]
     [InlineData("archived", "\r\n\r\n    UNION\r\n\r\n")]
     [InlineData("discount", "* -- weight")]
     [InlineData("make_note", ")\r\n               );")]
@@ -42,7 +42,7 @@ public sealed class ProfileALayoutTests
             parser.Parse(first.Text, SqlDialectVersion.Sql2019), Profile));
     }
 
-    [Fact]
+    [LocalProfilesFact]
     public void Unary_signs_bind_to_expressions_without_combining_two_minus_tokens()
     {
         const string input = "SELECT - CASE WHEN @n = 1 THEN 1 ELSE 2 END AS amount, 2- - 3 AS delta, - -@n AS nested;";
@@ -54,7 +54,7 @@ public sealed class ProfileALayoutTests
         Assert.Equal(result.Text, Format(result.Text, new FormatRequest()).Text);
     }
 
-    [Fact]
+    [LocalProfilesFact]
     public void Expanded_predicate_keeps_not_with_open_and_trailing_comment_with_close()
     {
         const string input = "SELECT id FROM dbo.items WHERE enabled = 1 AND (NOT EXISTS "
@@ -66,7 +66,7 @@ public sealed class ProfileALayoutTests
         Assert.Equal(result.Text, Format(result.Text, new FormatRequest()).Text);
     }
 
-    [Fact]
+    [LocalProfilesFact]
     public void Whitespace_in_literals_and_protected_text_is_preserved_in_nested_branches()
     {
         const string literal = "N'left\t  right  \r\n    tail'";
@@ -84,7 +84,7 @@ public sealed class ProfileALayoutTests
         Assert.Equal(result.Text, Format(result.Text, new FormatRequest()).Text);
     }
 
-    [Theory]
+    [LocalProfilesTheory]
     [InlineData("'a  b'")]
     [InlineData("/* item */")]
     [InlineData("@label")]
@@ -100,7 +100,7 @@ public sealed class ProfileALayoutTests
         Assert.Contains(result.Diagnostics, d => d.Code == "TSF3003");
     }
 
-    [Fact]
+    [LocalProfilesFact]
     public void Formatting_one_statement_keeps_other_branches_and_trailing_comment_intact()
     {
         const string prefix = "if @ready=1 begin ";

@@ -76,7 +76,7 @@ Test-ProfileARun 'SELECT 1;' 2 'Unexpected number' -Count 2
 Test-ProfileARun 'SELECT 1;' 2 'missing-adapter' -Adapter "$work/missing-adapter"
 # A different root profile is a permitted comparison. Changing even one
 # source byte or reusing an incomplete report is not.
-$profile = Get-Content "$repo/examples/profiles/ProfileA.json" -Raw | ConvertFrom-Json
+$profile = Get-Content "$repo/local/profiles/source/ProfileA.json" -Raw | ConvertFrom-Json
 $profile.rules.'textCase.keyword' = 'lower'
 $profile | ConvertTo-Json -Depth 20 | Set-Content "$work/lower.json"
 $bad = Test-ProfileARun $sql 1 -Profile "$work/lower.json" -Baseline $clean.path -PassThru

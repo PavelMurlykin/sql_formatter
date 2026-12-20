@@ -2,7 +2,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string] $Source,
-    [string] $Profile = "$PSScriptRoot/../examples/profiles/ProfileA.json",
+    [string] $Profile = "$PSScriptRoot/../local/profiles/source/ProfileA.json",
     [string] $Cli = "$PSScriptRoot/../src/TSqlFormatter.Cli/bin/Release/net10.0/TSqlFormatter.Cli.dll",
     [string] $VsExtension,
     [string] $EditorConfig,
@@ -11,7 +11,11 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
-. "$PSScriptRoot/ProfileALint/ExternalAnalyzer.ps1"
+$analyzer = Join-Path $PSScriptRoot '../local/integration/Analyzer.ps1'
+if (-not (Test-Path -LiteralPath $analyzer -PathType Leaf)) {
+    throw 'The local external analyzer integration is unavailable. See examples/profiles/README.md.'
+}
+. $analyzer
 . "$PSScriptRoot/ProfileALint/Compare.ps1"
 . "$PSScriptRoot/ProfileALint/Report.ps1"
 . "$PSScriptRoot/ProfileALint/Baseline.ps1"

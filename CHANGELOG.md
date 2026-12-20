@@ -3,6 +3,16 @@
 The current local release is 1.0.0. The entries below describe locally built
 packages and earlier previews.
 
+## Local reference data and public documentation — 2026-12-20
+
+- Replaced reference-profile, dataset and external analyzer names with consistent
+  public aliases throughout documentation, source paths and validation reports.
+- Moved the reference configuration files and value mappings into the ignored
+  local profile store. Public builds check packaged functionality and skip tests
+  that require unavailable local reference files.
+- Rebuilt all four IDE packages and the CLI, and repeated the full test suite,
+  settings UI smoke and extracted-package verification with the local references.
+
 ## Settings window layout and documentation — 2026-12-20
 
 - General settings scroll within their own viewport. **Save** remains visible

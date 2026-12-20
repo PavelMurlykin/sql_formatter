@@ -81,7 +81,8 @@ public sealed class FinalParityAuditTests
             }
         }
         // The correspondence generator additionally verifies the immutable snapshot SHA-256 and exact path set.
-        Assert.NotEmpty(ProfileCorrespondenceReport.Create(File.ReadAllBytes(Path.Combine(directory, "profile-values.tsv")),
-            File.ReadAllText(Path.Combine(directory, "coverage.tsv"))));
+        if (LocalProfilesFixture.Available)
+            Assert.NotEmpty(ProfileCorrespondenceReport.Create(File.ReadAllBytes(Path.Combine(directory, "profile-values.tsv")),
+                File.ReadAllText(Path.Combine(directory, "coverage.tsv"))));
     }
 }

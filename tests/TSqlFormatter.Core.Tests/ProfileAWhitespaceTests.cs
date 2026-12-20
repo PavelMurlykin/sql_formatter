@@ -23,7 +23,7 @@ public sealed class ProfileAWhitespaceTests
         return first.Text;
     }
 
-    [Fact]
+    [LocalProfilesFact]
     public void Comment_spacing_is_opt_in_and_checked_against_the_exact_expected_text()
     {
         const string input = "PRINT 1; --note  here  \r\n/* text  \r\n\tmore */\r\n";
@@ -42,7 +42,7 @@ public sealed class ProfileAWhitespaceTests
         Assert.False(SqlTokenSafety.PreservesTokens(Parse(input), Parse(sql.Replace("note  here", "note here")), profile));
     }
 
-    [Fact]
+    [LocalProfilesFact]
     public void Tabs_obey_column_stops_outside_literals_names_and_disabled_regions()
     {
         const string keep = "-- SQL Prompt formatting off\r\n\tPRINT 1;  --old\ttext  \r\n-- SQL Prompt formatting on";
@@ -56,7 +56,7 @@ public sealed class ProfileAWhitespaceTests
         Assert.DoesNotContain('\uFEFF', output);
     }
 
-    [Fact]
+    [LocalProfilesFact]
     public void Tabs_at_assignment_and_comment_boundaries_become_one_space()
     {
         const string input = "--#region\tmy section\r\nSET @x\t\t= 3;\r\nSELECT @a\t= 1, @b\t=\t2; --\t# Id\r\n"
@@ -71,7 +71,7 @@ public sealed class ProfileAWhitespaceTests
         Assert.Contains("-- ======\r\n", sql);
     }
 
-    [Fact]
+    [LocalProfilesFact]
     public void Removes_padding_inside_single_line_pairs_without_joining_comments_or_sql_lines()
     {
         var sql = Format("SELECT convert( datetime, '20010101' ) AS d, cast( 1 AS numeric( 18, 2 ) ) AS n "
@@ -82,7 +82,7 @@ public sealed class ProfileAWhitespaceTests
         Assert.Contains("-- list", sql);
     }
 
-    [Fact]
+    [LocalProfilesFact]
     public void Expanded_spacing_preserves_negation_parentheses_and_quoted_data()
     {
         const string literal = "N' t . col AND(1=1) /*abc*/\t'";
@@ -97,7 +97,7 @@ public sealed class ProfileAWhitespaceTests
         Assert.Contains(literal, sql);
     }
 
-    [Fact]
+    [LocalProfilesFact]
     public void Expanded_lists_keep_parameter_names_and_types_aligned_across_comments()
     {
         var sql = Format("CREATE  PROCEDURE dbo.p\r\n    @first INT=1\r\n    , -- name\r\n"
@@ -107,7 +107,7 @@ public sealed class ProfileAWhitespaceTests
         Assert.Contains(", -- name\r\n    @next  INT = 2", sql);
     }
 
-    [Fact]
+    [LocalProfilesFact]
     public void Comments_do_not_shift_the_next_declaration_or_execute_comma()
     {
         var sql = Format("DECLARE\r\n-- names\r\n @first INT\r\n    , @second INT;\r\n"
@@ -116,7 +116,7 @@ public sealed class ProfileAWhitespaceTests
         Assert.Contains("-- value\r\n    , @second", sql);
     }
 
-    [Theory]
+    [LocalProfilesTheory]
     [InlineData("/*abc  def*/", "/* abc  def */")]
     [InlineData("/*text\r\n  note\r\n*/", "/*\r\ntext\r\n  note\r\n*/")]
     [InlineData("/*\r\none\r\n\r\n\r\n\r\ntwo */", "/*\r\none\r\n\r\n\r\ntwo\r\n*/")]
@@ -132,7 +132,7 @@ public sealed class ProfileAWhitespaceTests
         Assert.Contains(input, Format(source, disabled));
     }
 
-    [Fact]
+    [LocalProfilesFact]
     public void Contextual_keywords_and_builtins_leave_names_and_dynamic_sql_intact()
     {
         const string literal = "N'select cast(1 as int), error_message()'";

@@ -11,7 +11,7 @@ public sealed partial class SqlPromptSingleLineTests
     private static FormattingOptions Narrow(FormattingOptions options) =>
         options.With(general: new GeneralOptions(24, options.General.LineEnding, options.General.FinalNewline));
 
-    [Theory]
+    [LocalProfilesTheory]
     [InlineData("dbo.ranked_events.sql")]
     [InlineData("dbo.previous_balance.sql")]
     [InlineData("dbo.account_running_total.sql")]
@@ -26,7 +26,7 @@ public sealed partial class SqlPromptSingleLineTests
         }
     }
 
-    [Theory]
+    [LocalProfilesTheory]
     [InlineData("ROW_NUMBER()", "ORDER BY (SELECT NULL)")]
     [InlineData("COUNT(1)", "PARTITION BY e.account_id, e.kind")]
     [InlineData("MAX(e.a)", "")]
@@ -50,7 +50,7 @@ public sealed partial class SqlPromptSingleLineTests
         }
     }
 
-    [Fact]
+    [LocalProfilesFact]
     public void Window_and_concat_are_independent_and_cover_nested_and_adjacent_calls()
     {
         const string message = "CONCAT('message  ', e.id)";
@@ -71,7 +71,7 @@ public sealed partial class SqlPromptSingleLineTests
         }
     }
 
-    [Theory]
+    [LocalProfilesTheory]
     [InlineData("COUNT(1) OVER (PARTITION BY e.kind -- keep  this\r\n ORDER BY e.id)")]
     [InlineData("MIN(e.a) /* keep */ OVER (\r\n ORDER BY e.id)")]
     [InlineData("LAG(e.kind, 1, 'two\r\n  lines') OVER (\r\n ORDER BY e.id)")]
@@ -81,7 +81,7 @@ public sealed partial class SqlPromptSingleLineTests
         Assert.Equal(Format(source, Profile), Format(source, WithWindows(Profile)));
     }
 
-    [Fact]
+    [LocalProfilesFact]
     public void Window_rule_preserves_directives_and_keeps_a_trailing_comment_outside_the_call()
     {
         const string statement = "SELECT SUM(e.a) OVER (\r\n    ORDER BY e.id\r\n) AS running_total FROM dbo.events AS e;";
@@ -94,7 +94,7 @@ public sealed partial class SqlPromptSingleLineTests
         Assert.Equal(text, Format(text, options));
     }
 
-    [Theory]
+    [LocalProfilesTheory]
     [InlineData(true)]
     [InlineData(false)]
     public void Only_a_fully_selected_window_can_change(bool complete)

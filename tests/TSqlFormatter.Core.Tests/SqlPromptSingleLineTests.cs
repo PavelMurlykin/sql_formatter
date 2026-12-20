@@ -33,7 +33,7 @@ public sealed partial class SqlPromptSingleLineTests
         "dbo.previous_balance.sql"
     };
 
-    [Theory]
+    [LocalProfilesTheory]
     [MemberData(nameof(Cases))]
     public void Imported_profileA_converges_on_the_compact_form_without_directives(string file)
     {
@@ -49,7 +49,7 @@ public sealed partial class SqlPromptSingleLineTests
     // The same two SQL files serve as inputs and as independent expected outputs.
     // The general layout expands both inputs. Compact is the reference for
     // the single-line rules, not a result obtained by widening the whole profile.
-    [Theory]
+    [LocalProfilesTheory]
     [MemberData(nameof(Cases))]
     public void General_layout_converges_on_the_expanded_form(string file)
     {
@@ -63,7 +63,7 @@ public sealed partial class SqlPromptSingleLineTests
         Assert.Equal(expanded, Format(expanded, options));
     }
 
-    [Theory]
+    [LocalProfilesTheory]
     [MemberData(nameof(Cases))]
     public void Explicit_directives_preserve_the_compact_expression(string file)
     {
@@ -80,7 +80,7 @@ public sealed partial class SqlPromptSingleLineTests
         Assert.Equal(formatted, Format(formatted, options));
     }
 
-    [Fact]
+    [LocalProfilesFact]
     public void Long_error_message_grows_from_two_to_eleven_lines_including_the_assignment()
     {
         const string file = "dbo.log_failure.sql";
@@ -98,7 +98,7 @@ public sealed partial class SqlPromptSingleLineTests
         Assert.Equal(11, Assignment(Format(compact, Profile)).Length);
     }
 
-    [Fact]
+    [LocalProfilesFact]
     public void Nested_message_expands_only_the_concat_branch_of_iif()
     {
         const string file = "dbo.report_failure.sql";
@@ -118,7 +118,7 @@ public sealed partial class SqlPromptSingleLineTests
         Assert.Equal(target[(branch + 1)..], actual[(branch + expandedLines)..]);
     }
 
-    [Theory]
+    [LocalProfilesTheory]
     [InlineData("dbo.ranked_events.sql", true, false)]
     [InlineData("dbo.previous_balance.sql", false, true)]
     [InlineData("dbo.account_running_total.sql", true, true)]
@@ -136,7 +136,7 @@ public sealed partial class SqlPromptSingleLineTests
         Assert.Equal(wide, end + 1 > options.General.MaxLineWidth);
     }
 
-    [Theory]
+    [LocalProfilesTheory]
     [InlineData("PARTITION BY ev.account_id, ev.region_id ORDER BY ev.created_at DESC", false)]
     [InlineData("PARTITION BY ev.event_id % @buckets ORDER BY ev.event_id", false)]
     [InlineData("PARTITION BY ev.account_id ORDER BY (SELECT NULL)", false)]
@@ -156,7 +156,7 @@ public sealed partial class SqlPromptSingleLineTests
         Assert.Equal(text, Format(text, options));
     }
 
-    [Theory]
+    [LocalProfilesTheory]
     [InlineData("dbo.log_failure.sql", "errorLogging")]
     [InlineData("dbo.report_failure.sql", "errorLogging")]
     [InlineData("dbo.log_failure.sql", "always")]
@@ -175,7 +175,7 @@ public sealed partial class SqlPromptSingleLineTests
         Assert.Contains(guarded, Format(expanded.Replace(assignment, guarded, StringComparison.Ordinal), options));
     }
 
-    [Theory]
+    [LocalProfilesTheory]
     [InlineData("CONCAT_WS(',', ERROR_MESSAGE(), ERROR_NUMBER())")]
     [InlineData("dbo.CONCAT('problem', ERROR_MESSAGE())")]
     [InlineData("CONCAT('problem', dbo.ERROR_MESSAGE())")]
@@ -193,7 +193,7 @@ public sealed partial class SqlPromptSingleLineTests
             Assert.Equal(general, Format(source, WithConcat(options, "always")));
     }
 
-    [Fact]
+    [LocalProfilesFact]
     public void Only_always_targets_the_try_block_and_calls_after_catch()
     {
         const string expression = "CONCAT('a', ERROR_MESSAGE())";
@@ -224,7 +224,7 @@ public sealed partial class SqlPromptSingleLineTests
         Assert.Equal(formatted, Format(formatted, options));
     }
 
-    [Theory]
+    [LocalProfilesTheory]
     [InlineData("CONCAT('a', -- keep  this\r\n    ERROR_MESSAGE())")]
     [InlineData("CONCAT('a', /* do not\r\n   change */ ERROR_MESSAGE())")]
     [InlineData("CONCAT('a\r\n   b',\r\n    ERROR_MESSAGE())")]
@@ -237,7 +237,7 @@ public sealed partial class SqlPromptSingleLineTests
         Assert.Equal(text, Format(text, options));
     }
 
-    [Theory]
+    [LocalProfilesTheory]
     [InlineData(true)]
     [InlineData(false)]
     public void Partial_selection_can_only_change_complete_calls_and_retains_catch_context(bool complete)
@@ -278,7 +278,7 @@ public sealed partial class SqlPromptSingleLineTests
         Assert.Equal(result, Format(result, options));
     }
 
-    [Fact]
+    [LocalProfilesFact]
     public void Selection_respects_directives_outside_the_selected_statement()
     {
         const string statement = "SET @s = CONCAT('a',\r\n    'b');";

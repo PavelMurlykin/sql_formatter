@@ -11,7 +11,7 @@ Set-StrictMode -Version Latest
 $repo = Split-Path $PSScriptRoot
 $fixtures = "$PSScriptRoot/TSqlFormatter.Core.Tests"
 $source = "$repo/artifacts/profile-a-profile/$([guid]::NewGuid().ToString('N'))"
-$profile = Get-Content "$repo/examples/profiles/ProfileA.json" -Raw
+$profile = Get-Content "$repo/local/profiles/source/ProfileA.json" -Raw
 $rules = [ordered]@{
     canonicalTypes = 'CV0788,CV0788,DE0402'
     collapseEmptyBatches = 'RD0228'

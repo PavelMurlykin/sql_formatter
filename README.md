@@ -179,6 +179,9 @@ Deliverables and checksums are saved to `release/`, with build outputs and test
 logs under `artifacts/`, `bin/` and `obj/`. See the
 [release validation](release/VALIDATION.md) for results by host and package.
 
+Private reference inputs live in an ignored local directory. Their verification
+runs when the complete local set is available. See the [local reference configuration](examples/profiles/README.md).
+
 ## Project structure
 
 | Directory | Purpose |
@@ -191,8 +194,8 @@ logs under `artifacts/`, `bin/` and `obj/`. See the
 | [`src/TSqlFormatter.Ssms20`](src/TSqlFormatter.Ssms20/) / [`src/TSqlFormatter.Ssms`](src/TSqlFormatter.Ssms/) | SSMS 20 (x86) and SSMS 22 (x64), `net472` |
 | [`tests/`](tests/) | Core, CLI, golden, settings UI, installer and package verification |
 | [`benchmarks/`](benchmarks/) | Renderer benchmarks and SQL/workflow validation |
-| [`examples/`](examples/) | Native profiles and CI examples |
-| [`release/`](release/) | Local installers, CLI package, profiles, instructions and validation results |
+| [`examples/`](examples/) | Configuration guidance and CI examples |
+| [`release/`](release/) | Local installers, CLI package, instructions and validation results |
 
 `Directory.Build.props` and `.editorconfig` define the C# build/style baseline.
 Dependency versions are pinned in `Directory.Packages.props`.

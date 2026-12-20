@@ -1,5 +1,6 @@
 param(
     [string]$ReleaseDirectory = (Join-Path $PSScriptRoot '..\release'),
+    [string]$ProfileDirectory = (Join-Path $PSScriptRoot '..\local\profiles\source'),
     [switch]$SkipBuild,
     [string]$Cli
 )
@@ -8,6 +9,13 @@ $ErrorActionPreference = 'Stop'
 $repository = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $singleLine = Join-Path $repository 'tests/TSqlFormatter.Core.Tests/SingleLine'
 $release = [IO.Path]::GetFullPath($ReleaseDirectory)
+$profileRoot = [IO.Path]::GetFullPath($ProfileDirectory)
+$profiles = @('ProfileA', 'ProfileB', 'ProfileC')
+foreach ($name in $profiles) {
+    if (-not (Test-Path -LiteralPath (Join-Path $profileRoot "$name.json") -PathType Leaf)) {
+        throw "Local reference profile unavailable: $name. See examples/profiles/README.md."
+    }
+}
 $project = Join-Path $repository 'tests\TSqlFormatter.ReleaseSmoke\TSqlFormatter.ReleaseSmoke.csproj'
 if (-not $SkipBuild) {
     foreach ($platform in @('AnyCPU', 'x86')) {
@@ -16,7 +24,6 @@ if (-not $SkipBuild) {
     }
 }
 Add-Type -AssemblyName System.IO.Compression.FileSystem
-$profiles = @('ProfileA', 'ProfileB', 'ProfileC')
 if ($Cli) { $Cli = (Get-Item -LiteralPath $Cli).FullName }
 $baseline = @{}
 $queryResultBaseline = @{}
@@ -36,7 +43,7 @@ foreach ($hostName in @('VS2022', 'VS2026', 'SSMS20', 'SSMS22')) {
         'SSMS22' { Join-Path $env:ProgramFiles 'Microsoft SQL Server Management Studio 22\Release\Common7\IDE\Extensions\Application\Microsoft.SqlServer.TransactSql.ScriptDom.dll' }
         default { '' }
     }
-    $log = & (Join-Path $work 'TSqlFormatter.ReleaseSmoke.exe') $release $output $singleLine $hostScriptDom 2>&1
+    $log = & (Join-Path $work 'TSqlFormatter.ReleaseSmoke.exe') $profileRoot $output $singleLine $hostScriptDom 2>&1
     $exitCode = $LASTEXITCODE
     $log | Set-Content -LiteralPath (Join-Path $work 'verification.log') -Encoding UTF8
     $log | Write-Output
@@ -46,7 +53,7 @@ foreach ($hostName in @('VS2022', 'VS2026', 'SSMS20', 'SSMS22')) {
         # complete-file request and UTF-8 BOM as the .NET Framework harness.
         Set-Content -LiteralPath "$output/input/.editorconfig" -Value 'root = true'
         foreach ($name in $profiles) {
-            Copy-Item -LiteralPath "$release/$name.json" -Destination "$output/input/$name/.tsqlformatter.json"
+            Copy-Item -LiteralPath "$profileRoot/$name.json" -Destination "$output/input/$name/.tsqlformatter.json"
         }
         & dotnet $Cli "$output/input" --write *> "$work/cli.log"
         if ($LASTEXITCODE) { throw "$hostName CLI formatting failed. See $work/cli.log" }
@@ -96,7 +103,7 @@ foreach ($hostName in @('VS2022', 'VS2026', 'SSMS20', 'SSMS22')) {
 $report = [ordered]@{
     date = (Get-Date).ToString('yyyy-MM-dd')
     scope = 'Extracted-installer libraries: analysis/history, environment/safety and TSV/IN/INSERT/statistics; profile reimport, editor/store round trip, ProfileA comment rules and protected REPLACE preview, formatting including 12 ProfileA single-line fixtures, permitted casing/syntax edits, idempotence, identical outputs. Separate from installed-IDE UI validation.'
-    profiles = @($profiles | ForEach-Object { [ordered]@{ file = "$_.json"; sha256 = (Get-FileHash -LiteralPath (Join-Path $release "$_.json") -Algorithm SHA256).Hash.ToLowerInvariant() } })
+    profiles = @($profiles | ForEach-Object { [ordered]@{ file = "$_.json"; sha256 = (Get-FileHash -LiteralPath (Join-Path $profileRoot "$_.json") -Algorithm SHA256).Hash.ToLowerInvariant() } })
     packages = $results
 }
 $report | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $release 'profile-verification.json') -Encoding UTF8

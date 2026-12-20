@@ -16,12 +16,12 @@ public sealed class SqlCompleteParityInventoryTests
             ["Spacing"] = 10, ["TextCase"] = 7, ["StackedList"] = 2, ["Misc"] = 2
         };
 
-    [Fact]
+    [LocalProfilesFact]
     public void Profile_snapshot_retains_all_names_types_nesting_and_both_sets_of_values()
     {
         var snapshotHash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
             File.ReadAllBytes(FilePath("profile-values.tsv"))));
-        Assert.Equal("51FC02E8E1AD6CB0487AA4B419BC543560DD2A4D93A7F73B03ED904581B66829",
+        Assert.Equal("512194DAB1AF81E18C2CABB7D6D8A7FD6395C1CF577FDFED73B97F10C68E5DFC",
             snapshotHash);
         var lines = ReadLines("profile-values.tsv");
         Assert.Equal("Path\tKind\tType\tProfileB\tProfileC", lines[0]);
@@ -63,7 +63,7 @@ public sealed class SqlCompleteParityInventoryTests
         Assert.All(extra, path => Assert.EndsWith("_IndentJoinKeyword.Style", path));
     }
 
-    [Fact]
+    [LocalProfilesFact]
     public void Coverage_ledger_has_one_explicit_assignment_per_profile_value()
     {
         var paths = ReadLines("profile-values.tsv").Skip(1)

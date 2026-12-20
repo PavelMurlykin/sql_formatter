@@ -26,7 +26,7 @@ public sealed partial class ProfileASyntaxTests
         return first.Text;
     }
 
-    [Theory]
+    [LocalProfilesTheory]
     [InlineData("explicitAliases")]
     [InlineData("expressionAliases")]
     [InlineData("keywordSpelling")]
@@ -86,7 +86,7 @@ public sealed partial class ProfileASyntaxTests
         }
     }
 
-    [Fact]
+    [LocalProfilesFact]
     public void Moves_only_column_aliases_and_keeps_variable_assignments_comments_and_literal_text()
     {
         var text = Format("SELECT @x = @y + 1;\r\nSELECT label = a.id, n = (a.qty + 1) * 2, "
@@ -101,7 +101,7 @@ public sealed partial class ProfileASyntaxTests
         Assert.Contains("N'SELECT label = a.id FROM dbo.items a'", text);
     }
 
-    [Fact]
+    [LocalProfilesFact]
     public void Dates_names_outputs_and_transactions_are_specific_to_their_roles()
     {
         var text = Format("BEGIN TRAN tx; EXECUTE dbo.p @id = @id OUT; ROLLBACK TRAN tx; COMMIT WORK;\r\n"
@@ -114,7 +114,7 @@ public sealed partial class ProfileASyntaxTests
             Assert.Contains(value, text);
     }
 
-    [Fact]
+    [LocalProfilesFact]
     public void Keeps_function_parameters_and_hints_and_never_joins_an_outer_condition_to_where()
     {
         var text = Format("CREATE FUNCTION dbo.f(@id INT) RETURNS INT AS BEGIN IF @id != 0 RETURN 1; RETURN 0; END;\r\nGO\r\n"
@@ -129,7 +129,7 @@ public sealed partial class ProfileASyntaxTests
         Assert.Contains("WHERE a.id <> 4", text);
     }
 
-    [Theory]
+    [LocalProfilesTheory]
     [InlineData("b.id AS key_b", "b.id AS key_a")]
     [InlineData("a.id AS key_a, b.id AS key_b", "b.id AS key_b, a.id AS key_a")]
     [InlineData("LEFT JOIN", "INNER JOIN")]
@@ -152,7 +152,7 @@ public sealed partial class ProfileASyntaxTests
         Assert.False(SqlTokenSafety.PreservesTokens(before, tampered, Profile));
     }
 
-    [Fact]
+    [LocalProfilesFact]
     public void Sort_directions_keep_default_ascending_and_never_switch_descending()
     {
         const string input = "SELECT id FROM dbo.items ORDER BY status_code, id DESC;";
@@ -164,7 +164,7 @@ public sealed partial class ProfileASyntaxTests
         Assert.False(SqlTokenSafety.PreservesTokens(Parse(input + "\r\nGO\r\n"), Parse(changed), Profile));
     }
 
-    [Fact]
+    [LocalProfilesFact]
     public void Skips_directives_repeat_counts_and_unselected_text()
     {
         const string off = "-- SQL Prompt formatting off\r\nSELECT TOP 1 f.id x FROM dbo.foo f (NOLOCK);\r\n-- SQL Prompt formatting on";

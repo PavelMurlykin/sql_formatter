@@ -2,8 +2,8 @@
 
 ## Готовые профили и импорт
 
-Подготовлены [ProfileB.json](../examples/profiles/ProfileB.json) и
-[ProfileC.json](../examples/profiles/ProfileC.json), по 573
+Подготовлены `local/profiles/source/ProfileB.json` и
+`local/profiles/source/ProfileC.json`, по 573
 нативных правила в каждом. Для импорта нужны Visual Studio VSIX **0.2.8** или SSMS VSIX
 **0.6.7**: новые варианты отступа отсутствуют в старых сборках. Пакеты и копии профилей
 находятся локально в `artifacts/sql-complete/packages`; это локальная сборка, без публикации
@@ -12,7 +12,7 @@
 Конфигурация проекта имеет приоритет. Для CLI из текущей сборки используйте JSON как
 `.tsqlformatter.json`; новые имена не являются CLI `--profile` ID.
 
-Источники — пользовательские файлы из `.codex-remote-attachments/01a0ca51-969f-7442-b9de-614e72da4f7e/a6a1d06f-edb6-44be-ab06-e63547c57740`:
+Исходные XML доступны в локальном каталоге `local/profiles/source/xml` под псевдонимами:
 
 | XML | Полей | SHA256 |
 | --- | ---: | --- |
@@ -26,7 +26,7 @@ SHA256 JSON:
 
 ## Соответствие настройкам
 
-[Карта переноса](../examples/profiles/sql-complete-working-mapping.tsv) содержит 1 949
+`local/profiles/source/sql-complete-working-mapping.tsv` содержит 1 949
 строк данных: каждое поле обоих XML, исходное значение, нативную настройку, результирующее
 значение и решение. Для каждого профиля 872 поля перенесены типизированно с нативной
 семантикой границ, а 8 ранее согласованных Subquery OptionHints исключены. В ProfileB 92 поля,
@@ -122,10 +122,8 @@ SHA256 всех **9 952** исходных файлов совпадает ме�
 Полного совпадения SQL Complete и нашего расширения не достигнуто.
 
 Девять TSF3006 с ProfileC перечислены в локальных files.tsv. В DatasetC это
-`DatasetC-Object01.sql`,
-`DatasetC-Object02.sql`
-и `DatasetC-Object03.sql`. В DatasetD — шесть модулей истории FTE,
-организационного расположения, причин открытия позиций и staffing commitments.
+`DatasetC-Object01.sql`, `DatasetC-Object02.sql` и `DatasetC-Object03.sql`.
+В DatasetD — шесть модулей. Соответствия имён доступны в локальном мэппинге.
 Эти файлы оставлены исходными; их сложное взаимодействие правил требует дальнейшей
 отдельной настройки или контрольного вывода SQL Complete.
 
@@ -153,13 +151,13 @@ pwsh -NoProfile -File scripts/Verify-SettingsUi.ps1 -SkipRestore
 Воспроизведение двух профилей из папки с исходными XML (вывод в отдельный каталог):
 
 ```powershell
-dotnet run --project benchmarks/TSqlFormatter.Benchmarks -c Release --no-build -- --sql-complete-profiles "C:\git\sql_formatter\.codex-remote-attachments\01a0ca51-969f-7442-b9de-614e72da4f7e\a6a1d06f-edb6-44be-ab06-e63547c57740" artifacts/sql-complete/regenerated tests/TSqlFormatter.Core.Tests/SqlCompleteParity/coverage.tsv
+dotnet run --project benchmarks/TSqlFormatter.Benchmarks -c Release --no-build -- --sql-complete-profiles local/profiles/source/xml artifacts/sql-complete/regenerated tests/TSqlFormatter.Core.Tests/SqlCompleteParity/coverage.tsv
 ```
 
-Read-only сверка, пример для одного из четырёх сочетаний:
+Read-only сверка для одного из четырёх сочетаний. Подставьте локальный путь по мэппингу вместо условного каталога DatasetC.
 
 ```powershell
-dotnet run --project benchmarks/TSqlFormatter.Benchmarks -c Release --no-build -- --sql-prompt-validation "C:\local-sql\DatasetC" examples/profiles/ProfileB.json artifacts/sql-complete/recheck/ProfileB/DatasetC all
+dotnet run --project benchmarks/TSqlFormatter.Benchmarks -c Release --no-build -- --sql-prompt-validation "C:\local-sql\DatasetC" local/profiles/source/ProfileB.json artifacts/sql-complete/recheck/ProfileB/DatasetC all
 ```
 
 Повторите для DatasetD и ProfileC. Историческое имя команды сохраняется;

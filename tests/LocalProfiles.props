@@ -1,0 +1,15 @@
+<Project>
+  <PropertyGroup>
+    <LocalProfileDirectory Condition="'$(LocalProfileDirectory)' == ''">$(MSBuildThisFileDirectory)..\local\profiles\source</LocalProfileDirectory>
+    <LocalProfilesAvailable Condition="Exists('$(LocalProfileDirectory)/ProfileA.json') And Exists('$(LocalProfileDirectory)/ProfileB.json') And Exists('$(LocalProfileDirectory)/ProfileC.json') And Exists('$(LocalProfileDirectory)/ReadableVertical.json') And Exists('$(LocalProfileDirectory)/CompactQueries.json') And Exists('$(LocalProfileDirectory)/profile-values.tsv') And Exists('$(LocalProfileDirectory)/sql-complete-correspondence.tsv') And Exists('$(LocalProfileDirectory)/sql-complete-working-mapping.tsv')">true</LocalProfilesAvailable>
+    <DefineConstants Condition="'$(LocalProfilesAvailable)' == 'true'">$(DefineConstants);LOCAL_PROFILES_AVAILABLE</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)LocalProfilesAttributes.cs" Link="LocalProfilesAttributes.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(LocalProfilesAvailable)' == 'true'">
+    <None Include="$(LocalProfileDirectory)/*.json" Link="NativeProfiles/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(LocalProfileDirectory)/sql-complete-*.tsv" Link="NativeProfiles/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(LocalProfileDirectory)/profile-values.tsv" Link="SqlCompleteParity/profile-values.tsv" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

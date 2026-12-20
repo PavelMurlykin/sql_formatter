@@ -11,7 +11,7 @@ public sealed class NativeProfileAlternativesTests
     private static string ParityPath(string file) => Path.Combine(AppContext.BaseDirectory, "SqlCompleteParity", file);
     private static string ProfilePath(string file) => Path.Combine(AppContext.BaseDirectory, "NativeProfiles", file);
 
-    [Fact]
+    [LocalProfilesFact]
     public void Both_ready_profiles_are_reproducible_native_v2_snapshots_and_lossless_in_the_editor()
     {
         var serializer = new SqlFormatterConfigurationSerializer();
@@ -29,7 +29,7 @@ public sealed class NativeProfileAlternativesTests
         Assert.NotEqual(serializer.SerializeV2(NativeFormattingPresets.Profiles[0].Options), serializer.SerializeV2(NativeFormattingPresets.Profiles[1].Options));
     }
 
-    [Fact]
+    [LocalProfilesFact]
     public void Correspondence_preserves_every_scalar_of_both_profiles_and_does_not_claim_xml_conversion()
     {
         var snapshot = File.ReadAllBytes(ParityPath("profile-values.tsv"));

@@ -10,7 +10,7 @@ public sealed class SqlPromptSyntaxRegressionTests
     private static FormattingOptions Profile => new SqlFormatterConfigurationSerializer().Deserialize(
         File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "NativeProfiles", "ProfileA.json")));
 
-    [Theory]
+    [LocalProfilesTheory]
     [InlineData("Schema.sql", "UQ_other", "dbo.trg_sample")] // NM0203, NM0961, NM0962, AM0291, RD0247, FL0308
     [InlineData("Expressions.sql", "UNION ALL", "VARCHAR(12)")] // CS0942, RD0706
     public void ProfileA_preserves_object_names_and_expression_contracts(string file, string first, string second)
@@ -20,7 +20,7 @@ public sealed class SqlPromptSyntaxRegressionTests
         Assert.Contains(second, text);
     }
 
-    [Fact]
+    [LocalProfilesFact]
     public void ProfileA_statement_boundaries_keep_both_branches_and_exact_identifier_spelling()
     {
         // FM0251, CV0201, NM0259 and CS0844. The "o" in the alias is Cyrillic.
@@ -33,7 +33,7 @@ public sealed class SqlPromptSyntaxRegressionTests
         Assert.Contains("-- keep this branch", text);
     }
 
-    [Theory]
+    [LocalProfilesTheory]
     [InlineData("SELECT 1\n;WITH", "SELECT 1;\r\n\r\nWITH")]
     [InlineData("SELECT 1 -- explain\n;WITH", "SELECT 1; -- explain")]
     [InlineData("SELECT 1 /* note */\n;WITH", "SELECT 1; /* note */")]
@@ -54,7 +54,7 @@ public sealed class SqlPromptSyntaxRegressionTests
         Assert.Contains("WITH ids", text);
     }
 
-    [Theory]
+    [LocalProfilesTheory]
     [InlineData("PRINT 'a'/* first */; -- second\nSELECT 2;")]
     [InlineData("PRINT 'a' -- first\n; /* second */ SELECT 2;")]
     [InlineData("/* first */; -- second\nSELECT 2;")]
@@ -68,7 +68,7 @@ public sealed class SqlPromptSyntaxRegressionTests
         Assert.Equal(text, Format(text));
     }
 
-    [Theory]
+    [LocalProfilesTheory]
     [InlineData("BEGIN ;SELECT 1 END;", "SELECT 1;")]
     [InlineData("BEGIN;\n;THROW 50000, 'stop', 1; END;", "BEGIN;\r\n    THROW 50000")]
     [InlineData("BEGIN\n;THROW 50000, 'stop', 1; END;", "BEGIN;\r\n    THROW 50000")]
@@ -82,7 +82,7 @@ public sealed class SqlPromptSyntaxRegressionTests
         Assert.DoesNotContain(text.Split('\n'), line => line.Trim() == ";");
     }
 
-    [Theory]
+    [LocalProfilesTheory]
     [InlineData("INT DEFAULT ((1))", "DEFAULT 1")]
     [InlineData("VARCHAR(8) DEFAULT('AB')", "DEFAULT 'AB'")]
     [InlineData("VARCHAR(8) DEFAULT (HOST_NAME())", "DEFAULT HOST_NAME()")]
@@ -97,7 +97,7 @@ public sealed class SqlPromptSyntaxRegressionTests
         if (column.Contains("pinned")) Assert.Matches(@"\(\s*/\* pinned \*/\s*1\s*\)", text);
     }
 
-    [Fact]
+    [LocalProfilesFact]
     public void Window_function_factor_retains_arithmetic_precedence_and_exact_names()
     {
         const string sql = "SELECT n - (ROW_NUMBER() OVER (ORDER BY n)) * 2 AS grp FROM dbo.t;";
@@ -113,7 +113,7 @@ public sealed class SqlPromptSyntaxRegressionTests
         Assert.Contains("(ROW_NUMBER()", new ScriptDomSqlFormatter().Format(sql, disabled, new FormatRequest()).Text);
     }
 
-    [Theory]
+    [LocalProfilesTheory]
     [InlineData("USE [WorkDb]", "USE WorkDb;")]
     [InlineData("SELECT [ItemId] FROM [WorkDb].[dbo].[Items]", "FROM WorkDb.dbo.Items;")]
     [InlineData("EXEC [WorkDb].[dbo].[ReadItems]", "EXEC WorkDb.dbo.ReadItems;")]
@@ -125,7 +125,7 @@ public sealed class SqlPromptSyntaxRegressionTests
         Assert.DoesNotContain("[", result);
     }
 
-    [Theory]
+    [LocalProfilesTheory]
     [InlineData("IF @x=1 SELECT 1 ELSE IF @x=2 SELECT 2 ELSE IF @x=3 SELECT 3 ELSE SELECT 4")]
     [InlineData("IF @x=1 BEGIN SELECT 1 END ELSE IF @x=2 BEGIN SELECT 2 END ELSE IF @x=3 BEGIN SELECT 3 END ELSE BEGIN SELECT 4 END")]
     [InlineData("IF @var = 1\nBEGIN\n\tSELECT 1\nEND\n\tELSE IF @var = 2\n\tBEGIN\n\t\tSELECT 2\n\tEND\n\t\tELSE IF @var = 3\n\t\tBEGIN\n\t\t\tSELECT 3\n\t\tEND\nELSE SELECT 4")]
@@ -139,7 +139,7 @@ public sealed class SqlPromptSyntaxRegressionTests
         Assert.Equal(2, alternatives.Count(line => line.StartsWith("ELSE IF", StringComparison.Ordinal)));
     }
 
-    [Theory]
+    [LocalProfilesTheory]
     [InlineData("SELECT [Group], [Order Details], [a]]b], [1st], [@NotAVariable] FROM [dbo].[Items]", "[Group]")]
     [InlineData("SELECT N'[dbo].[Items];', [NormalName] FROM [dbo].[Items] -- [keep];", "N'[dbo].[Items];'")]
     [InlineData("SELECT [Код] FROM [База].[Схема].[Таблица]", "База.Схема.Таблица;")]
@@ -156,7 +156,7 @@ public sealed class SqlPromptSyntaxRegressionTests
         if (source.Contains("--")) Assert.Contains("-- [keep];", text);
     }
 
-    [Fact]
+    [LocalProfilesFact]
     public void Adjacent_bracketed_column_and_alias_keep_separate_identifiers()
     {
         string text = Format("SELECT [ItemId][ItemAlias] FROM [dbo].[Items]");
@@ -168,7 +168,7 @@ public sealed class SqlPromptSyntaxRegressionTests
         Assert.Equal("ItemId", Assert.IsType<ColumnReferenceExpression>(column.Expression).MultiPartIdentifier.Identifiers.Single().Value);
     }
 
-    [Theory]
+    [LocalProfilesTheory]
     [InlineData("USE [WorkDb]\nGO\nSELECT 1 -- keep\nGO\nPRINT 'x'", 3)]
     [InlineData("CREATE FUNCTION [dbo].[ReadItems]() RETURNS TABLE AS RETURN (SELECT [Id] FROM [dbo].[Items])", 1)]
     [InlineData("CREATE VIEW [dbo].[ItemView] AS SELECT [Id] FROM [dbo].[Items]", 1)]
@@ -188,7 +188,7 @@ public sealed class SqlPromptSyntaxRegressionTests
         if (source.Contains("--")) Assert.Contains("1; -- keep", text);
     }
 
-    [Fact]
+    [LocalProfilesFact]
     public void Defaults_retain_brackets_and_missing_terminators_and_each_rule_can_be_disabled()
     {
         const string source = "USE [WorkDb]";
@@ -202,7 +202,7 @@ public sealed class SqlPromptSyntaxRegressionTests
         Assert.DoesNotContain(";", formatter.Format(source, semicolons, new FormatRequest()).Text);
     }
 
-    [Fact]
+    [LocalProfilesFact]
     public void Bracket_removal_composes_with_explicit_identifier_and_alias_casing()
     {
         const string source = "SELECT [ItemId][ItemAlias] FROM [dbo].[Items]";
@@ -220,7 +220,7 @@ public sealed class SqlPromptSyntaxRegressionTests
         Assert.Contains("[ItemAlias] FROM [dbo].[Items]", selection.Text);
     }
 
-    [Fact]
+    [LocalProfilesFact]
     public void Disabled_regions_keep_optional_brackets_and_missing_semicolons()
     {
         const string region = "\nSELECT [Id] FROM [dbo].[Items]\n";
@@ -230,7 +230,7 @@ public sealed class SqlPromptSyntaxRegressionTests
         Assert.Contains("FROM dbo.Items;", text);
     }
 
-    [Theory]
+    [LocalProfilesTheory]
     [InlineData("SELECT [Id] FROM [dbo].[Items] WHERE [Id]=1", "WHERE [Id]=1", "WHERE Id = 1")]
     [InlineData("SELECT [Id] FROM [dbo].[Items] WHERE [Id]=1", "[Id]", "Id")]
     [InlineData("USE [FirstDb]\nUSE [SecondDb]", "USE [SecondDb]", "USE SecondDb;")]
@@ -244,7 +244,7 @@ public sealed class SqlPromptSyntaxRegressionTests
         Assert.Equal(expected, result.Edits.Single().NewText);
     }
 
-    [Theory]
+    [LocalProfilesTheory]
     [InlineData("CREATE VIEW [dbo].[ItemView] AS SELECT [Id] FROM [dbo].[Items]", "SELECT [Id] FROM [dbo].[Items]", 0)]
     [InlineData("CREATE FUNCTION [dbo].[ReadItems]() RETURNS TABLE AS RETURN (SELECT [Id] FROM [dbo].[Items])", "SELECT [Id] FROM [dbo].[Items]", 0)]
     [InlineData("SELECT [First] FROM [dbo].[Items] WHERE [Id]=1\nSELECT [Second] FROM [dbo].[Items]", "WHERE [Id]=1\nSELECT [Second] FROM [dbo].[Items]", 1)]
@@ -261,7 +261,7 @@ public sealed class SqlPromptSyntaxRegressionTests
         Assert.True(new ScriptDomSqlParser().Parse(result.Text, SqlDialectVersion.Auto).ParseSucceeded);
     }
 
-    [Fact]
+    [LocalProfilesFact]
     public void Real_nested_if_keeps_its_indent_while_the_outer_else_chain_stays_flat()
     {
         string text = Format("IF @outer=1 BEGIN IF @inner=1 SELECT 1 ELSE SELECT 2 END ELSE IF @outer=2 SELECT 3 ELSE SELECT 4");
@@ -270,7 +270,7 @@ public sealed class SqlPromptSyntaxRegressionTests
         Assert.Contains("\r\nELSE IF @outer", text);
     }
 
-    [Fact]
+    [LocalProfilesFact]
     public void User_reported_chain_matches_the_requested_layout()
     {
         const string source = "IF @var = 1\nBEGIN\n\tSELECT 1\nEND\n\tELSE IF @var = 2\n\tBEGIN\n\t\tSELECT 2\n\tEND\n\t\tELSE IF @var = 3\n\t\tBEGIN\n\t\t\tSELECT 3\n\t\tEND";
@@ -278,7 +278,7 @@ public sealed class SqlPromptSyntaxRegressionTests
         Assert.Equal(expected, Format(source).Replace("\r\n", "\n").TrimEnd());
     }
 
-    [Fact]
+    [LocalProfilesFact]
     public void Expression_selection_keeps_parentheses_elsewhere_in_the_same_query()
     {
         const string prefix = "SELECT (ROW_NUMBER() OVER (ORDER BY n)) * 2, ";
@@ -290,7 +290,7 @@ public sealed class SqlPromptSyntaxRegressionTests
         Assert.Equal(prefix + "i + 1" + suffix, result.Text);
     }
 
-    [Theory]
+    [LocalProfilesTheory]
     [InlineData("create table [dbo].[t] (id int default (1));", "DEFAULT 1")]
     [InlineData("select 1 -- note\n;with c as (SELECT 2 AS x) select x from c;", "SELECT 1; -- note")]
     [InlineData("SELECT (ROW_NUMBER() OVER (ORDER BY n)) * 2 FROM dbo.t;", "SELECT ROW_NUMBER()")]
@@ -306,7 +306,7 @@ public sealed class SqlPromptSyntaxRegressionTests
         Assert.DoesNotContain("GO", result.Text);
     }
 
-    [Fact]
+    [LocalProfilesFact]
     public void Final_go_requires_a_complete_sql_file_and_an_explicit_profile_setting()
     {
         const string sql = "select 1";
@@ -336,7 +336,7 @@ public sealed class SqlPromptSyntaxRegressionTests
         }
     }
 
-    [Theory]
+    [LocalProfilesTheory]
     [InlineData(false, "SELECT 1;")]
     [InlineData(true, "SELECT ROW_NUMBER() OVER (ORDER BY e.id) AS rn FROM dbo.events AS e;")]
     public void Missing_go_uses_the_configured_break_on_the_first_pass(bool windows, string sql)
@@ -352,7 +352,7 @@ public sealed class SqlPromptSyntaxRegressionTests
         Assert.Equal(first.Text, formatter.Format(first.Text, options, file).Text);
     }
 
-    [Theory]
+    [LocalProfilesTheory]
     [InlineData("SELECT 1; -- end", "SELECT 1; -- end\r\nGO\r\n")]
     [InlineData("SELECT 1;\n/* end */\n", "/* end */\r\nGO\r\n")]
     [InlineData("SELECT 1;\nGO\n\n", "SELECT 1;\r\nGO\r\n")]
@@ -373,7 +373,7 @@ public sealed class SqlPromptSyntaxRegressionTests
         Assert.Equal(sql.Contains("SELECT 2") ? 2 : 1, parsed.Tokens.Count(t => t.TokenType == TSqlTokenType.Go));
     }
 
-    [Theory]
+    [LocalProfilesTheory]
     [InlineData("")]
     [InlineData("-- no statements")]
     [InlineData("  \n\t")]
@@ -386,7 +386,7 @@ public sealed class SqlPromptSyntaxRegressionTests
         if (sql.Contains("off")) Assert.Contains(sql.Substring(sql.IndexOf("-- SQL", StringComparison.Ordinal)), result.Text);
     }
 
-    [Fact]
+    [LocalProfilesFact]
     public void Unsupported_batch_repeat_count_is_reported_and_left_intact()
     {
         const string sql = "select 1\nGO 2\n";
@@ -396,7 +396,7 @@ public sealed class SqlPromptSyntaxRegressionTests
         Assert.Contains(result.Diagnostics, d => d.Severity == FormatterDiagnosticSeverity.Error);
     }
 
-    [Fact]
+    [LocalProfilesFact]
     public void Syntax_controls_roundtrip_and_preview_the_same_file_as_the_editor()
     {
         var imported = new SettingsEditorModel();
@@ -419,7 +419,7 @@ public sealed class SqlPromptSyntaxRegressionTests
         }
     }
 
-    [Fact]
+    [LocalProfilesFact]
     public void Token_validation_accepts_only_the_requested_bracket_and_terminator_edits()
     {
         var parser = new ScriptDomSqlParser();

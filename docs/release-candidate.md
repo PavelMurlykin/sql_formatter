@@ -1,7 +1,8 @@
 # Local release packaging
 
-All distributable installers and formatting profiles are saved in repository-root
-`release/`, following [AGENTS.md](../AGENTS.md). Build intermediates and logs stay
+Distributable installers are saved in repository-root `release/`, following
+[AGENTS.md](../AGENTS.md). Reference profiles stay in `local/profiles/source/`.
+Build intermediates and logs stay
 in `artifacts/` or `bin/obj`.
 
 ## Build and verify
@@ -16,7 +17,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Build-Release.ps1
 When NuGet is unavailable and the packages are cached:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Build-Release.ps1 -RestoreSource C:\Users\PAVEL\.nuget\packages
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Build-Release.ps1 -RestoreSource "$env:USERPROFILE\.nuget\packages"
 ```
 
 `Build-ReleaseCandidate.ps1` remains an alias for the same procedure. Its optional
@@ -25,9 +26,9 @@ Rerunning refreshes the deliverables. `-SkipRestore` requires previously restore
 solution, release-smoke and settings-UI projects.
 
 The builder performs a Release solution build and tests, checks the manifests and
-required assets in each VSIX, copies the three canonical JSON profiles, tests
-their import/store/formatting and analysis/history/environment/safety/query-result behavior against extracted
-package libraries, runs the SSMS20 upgrade regression and WinForms settings
+required assets in each VSIX, tests local reference-profile import and formatting
+and shared editor behavior against extracted package libraries when local inputs are
+available, runs the SSMS20 upgrade regression and WinForms settings
 scenario, and packs/installs/smoke-tests formatting and analysis in the local CLI. It writes
 `release-manifest.json` with deliverable versions and SHA-256 values and
 `profile-verification.json` with profile results. It does not install IDE
@@ -44,8 +45,7 @@ separately in [release validation](../release/VALIDATION.md).
 | SSMS 22 x64 | TSqlFormatter.SSMS22.vsix | 0.6.14 |
 | CLI, .NET 10 Runtime | TSqlFormatter.Tool.0.1.0-preview.8.nupkg | 0.1.0-preview.8 |
 
-Profiles: `ProfileA.json`, `ProfileB.json`, `ProfileC.json`.
-The conversion limitations remain documented in the manuals and profile reports.
+Local reference inputs are described in [configuration guidance](../examples/profiles/README.md).
 
 Use the [Russian](../release/README.ru.md) or [English](../release/README.en.md)
 installation guide. SSMS 20 requires the supplied Administrator PowerShell script

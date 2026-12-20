@@ -9,7 +9,7 @@ namespace TSqlFormatter.Configuration;
 /// <summary>Lossless requirements-to-native correspondence. Deliberately does not decode XML enums.</summary>
 public static class ProfileCorrespondenceReport
 {
-    public const string SnapshotSha256 = "51FC02E8E1AD6CB0487AA4B419BC543560DD2A4D93A7F73B03ED904581B66829";
+    public const string SnapshotSha256 = "512194DAB1AF81E18C2CABB7D6D8A7FD6395C1CF577FDFED73B97F10C68E5DFC";
 
     public static string Create(byte[] normalizedSnapshot, string coverageLedger)
     {

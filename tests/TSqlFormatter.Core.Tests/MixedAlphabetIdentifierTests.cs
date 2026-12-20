@@ -15,7 +15,7 @@ public sealed class MixedAlphabetIdentifierTests
     private static FormattingOptions ProfileA => new SqlFormatterConfigurationSerializer().Deserialize(
         File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "NativeProfiles", "ProfileA.json")));
 
-    [Theory]
+    [LocalProfilesTheory]
     [InlineData("[", "]", QuoteType.SquareBracket)]
     [InlineData("", "", QuoteType.NotQuoted)]
     [InlineData("\"", "\"", QuoteType.DoubleQuote)]
@@ -45,7 +45,7 @@ public sealed class MixedAlphabetIdentifierTests
         Assert.False(formatter.Format(formatted.Text, options, request).Changed);
     }
 
-    [Theory]
+    [LocalProfilesTheory]
     [InlineData(Column, "PriceSpecial")]
     [InlineData(Constraint, "DF_price_Special")]
     [InlineData(Index, "IX_price_ix")]

@@ -1,8 +1,8 @@
 # ProfileA: профиль SQL Prompt
 
-Готовый файл: [`release/ProfileA.json`](../release/ProfileA.json).
+Готовый файл: `local/profiles/source/ProfileA.json`.
 Это конфигурация нашего расширения в формате JSON v2, подготовленная по двум экспортам
-ProfileA и всем 16 скриншотам из `.codex-remote-attachments/sql_prompt`.
+ProfileA и 16 локальным снимкам настроек.
 Импортировать нужно этот JSON; непосредственный импорт `.sqlpromptstylev2` или исходного
 JSON SQL Prompt не добавлялся.
 
@@ -115,7 +115,7 @@ ELSE IF оформляется как продолжение цепочки на
 различий CRLF/LF и завершающих переводов строки; остальные пробелы значимы.
 
 ```powershell
-dotnet run --project benchmarks/TSqlFormatter.Benchmarks/TSqlFormatter.Benchmarks.csproj -- --sql-prompt-validation "C:\local-sql\DatasetA\Stored Procedures" "C:\git\sql_formatter\examples\profiles\ProfileA.json" "C:\git\sql_formatter\artifacts\sql-prompt\comparison" git
+dotnet run --project benchmarks/TSqlFormatter.Benchmarks/TSqlFormatter.Benchmarks.csproj -- --sql-prompt-validation "C:\local-sql\DatasetA\Stored Procedures" local/profiles/source/ProfileA.json artifacts/sql-prompt/comparison git
 ```
 
 Инструмент записывает `files.tsv`, `summary.txt` и локальные результаты для просмотра

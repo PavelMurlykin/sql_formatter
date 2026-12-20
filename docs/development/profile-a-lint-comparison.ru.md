@@ -17,7 +17,7 @@ $ref = Join-Path $PWD "artifacts/profile-a-reference-$([guid]::NewGuid())"
 $cli = Join-Path $ref 'tools/net10.0/any/TSqlFormatter.Cli.dll'
 $common = @('-Source', $source, '-ExpectedFiles', $count)
 $run = & pwsh -NoProfile -File scripts/Verify-ProfileALint.ps1 @common `
-    -Cli $cli -Profile release/ProfileA.json
+    -Cli $cli -Profile local/profiles/source/ProfileA.json
 if ($LASTEXITCODE -notin 0,1) { throw "Эталонный прогон не завершён. $run" }
 $baseline = ($run | Where-Object { $_ -like 'ProfileA report: *' }) -replace '^ProfileA report: ', ''
 $run
@@ -25,7 +25,7 @@ $run
 dotnet build src/TSqlFormatter.Cli -c Release
 if ($LASTEXITCODE) { throw 'Ошибка сборки CLI' }
 pwsh -NoProfile -File scripts/Verify-ProfileALint.ps1 @common `
-    -Profile examples/profiles/ProfileA.json -BaselineReport $baseline
+    -Profile local/profiles/source/ProfileA.json -BaselineReport $baseline
 ```
 
 `ProfileA report` указывает на каталог в `artifacts/profile-a-lint/`. Для последующих запусков сохраните весь каталог эталона, включая `after/`. Допустим завершённый эталон с замечаниями. Смена набора SQL, вложенной конфигурации, правил или компонентов линтера требует нового эталона. Корневой профиль сравниваемых версий может различаться. Если в корне источника уже есть `.tsqlformatter.json`, его содержимое должно совпадать с переданным профилем. Для разных профилей используйте отдельную копию входа без этого файла.
@@ -93,7 +93,7 @@ ExternalAnalyzer, профиль и правила подсчёта полног
 
 ```powershell
 pwsh -NoProfile -File tests/ProfileALint.Tests.ps1
-pwsh -NoProfile -File tests/ProfileALayout.Tests.ps1 -ExpectInitialGrowth -Cli $cli -Profile release/ProfileA.json
+pwsh -NoProfile -File tests/ProfileALayout.Tests.ps1 -ExpectInitialGrowth -Cli $cli -Profile local/profiles/source/ProfileA.json
 pwsh -NoProfile -File tests/ProfileALayout.Tests.ps1 -RequireNoGrowth
 dotnet test tests/TSqlFormatter.Core.Tests -c Release --filter FullyQualifiedName~ProfileALayoutTests
 ```

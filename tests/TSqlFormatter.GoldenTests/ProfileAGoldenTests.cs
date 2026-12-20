@@ -5,7 +5,7 @@ namespace TSqlFormatter.GoldenTests;
 
 public sealed class ProfileAGoldenTests
 {
-    [Theory]
+    [LocalProfilesTheory]
     [InlineData("-- ids\nselect item_id from dbo.items\nGO", "-- ids\r\nSELECT item_id FROM dbo.items;\r\nGO\r\n")]
     [InlineData("select 1 -- keep\nGO", "SELECT 1; -- keep\r\nGO\r\n")]
     [InlineData("select 1\nGO\nselect 2\nGO", "SELECT 1;\r\nGO\r\n\r\nSELECT 2;\r\nGO\r\n")]
@@ -16,7 +16,7 @@ public sealed class ProfileAGoldenTests
     public void Released_profile_preserves_batch_boundaries_comments_and_procedure_signature(string sql, string expected)
     {
         var profile = new SqlFormatterConfigurationSerializer().Deserialize(
-            File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "ProfileA.json")));
+            File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "NativeProfiles", "ProfileA.json")));
         var formatter = new ScriptDomSqlFormatter();
         var result = formatter.Format(sql, profile, new FormatRequest());
         Assert.True(result.ParseSucceeded);

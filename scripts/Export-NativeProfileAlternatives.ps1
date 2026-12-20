@@ -11,7 +11,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Configuration build failed.' }
 Add-Type -Path (Join-Path $projectRoot 'src/TSqlFormatter.Core/bin/Debug/netstandard2.0/TSqlFormatter.Core.dll')
 Add-Type -Path (Join-Path $projectRoot 'src/TSqlFormatter.Configuration/bin/Debug/netstandard2.0/TSqlFormatter.Configuration.dll')
 $serializer = [TSqlFormatter.Configuration.SqlFormatterConfigurationSerializer]::new($null)
-$outputDirectory = Join-Path $projectRoot 'examples/profiles'
+$outputDirectory = Join-Path $projectRoot 'local/profiles/source'
 $inventoryDirectory = Join-Path $projectRoot 'tests/TSqlFormatter.Core.Tests/SqlCompleteParity'
 $utf8 = [System.Text.UTF8Encoding]::new($false)
 
@@ -30,7 +30,7 @@ function Sync-GeneratedFile([string] $path, [string] $content) {
 foreach ($profile in [TSqlFormatter.Configuration.NativeFormattingPresets]::Profiles) {
     Sync-GeneratedFile (Join-Path $outputDirectory ($profile.Id + '.json')) ($serializer.SerializeV2($profile.Options))
 }
-$snapshot = [System.IO.File]::ReadAllBytes((Join-Path $inventoryDirectory 'profile-values.tsv'))
+$snapshot = [System.IO.File]::ReadAllBytes((Join-Path $outputDirectory 'profile-values.tsv'))
 $coverage = [System.IO.File]::ReadAllText((Join-Path $inventoryDirectory 'coverage.tsv'))
 $report = [TSqlFormatter.Configuration.ProfileCorrespondenceReport]::Create($snapshot, $coverage)
 Sync-GeneratedFile (Join-Path $outputDirectory 'sql-complete-correspondence.tsv') $report

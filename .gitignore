@@ -9,3 +9,12 @@ artifacts/
 .codex-remote-attachments/
 release/*.vsix
 release/*.nupkg
+
+# Local profiles, private reference data, identity mapping and analyzer adapter.
+/local/
+/examples/profiles/*.json
+/examples/profiles/*.tsv
+/release/*.json
+!/release/release-manifest.json
+!/release/profile-verification.json
+/tests/TSqlFormatter.Core.Tests/SqlCompleteParity/profile-values.tsv

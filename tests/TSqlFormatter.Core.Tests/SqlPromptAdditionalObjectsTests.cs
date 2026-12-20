@@ -10,7 +10,7 @@ public sealed class SqlPromptAdditionalObjectsTests
     private static FormattingOptions Profile => new SqlFormatterConfigurationSerializer().Deserialize(
         File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "NativeProfiles", "ProfileA.json")));
 
-    [Theory]
+    [LocalProfilesTheory]
     [InlineData("Columns.sql", "AS YEAR(start_on)", "-- following year")] // FM0269, FM0471
     [InlineData("Modules.sql", "-- Reject updates", "ROLLBACK TRANSACTION;")] // FL0272, FM0218, FM0276
     public void ProfileA_object_definitions_keep_expressions_blocks_and_comments(string file, string first, string second)
@@ -20,7 +20,7 @@ public sealed class SqlPromptAdditionalObjectsTests
         Assert.Contains(second, text);
     }
 
-    [Theory]
+    [LocalProfilesTheory]
     [InlineData("TOP (2)")]
     [InlineData("DISTINCT")]
     public void Query_modifiers_use_the_configured_list_indent_even_after_comments(string modifier)
@@ -31,7 +31,7 @@ public sealed class SqlPromptAdditionalObjectsTests
         Assert.Contains($"{modifier}\n        id\n        , label -- keep\n        , code", text);
     }
 
-    [Fact]
+    [LocalProfilesFact]
     public void Parentheses_at_the_start_of_a_list_item_preserve_its_indent()
     {
         var text = Verify("SELECT ((1 + 2)) * -- keep\n    (3) AS a, b, -- last\n    SUM(c) OVER () FROM dbo.items;",
@@ -40,7 +40,7 @@ public sealed class SqlPromptAdditionalObjectsTests
         Assert.Contains("\n    , b, -- last\n      SUM(c)", text);
     }
 
-    [Fact]
+    [LocalProfilesFact]
     public void Scalar_subquery_stays_with_its_comma_and_protected_item_sets_the_list_column()
     {
         const string region = "-- SQL Prompt formatting off\n                id\n                -- SQL Prompt formatting on";
@@ -51,7 +51,7 @@ public sealed class SqlPromptAdditionalObjectsTests
         Assert.Contains("\n      ) AS details;", text);
     }
 
-    [Fact]
+    [LocalProfilesFact]
     public void Comment_alignment_preserves_headers_and_does_not_pad_commas()
     {
         var text = Verify("-- header\nSELECT id, -- id\n    label, -- label\n    code -- last\nFROM dbo.items;");
@@ -61,7 +61,7 @@ public sealed class SqlPromptAdditionalObjectsTests
         Assert.Contains("\n    , code, -- keep\n      label", later);
     }
 
-    [Theory]
+    [LocalProfilesTheory]
     [InlineData("CREATE TABLE dbo.items")]
     [InlineData("CREATE TABLE #items")]
     [InlineData("DECLARE @items TABLE")]
@@ -80,7 +80,7 @@ public sealed class SqlPromptAdditionalObjectsTests
         Assert.Equal(id.IndexOf("INT", StringComparison.Ordinal), computed.IndexOf("AS id", StringComparison.Ordinal));
     }
 
-    [Fact]
+    [LocalProfilesFact]
     public void Multiline_constraint_keeps_the_whole_column_list_expanded()
     {
         var text = Verify("CREATE TABLE dbo.items (\n    id INT NOT NULL,\n    label VARCHAR(10) NULL\n    CONSTRAINT UQ_items_label UNIQUE (label)\n);");
@@ -89,7 +89,7 @@ public sealed class SqlPromptAdditionalObjectsTests
         Assert.EndsWith("\n);\n", text);
     }
 
-    [Fact]
+    [LocalProfilesFact]
     public void Trigger_block_and_execute_as_option_have_independent_boundaries()
     {
         var text = Verify(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "ProfileA", "Modules.sql")));
@@ -100,7 +100,7 @@ public sealed class SqlPromptAdditionalObjectsTests
         Assert.Contains("WITH EXECUTE AS CALLER\nAS\nBEGIN", withAs);
     }
 
-    [Theory]
+    [LocalProfilesTheory]
     [InlineData("'a\n  b'")]
     [InlineData("N'a\r\n  b''c'")]
     [InlineData("N'a\rb'")]
@@ -116,7 +116,7 @@ public sealed class SqlPromptAdditionalObjectsTests
         Assert.Equal(result.Text, formatter.Format(result.Text, Profile, new FormatRequest()).Text);
     }
 
-    [Fact]
+    [LocalProfilesFact]
     public void Profile_does_not_add_a_leading_blank_line_to_an_empty_file()
     {
         var result = new ScriptDomSqlFormatter().Format("", Profile, new FormatRequest());
@@ -124,7 +124,7 @@ public sealed class SqlPromptAdditionalObjectsTests
         Assert.Equal("", result.Text);
     }
 
-    [Theory]
+    [LocalProfilesTheory]
     [InlineData("inherit", true)]
     [InlineData("always", true)]
     [InlineData("multiple", true)]
@@ -141,7 +141,7 @@ public sealed class SqlPromptAdditionalObjectsTests
         Assert.Contains("\n    , @second", procedure);
     }
 
-    [Fact]
+    [LocalProfilesFact]
     public void Long_function_headers_expand_and_align_types_and_defaults()
     {
         const string source = "CREATE FUNCTION dbo.CalculateTotal(@firstParameterWithLongName INT = 1, @secondParameterWithLongName DECIMAL(18, 8) = 2, @thirdParameterWithLongName VARCHAR(100) = 'Sample', @fourthParameterWithLongName BIGINT = 4) RETURNS INT AS BEGIN RETURN 1; END;";
@@ -153,7 +153,7 @@ public sealed class SqlPromptAdditionalObjectsTests
         Assert.Single(lines.Select(l => l.IndexOf('=')).Distinct());
     }
 
-    [Fact]
+    [LocalProfilesFact]
     public void Parameter_comments_force_a_safe_multiline_function_header()
     {
         var text = Verify("CREATE FUNCTION dbo.F(@id INT, -- keep parameter meaning\n @name VARCHAR(20)) RETURNS INT AS BEGIN RETURN @id; END;");
@@ -161,7 +161,7 @@ public sealed class SqlPromptAdditionalObjectsTests
         Assert.StartsWith("CREATE FUNCTION dbo.F\n(", text);
     }
 
-    [Fact]
+    [LocalProfilesFact]
     public void Temporal_period_and_inline_indexes_keep_their_own_closing_parentheses()
     {
         var text = Verify("CREATE TABLE dbo.HistoryItems (Id INT NOT NULL, ValidFrom DATETIME2 GENERATED ALWAYS AS ROW START NOT NULL, ValidTo DATETIME2 GENERATED ALWAYS AS ROW END NOT NULL, PERIOD FOR SYSTEM_TIME(ValidFrom, ValidTo), INDEX IX_Items NONCLUSTERED (Id ASC));");
@@ -170,7 +170,7 @@ public sealed class SqlPromptAdditionalObjectsTests
         Assert.Contains("\n);", text);
     }
 
-    [Fact]
+    [LocalProfilesFact]
     public void Derived_table_alias_columns_do_not_capture_the_query_closing_parenthesis()
     {
         var text = Verify("SELECT d.Id FROM (SELECT Id FROM dbo.Items WHERE Description IS NOT NULL AND Amount > 0 AND StatusCode = 'A sufficiently long status description to expand the derived query') AS d(Id);");
@@ -178,7 +178,7 @@ public sealed class SqlPromptAdditionalObjectsTests
         Assert.DoesNotContain("d(Id\n", text);
     }
 
-    [Theory]
+    [LocalProfilesTheory]
     [InlineData(true)]
     [InlineData(false)]
     public void Column_constraint_alignment_can_be_disabled_independently(bool align)
@@ -192,7 +192,7 @@ public sealed class SqlPromptAdditionalObjectsTests
         Assert.Equal(align ? 1 : 3, positions);
     }
 
-    [Fact]
+    [LocalProfilesFact]
     public void Column_constraints_can_align_without_type_alignment()
     {
         var options = Profile.With(rules: Profile.Rules.With("layout.alignDdlTypes", RuleValue.FromBoolean(false))
@@ -206,7 +206,7 @@ public sealed class SqlPromptAdditionalObjectsTests
         Assert.Contains("Description VARCHAR(30)", text);
     }
 
-    [Fact]
+    [LocalProfilesFact]
     public void Join_boolean_operators_indent_from_on_and_where_from_the_query()
     {
         var text = Verify("CREATE VIEW dbo.ItemsView AS SELECT i.Id, i.Description FROM dbo.Items AS i INNER JOIN dbo.OtherItems AS o ON o.Id = i.Id AND o.Status = 'Active' WHERE i.Amount > 0 AND i.Status = 'Available';");
@@ -214,7 +214,7 @@ public sealed class SqlPromptAdditionalObjectsTests
         Assert.Contains("\n    WHERE i.Amount > 0\n        AND i.Status = 'Available'", text);
     }
 
-    [Fact]
+    [LocalProfilesFact]
     public void Return_select_and_nested_joins_use_their_own_statement_columns()
     {
         var text = Verify(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "ProfileA", "Queries.sql")));
@@ -224,7 +224,7 @@ public sealed class SqlPromptAdditionalObjectsTests
         Assert.Contains("\n) AS b\n    ON b.item_id", text);
     }
 
-    [Theory]
+    [LocalProfilesTheory]
     [InlineData(55)]
     [InlineData(120)]
     [InlineData(160)]
@@ -244,7 +244,7 @@ public sealed class SqlPromptAdditionalObjectsTests
         }
     }
 
-    [Theory]
+    [LocalProfilesTheory]
     [InlineData(-1)]
     [InlineData(0)]
     [InlineData(1)]
@@ -256,7 +256,7 @@ public sealed class SqlPromptAdditionalObjectsTests
         Assert.Equal(delta >= 0, text.StartsWith(header, StringComparison.Ordinal));
     }
 
-    [Theory]
+    [LocalProfilesTheory]
     [InlineData(119)]
     [InlineData(120)]
     [InlineData(121)]
@@ -268,7 +268,7 @@ public sealed class SqlPromptAdditionalObjectsTests
         if (length >= 120) Assert.Contains("IN\n(\n    'a'\n    , '", text);
     }
 
-    [Theory]
+    [LocalProfilesTheory]
     [InlineData(55)]
     [InlineData(120)]
     [InlineData(160)]
@@ -284,7 +284,7 @@ public sealed class SqlPromptAdditionalObjectsTests
         if (limit > 55) Assert.Equal(2, text.Split("CAST((SELECT", StringSplitOptions.None).Length - 1);
     }
 
-    [Fact]
+    [LocalProfilesFact]
     public void Nested_boolean_groups_keep_their_own_closing_lines_around_a_long_subquery()
     {
         const string prefix = "SELECT id FROM dbo.items WHERE flag = 1 AND (@id = id OR EXISTS ";
@@ -305,7 +305,7 @@ public sealed class SqlPromptAdditionalObjectsTests
         Assert.Contains("\n        )\n    );", text);
     }
 
-    [Fact]
+    [LocalProfilesFact]
     public void Cte_after_a_leading_comma_keeps_the_with_anchor_and_protected_order_by()
     {
         const string region = "-- SQL Prompt formatting off\n    ORDER BY id\n    -- SQL Prompt formatting on";
@@ -315,7 +315,7 @@ public sealed class SqlPromptAdditionalObjectsTests
         Assert.Contains("\n    FROM a\n    " + region + "\n)", text);
     }
 
-    [Fact]
+    [LocalProfilesFact]
     public void Short_conditional_calls_compact_the_inner_expression_and_close_together()
     {
         var text = Verify("SET @result = COALESCE(\n    @value,\n    IIF(\n        CHARINDEX('/', @path) > 0,"
@@ -324,7 +324,7 @@ public sealed class SqlPromptAdditionalObjectsTests
         Assert.Contains("IIF(CASE", Verify("SET @ok = IIF( CASE WHEN @id = 1 THEN 1 ELSE 0 END = 1, 1, 0);"));
     }
 
-    [Fact]
+    [LocalProfilesFact]
     public void Parenthesized_parameters_and_empty_windows_do_not_leave_partial_pairs()
     {
         var keep = Profile.With(rules: Profile.Rules.With("syntax.keywordSpelling", RuleValue.FromBoolean(false))
@@ -334,7 +334,7 @@ public sealed class SqlPromptAdditionalObjectsTests
         Assert.Contains("OVER ()", Verify("SELECT SUM(price) OVER () -- total\nFROM dbo.items;"));
     }
 
-    [Fact]
+    [LocalProfilesFact]
     public void Expanded_values_and_window_keep_paired_delimiters()
     {
         var values = Verify(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "ProfileA", "Values.sql")));
@@ -351,7 +351,7 @@ public sealed class SqlPromptAdditionalObjectsTests
         Assert.Contains("\n, (\n    2\n    , 'b'\n  );", rows);
     }
 
-    [Theory]
+    [LocalProfilesTheory]
     [InlineData("INSERT dbo.dest (id) SELECT id FROM dbo.items WHERE id > 0;", "\nSELECT id\nFROM dbo.items\nWHERE")]
     [InlineData("UPDATE i SET code = 'a' FROM dbo.items AS i WHERE id = 1;", "\nFROM dbo.items AS i\nWHERE")]
     [InlineData("DELETE i FROM dbo.items AS i WHERE id = 1;", "\nFROM dbo.items AS i\nWHERE")]
@@ -365,7 +365,7 @@ public sealed class SqlPromptAdditionalObjectsTests
         if (source.StartsWith("MERGE", StringComparison.Ordinal)) Assert.Contains("\nWHEN MATCHED", text);
     }
 
-    [Fact]
+    [LocalProfilesFact]
     public void New_layout_settings_are_disabled_by_default_and_survive_profile_exchange()
     {
         Assert.Equal("inherit", FormattingOptions.Default.Rules.Get("layout.functionParameters").Choice);

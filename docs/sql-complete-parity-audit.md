@@ -6,8 +6,8 @@ SC-27 is complete within the version-specific preview boundaries below.
 
 ## Inventory and executable evidence
 
-The immutable `tests/TSqlFormatter.Core.Tests/SqlCompleteParity/profile-values.tsv`
-has SHA-256 `51FC02E8E1AD6CB0487AA4B419BC543560DD2A4D93A7F73B03ED904581B66829`.
+The immutable local `local/profiles/source/profile-values.tsv`
+has SHA-256 `512194DAB1AF81E18C2CABB7D6D8A7FD6395C1CF577FDFED73B97F10C68E5DFC`.
 The ledger accounts for 577 top-level groups and 977 scalar paths:
 969 `covered`, 8 `not_applicable`, zero unresolved paths. The only exclusions
 are the user-approved Subquery OptionHints paths (2026-09-30).

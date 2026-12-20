@@ -3,6 +3,7 @@ param([string]$RestoreSource = '', [switch]$SkipRestore)
 $ErrorActionPreference = 'Stop'
 $repository = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $release = Join-Path $repository 'release'
+$localProfiles = Join-Path $repository 'local/profiles/source'
 function Invoke-Dotnet {
     param([string[]]$Arguments)
     & dotnet @Arguments
@@ -48,10 +49,6 @@ try {
         } finally { $archive.Dispose() }
         $deliverables += [ordered]@{ file = [IO.Path]::GetFileName($path); host = $package.Host; version = $version }
     }
-    foreach ($name in @('ProfileA', 'ProfileB', 'ProfileC')) {
-        Copy-Item -LiteralPath "examples\profiles\$name.json" -Destination $release
-        $deliverables += [ordered]@{ file = "$name.json"; kind = 'native-formatting-profile' }
-    }
     Copy-Item -LiteralPath 'scripts\Install-SSMS20.ps1' -Destination $release
     $deliverables += [ordered]@{ file = 'Install-SSMS20.ps1'; kind = 'SSMS20-installer' }
     & (Join-Path $PSScriptRoot 'Verify-SettingsUi.ps1') -SkipRestore
@@ -67,7 +64,19 @@ try {
     $unpacked = Join-Path $cliOutput 'unpacked'
     [IO.Compression.ZipFile]::ExtractToDirectory((Join-Path $release $cliPackage.Name), $unpacked)
     $packagedCli = Join-Path $unpacked 'tools/net10.0/any/TSqlFormatter.Cli.dll'
-    & (Join-Path $PSScriptRoot 'Verify-ReleaseProfiles.ps1') -ReleaseDirectory $release -Cli $packagedCli
+    $profileFiles = @('ProfileA.json', 'ProfileB.json', 'ProfileC.json')
+    $availableProfiles = @($profileFiles | Where-Object { Test-Path -LiteralPath (Join-Path $localProfiles $_) -PathType Leaf })
+    if ($availableProfiles.Count -eq $profileFiles.Count) {
+        & (Join-Path $PSScriptRoot 'Verify-ReleaseProfiles.ps1') -ReleaseDirectory $release -ProfileDirectory $localProfiles -Cli $packagedCli
+        $profileCheck = 'Local reference-profile checks passed.'
+    } elseif ($availableProfiles.Count -eq 0) {
+        $profileCheck = 'Local reference-profile checks skipped (inputs unavailable).'
+        [ordered]@{ date = (Get-Date).ToString('yyyy-MM-dd'); scope = $profileCheck; result = 'skipped'; profiles = @(); packages = @() } |
+            ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $release 'profile-verification.json') -Encoding UTF8
+        Write-Output $profileCheck
+    } else {
+        throw 'Incomplete local reference-profile set. See examples/profiles/README.md.'
+    }
     $toolDirectory = Join-Path $cliOutput 'tool'
     Invoke-Dotnet @('tool', 'install', 'TSqlFormatter.Tool', '--tool-path', $toolDirectory, '--source', $cliOutput, '--version', $version)
     $text = 'select 1;' | & (Join-Path $toolDirectory 'tsqlformat.exe') -
@@ -77,7 +86,7 @@ try {
     foreach ($file in $deliverables) {
         $file.sha256 = (Get-FileHash -LiteralPath (Join-Path $release $file.file) -Algorithm SHA256).Hash.ToLowerInvariant()
     }
-    [ordered]@{ schemaVersion = 1; label = 'local-release'; files = $deliverables; note = 'Package checks and bundled-profile checks passed. Installed-host checks are recorded separately in VALIDATION.md. No publication.' } |
+    [ordered]@{ schemaVersion = 1; label = 'local-release'; files = $deliverables; note = "Package checks passed. $profileCheck Installed-host checks are recorded separately in VALIDATION.md. No publication." } |
         ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $release 'release-manifest.json') -Encoding UTF8
-    Write-Output "Release installers and profiles saved to $release"
+    Write-Output "Release installers saved to $release; reference profiles are local only."
 } finally { Pop-Location }

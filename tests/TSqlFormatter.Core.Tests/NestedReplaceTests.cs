@@ -17,7 +17,7 @@ public sealed class NestedReplaceTests
     private const SqlDialectVersion Dialect = SqlDialectVersion.Sql2019;
     private static readonly FormatRequest Request = new(dialect: Dialect);
 
-    [Fact]
+    [LocalProfilesFact]
     public void Fits_a_deep_chain_with_collations_and_preserves_every_original_token()
     {
         var source = Function(66);
@@ -34,7 +34,7 @@ public sealed class NestedReplaceTests
         Assert.False(formatter.Format(formatted.Text, ProfileA, Request).Changed);
     }
 
-    [Fact]
+    [LocalProfilesFact]
     public void Formats_only_the_chosen_pair_and_inserts_one_return_terminator()
     {
         const string other = Off + "\r\nSELECT    1;\r\n" + On + "\r\nGO\r\n";
@@ -59,7 +59,7 @@ public sealed class NestedReplaceTests
             ordinary.Text.Substring(ordinaryRegion.StartOffset, ordinaryRegion.Length));
     }
 
-    [Fact]
+    [LocalProfilesFact]
     public void Plain_formatting_preserves_the_original_region_and_the_result_stays_stable_after_removing_the_pair()
     {
         var source = Function(66, protect: true);
@@ -73,7 +73,7 @@ public sealed class NestedReplaceTests
         Assert.False(formatter.Format(withoutMarkers, ProfileA, Request).Changed);
     }
 
-    [Theory]
+    [LocalProfilesTheory]
     [InlineData("partial", "TSF3130")]
     [InlineData("unclosed", "TSF3130")]
     [InlineData("nested", "TSF3130")]

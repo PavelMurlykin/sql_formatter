@@ -10,7 +10,7 @@ public sealed class SqlCompleteWorkingProfileTests
     private static FormattingOptions Profile(string name) => new SqlFormatterConfigurationSerializer().Deserialize(
         File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "NativeProfiles", name + ".json")));
 
-    [Theory]
+    [LocalProfilesTheory]
     [InlineData("ProfileB", "remove")]
     [InlineData("ProfileC", "insert")]
     public void Working_profiles_import_and_roundtrip_all_native_values(string name, string commaSpace)
@@ -77,11 +77,11 @@ public sealed class SqlCompleteWorkingProfileTests
             foreach (var source in sources) yield return new object[] { name, source };
     }
 
-    [Theory]
+    [LocalProfilesTheory]
     [MemberData(nameof(Cases))]
     public void Working_profiles_preserve_sql_tokens_and_repeat_stably(string name, string source) => Verify(source, Profile(name));
 
-    [Theory]
+    [LocalProfilesTheory]
     [InlineData("ProfileB", 3, 972, 92)]
     [InlineData("ProfileC", 4, 977, 97)]
     public void Mapping_accounts_for_every_original_field_and_records_uncertain_modes(
@@ -107,7 +107,7 @@ public sealed class SqlCompleteWorkingProfileTests
         }
     }
 
-    [Theory]
+    [LocalProfilesTheory]
     [InlineData("ProfileB", "Id,\nName")]
     [InlineData("ProfileC", "Id, Name")]
     public void Column_policies_apply_in_document_stored_code_and_nested_queries(string name, string columns)
@@ -123,14 +123,14 @@ public sealed class SqlCompleteWorkingProfileTests
             Assert.Contains("SELECT\n" + columns, formatted);
         }
     }
-    [Fact]
+    [LocalProfilesFact]
     public void ProfileC_short_query_threshold_overrides_column_wrapping()
     {
         const string source = "SELECT Id, Name FROM dbo.Items;";
         Assert.Contains("SELECT\nId,\nName", Verify(source, Profile("ProfileB")));
         Assert.Equal(source, Verify(source, Profile("ProfileC")));
     }
-    [Theory]
+    [LocalProfilesTheory]
     [InlineData("ProfileB")]
     [InlineData("ProfileC")]
     public void Long_union_chains_share_the_first_branch_anchor(string name)
@@ -142,7 +142,7 @@ public sealed class SqlCompleteWorkingProfileTests
         Assert.Equal(25, System.Text.RegularExpressions.Regex.Matches(formatted, @"\bUNION\b").Count);
     }
 
-    [Fact]
+    [LocalProfilesFact]
     public void ProfileC_short_query_policy_also_applies_inside_modules_and_scalar_subqueries()
     {
         var profile = Profile("ProfileC");
@@ -151,7 +151,7 @@ public sealed class SqlCompleteWorkingProfileTests
         Assert.Contains("SELECT Id, Name FOR XML PATH('')", Verify(
             "SELECT (SELECT Id, Name FOR XML PATH('')) AS Value;", profile));
     }
-    [Fact]
+    [LocalProfilesFact]
     public void Token_validation_allows_selected_builtin_type_casing_and_rejects_other_changes()
     {
         var options = Profile("ProfileB");

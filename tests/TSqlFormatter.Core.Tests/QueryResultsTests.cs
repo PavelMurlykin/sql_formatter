@@ -190,7 +190,7 @@ public sealed class QueryResultsTests
         Assert.StartsWith("in", In("1\n2", formatting: formatting));
         Assert.StartsWith("insert", QueryResultSql.CreateInsert(TsvTable.Parse("1"), "dbo.T", new(), formatting));
     }
-    [Theory]
+    [LocalProfilesTheory]
     [InlineData("ProfileA")][InlineData("ProfileB")][InlineData("ProfileC")]
     public void Clipboard_sql_respects_each_shipped_native_profile(string name)
     {

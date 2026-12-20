@@ -21,7 +21,7 @@ public sealed class ProfileAProfileTests
         return keys;
     }
 
-    [Fact]
+    [LocalProfilesFact]
     public void ProfileA_keeps_the_selected_layout_and_all_validated_switches_after_import()
     {
         var editor = new SettingsEditorModel();
@@ -50,7 +50,7 @@ public sealed class ProfileAProfileTests
             Assert.True(rules.Get(key).Boolean, key);
     }
 
-    [Theory]
+    [LocalProfilesTheory]
     [InlineData("Default")]
     [InlineData("ProfileB")]
     [InlineData("ProfileC")]
@@ -76,7 +76,7 @@ public sealed class ProfileAProfileTests
         Assert.Contains("--note", result.Text);
     }
 
-    [Fact]
+    [LocalProfilesFact]
     public void Saved_profileA_retains_its_rules_until_explicit_replacement()
     {
         var serializer = new SqlFormatterConfigurationSerializer();
@@ -97,7 +97,7 @@ public sealed class ProfileAProfileTests
         foreach (var key in keys) Assert.True(updated.Rules.Get(key).Boolean, key);
     }
 
-    [Theory]
+    [LocalProfilesTheory]
     [InlineData(false, false)]
     [InlineData(false, true)]
     [InlineData(true, false)]
@@ -125,7 +125,7 @@ public sealed class ProfileAProfileTests
         Assert.Equal(text, SettingsPreview.Format(text, editor.Options).Result!.Text);
     }
 
-    [Fact]
+    [LocalProfilesFact]
     public void Comment_spacing_preview_matches_the_imported_option_in_both_languages()
     {
         const string key = "layout.normalizeCommentWhitespace";
@@ -149,7 +149,7 @@ public sealed class ProfileAProfileTests
         }
     }
 
-    [Fact]
+    [LocalProfilesFact]
     public void Explicit_project_false_overrides_one_inherited_switch_at_a_time()
     {
         var serializer = new SqlFormatterConfigurationSerializer();

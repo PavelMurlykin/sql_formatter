@@ -10,7 +10,7 @@ public sealed class SqlPromptProfileTests
     private static FormattingOptions Profile => new SqlFormatterConfigurationSerializer().Deserialize(
         File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "NativeProfiles", "ProfileA.json")));
 
-    [Fact]
+    [LocalProfilesFact]
     public void Imported_profile_roundtrips_every_new_setting_through_the_editor_and_user_store()
     {
         var model = new SettingsEditorModel(Profile);
@@ -32,7 +32,7 @@ public sealed class SqlPromptProfileTests
         Assert.Equal(78, Profile.Rules.Get("layout.caseCompact").Threshold.Value);
     }
 
-    [Theory]
+    [LocalProfilesTheory]
     [InlineData("select @@rowcount, @MixedName;", "SELECT @@ROWCOUNT, @MixedName;")]
     [InlineData("print '  Value  '   ;", "PRINT '  Value  ';")]
     [InlineData("CREATE PROCEDURE dbo.GetTypes AS BEGIN SET NOCOUNT ON; SELECT type_code, type_name FROM dbo.acc_types; END;", "CREATE PROCEDURE dbo.GetTypes\nAS\nBEGIN\n    SET NOCOUNT ON;\n\n    SELECT type_code, type_name FROM dbo.acc_types;\nEND;")]
@@ -75,7 +75,7 @@ public sealed class SqlPromptProfileTests
         , "SELECT STUFF((SELECT ', ' + CONVERT(varchar(30), Id) FROM dbo.Items WHERE Name IS NOT NULL AND Amount > 0 FOR XML PATH(''), TYPE).value('.', 'varchar(max)'), 1, 2, '') AS Names;"
     }.Select(s => new object[] { s });
 
-    [Theory]
+    [LocalProfilesTheory]
     [MemberData(nameof(Shapes))]
     public void Profile_preserves_tokens_and_is_idempotent_for_nested_and_top_level_shapes(string source)
     {
@@ -95,7 +95,7 @@ public sealed class SqlPromptProfileTests
         Assert.Equal(Tokens(parser.Parse(expected, SqlDialectVersion.Auto)), Tokens(after));
     }
 
-    [Fact]
+    [LocalProfilesFact]
     public void List_terminator_precedes_the_last_comment_without_reordering_any_other_tokens()
     {
         var source = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "ProfileA", "Lists.sql"));
@@ -108,7 +108,7 @@ public sealed class SqlPromptProfileTests
         Assert.Equal(formatted.Text, formatter.Format(formatted.Text, Profile, new FormatRequest()).Text);
     }
 
-    [Fact]
+    [LocalProfilesFact]
     public void Formatting_directives_keep_the_original_region_and_do_not_match_string_contents()
     {
         const string region = "\n  select @Mixed =  1 +   2;\n  ";

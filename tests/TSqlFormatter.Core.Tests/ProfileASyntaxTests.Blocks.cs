@@ -9,7 +9,7 @@ public sealed partial class ProfileASyntaxTests
     private static string Compact(string sql, FormattingOptions? options = null) =>
         Regex.Replace(Format(sql, options).Trim(), @"\s+", " ");
 
-    [Theory]
+    [LocalProfilesTheory]
     [InlineData("IF @a = 1 IF @b = 2 RETURN 1; ELSE RETURN 2; ELSE RETURN 3;",
         "IF @a = 1 BEGIN IF @b = 2 BEGIN RETURN 1; END; ELSE BEGIN RETURN 2; END; END; ELSE BEGIN RETURN 3; END;")]
     [InlineData("IF @a = 1 IF @b = 2 RETURN 1; ELSE BEGIN IF @c = 3 RETURN 2; END; ELSE RETURN 3;",
@@ -34,7 +34,7 @@ public sealed partial class ProfileASyntaxTests
     public void Blocks_preserve_control_flow_and_statement_order(string input, string expected) =>
         Assert.Equal(expected + " GO", Compact(input));
 
-    [Fact]
+    [LocalProfilesFact]
     public void Separating_throw_alone_never_terminates_a_condition()
     {
         var p = Profile;
@@ -50,7 +50,7 @@ public sealed partial class ProfileASyntaxTests
         Assert.Equal(nested + " GO", Compact(nested, separate));
     }
 
-    [Fact]
+    [LocalProfilesFact]
     public void Blocks_preserve_trailing_comments_directives_and_partial_selections()
     {
         const string off = "-- SQL Prompt formatting off\r\nIF @z=0    RETURN;\r\n-- SQL Prompt formatting on";
@@ -69,7 +69,7 @@ public sealed partial class ProfileASyntaxTests
         Assert.Equal(prefix + body + suffix, edited.Text);
     }
 
-    [Theory]
+    [LocalProfilesTheory]
     [InlineData("IF @a = 1 IF @b = 2 RETURN 1; ELSE RETURN 2;",
         "IF @a = 1 BEGIN IF @b = 2 BEGIN RETURN 1; END; END; ELSE BEGIN RETURN 2; END;")]
     [InlineData("IF @a = 1 THROW 50000, 'bad', 1; ELSE RETURN;",

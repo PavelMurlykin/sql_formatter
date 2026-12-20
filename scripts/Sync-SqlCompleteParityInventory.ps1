@@ -1,7 +1,7 @@
 param(
     [Parameter(Mandatory = $true)] [string] $ProfileB,
     [Parameter(Mandatory = $true)] [string] $ProfileC,
-    [string] $Inventory = (Join-Path $PSScriptRoot '..\tests\TSqlFormatter.Core.Tests\SqlCompleteParity\profile-values.tsv'),
+    [string] $Inventory = (Join-Path $PSScriptRoot '..\local\profiles\source\profile-values.tsv'),
     [string] $Coverage = (Join-Path $PSScriptRoot '..\tests\TSqlFormatter.Core.Tests\SqlCompleteParity\coverage.tsv'),
     [switch] $Write
 )

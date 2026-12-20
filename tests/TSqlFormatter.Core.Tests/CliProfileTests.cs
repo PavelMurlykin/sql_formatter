@@ -63,7 +63,7 @@ public sealed class CliProfileTests
         Assert.Contains("SELECT\n    A,\n    B", File.ReadAllText(second));
     }
 
-    [Theory]
+    [LocalProfilesTheory]
     [InlineData(true, null, true)]
     [InlineData(false, null, false)]
     [InlineData(false, "utf-8-bom", true)]

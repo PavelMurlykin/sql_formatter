@@ -9,7 +9,7 @@
 Triggers — 54/54, Types — 25/25, Views — 14/14. Шесть отсутствующих исторических путей
 не проверялись. Сравнивается текущее содержимое checkout, а не все версии каждого файла.
 
-Использован уточнённый `examples/profiles/ProfileA.json`, SHA256:
+Использован уточнённый `local/profiles/source/ProfileA.json`, SHA256:
 `ca8446e5a7582571dd3695c9aa4a186a8d23e92905c06b9070ba10d350ff38af`.
 Новые сборки: Visual Studio VSIX 0.2.7 / SSMS VSIX 0.6.6. Исходные экспорты и 16
 скриншотов описаны в [карте настроек](sql-prompt-profile-a-profile.md).
@@ -93,7 +93,7 @@ Triggers — 54/54, Types — 25/25, Views — 14/14. Шесть отсутст�
 ```powershell
 $folders = 'Functions', 'Tables', 'Triggers', 'Types', 'Views', 'Stored Procedures'
 foreach ($folder in $folders) {
-    dotnet run --project benchmarks/TSqlFormatter.Benchmarks/TSqlFormatter.Benchmarks.csproj -c Release --no-build -- --sql-prompt-validation "C:\local-sql\DatasetA\$folder" "C:\git\sql_formatter\examples\profiles\ProfileA.json" "C:\git\sql_formatter\artifacts\sql-prompt\additional-validated\$folder" git
+    dotnet run --project benchmarks/TSqlFormatter.Benchmarks/TSqlFormatter.Benchmarks.csproj -c Release --no-build -- --sql-prompt-validation "C:\local-sql\DatasetA\$folder" "C:\git\sql_formatter\local/profiles/source/ProfileA.json" "C:\git\sql_formatter\artifacts\sql-prompt\additional-validated\$folder" git
     if ($LASTEXITCODE -ne 0) { throw "Audit failed: $folder" }
 }
 ```

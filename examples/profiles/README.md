@@ -4,6 +4,20 @@ Formatting settings can be imported and exported as native JSON v1/v2 files.
 Use a compatible IDE extension or CLI version for the configuration keys you
 select.
 
+## Local reference data
+
+Reference profiles, derived mappings and source snapshots are stored locally in
+`local/profiles/source/`, which is excluded from Git. Public reports and test
+inputs use the aliases `ProfileA`, `ProfileB` and `ProfileC`. Set the local
+identity mapping in `local/name-mapping.md` separately from the repository.
+The original files are kept in `local/profiles/original/`.
+
+The test projects run normally without these files and report reference-dependent
+tests as skipped. With the complete local reference set present, the same test
+commands run all cases. To compare extracted packages with the local references,
+run `scripts/Verify-ReleaseProfiles.ps1` after building the release. The optional
+external analyzer integration uses `local/integration/Analyzer.ps1`.
+
 ## IDE
 
 1. Open **SQL Formatter → Settings… → General**.

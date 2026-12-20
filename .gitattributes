@@ -10,6 +10,3 @@ tests/TSqlFormatter.Core.Tests/SingleLine/**/*.sql text eol=crlf
 release/*.vsix binary
 release/*.nupkg binary
 release/Install-SSMS20.ps1 -text
-release/ProfileA.json -text whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol
-release/ProfileB.json -text whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol
-release/ProfileC.json -text whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol
