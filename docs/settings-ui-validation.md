@@ -1,18 +1,21 @@
 # Current settings validation — 2026-12-20
 
-The shared General tab now has an auto-sized content panel inside a separate
-scroll viewport. Save stays in a fixed footer, and the window's Save and close
-and Close buttons have an auto-sized action panel.
+General and Analysis have auto-sized content in separate scroll viewports.
+Save stays in a fixed footer on each tab. The window actions have a separate
+layout row, and all settings action buttons share the same font and sizing.
+Formatting fields wrap long labels and use a scrollable auto-sized content panel.
 
 All four RU/EN × light/dark standalone WinForms smoke scenarios passed. The
 layout regression checks the normal 1280 × 860 and minimum 1000 × 680 window
 sizes. It verifies the complete bounds of Save at both ends of the scroll range,
-its fixed position while scrolling, and the visibility of both environment
-rule buttons and both dialog actions. The test clicks the General Save button
-to verify the existing persistence and keep-open behavior. The English dark
-and Russian light minimum-size captures were visually inspected.
+its fixed position while scrolling, and the visibility of both environment rule
+buttons and both dialog actions. It checks all twelve Formatting pages for label
+height and horizontal bounds, and scrolls to the last field on every page.
+It also verifies the tab order, analysis settings and Save on the Analysis tab,
+environment sort order, INT/PREPROD selection, the color palette button, default
+and custom colors, and saved/unsaved settings behavior.
 
-Screenshots are in `artifacts/settings-ui/*-general-bottom*.png`. The test uses
+Screenshots are in `artifacts/settings-ui/`. The test uses
 the shared controls in an isolated WinForms window. Installed IDE and display
 DPI checks for this revision remain pending.
 

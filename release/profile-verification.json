@@ -4,22 +4,22 @@
   "profiles": [
     {
       "file": "ProfileA.json",
-      "sha256": "4a08083fd47b211a8d1d27148ffcb366120219b003d5a32262a3ed88cb15028f"
+      "sha256": "8886ac50675716805157bbc1e11db1563faab2a0937bbd446e5ea666aaacb52d"
     },
     {
       "file": "ProfileB.json",
-      "sha256": "072846e7c4303fc914a856db9772cf9c17788d7321dc61d3969c339e5b6df7fb"
+      "sha256": "787f3e7ad6d38f267d54c1aa8cec3e7a6a5bf94f04900604871c305e8b5fc66e"
     },
     {
       "file": "ProfileC.json",
-      "sha256": "4481e474f84f171d815129bbba2c12b02b80aa0709a7736fb0c616b9cd5cab26"
+      "sha256": "c3e0322c1cfc8b18de89821deb881f6e92d867ba4c35c03b5ca050fef41a6e6b"
     }
   ],
   "packages": [
     {
       "host": "VS2022",
       "file": "TSqlFormatter.VS2022.vsix",
-      "sha256": "43cb03030cef7dbbd9e9d52bfc94547945a4156a8be4a542982ecb71d641463a",
+      "sha256": "b358dbc7e0fb430da58061955d4f84365602131c26b08288db3200f7291f53e2",
       "cases": 69,
       "architecture": "x64",
       "result": "passed",
@@ -27,7 +27,7 @@
       "cliFileCases": 69,
       "editorFeatures": "passed: analysis settings/project overrides; unsaved close buffer; metadata; age/count retention; disabled history",
       "profileAFormatting": "passed: individual comment rules and combined disabled controls; explicit protected REPLACE preview; retained directives; nested width limit",
-      "environmentSafety": "passed: environment persistence/AND/PROD precedence/UNKNOWN/offline rules; legacy migration; independent DROP/TRUNCATE/unfiltered writes; positions; false positives; parse rejection",
+      "environmentSafety": "passed: DEV/TEST/INT/PREPROD/PROD order and persistence; AND/PROD precedence/UNKNOWN/offline rules; legacy migration; independent DROP/TRUNCATE/unfiltered writes; positions; false positives; parse rejection",
       "queryResults": {
         "result": "passed",
         "profileCases": 9,
@@ -38,7 +38,7 @@
     {
       "host": "VS2026",
       "file": "TSqlFormatter.VS2026.vsix",
-      "sha256": "0eb66b0bf0fde96e0f79a4796071f7bd82c809cf5754be5ac66c50bd54bbca7d",
+      "sha256": "76d1735a5b117c618dded304014c71e7c0a1b9e1a24f2a9e9c36da7a7a9e0d9f",
       "cases": 69,
       "architecture": "x64",
       "result": "passed",
@@ -46,7 +46,7 @@
       "cliFileCases": 69,
       "editorFeatures": "passed: analysis settings/project overrides; unsaved close buffer; metadata; age/count retention; disabled history",
       "profileAFormatting": "passed: individual comment rules and combined disabled controls; explicit protected REPLACE preview; retained directives; nested width limit",
-      "environmentSafety": "passed: environment persistence/AND/PROD precedence/UNKNOWN/offline rules; legacy migration; independent DROP/TRUNCATE/unfiltered writes; positions; false positives; parse rejection",
+      "environmentSafety": "passed: DEV/TEST/INT/PREPROD/PROD order and persistence; AND/PROD precedence/UNKNOWN/offline rules; legacy migration; independent DROP/TRUNCATE/unfiltered writes; positions; false positives; parse rejection",
       "queryResults": {
         "result": "passed",
         "profileCases": 9,
@@ -57,7 +57,7 @@
     {
       "host": "SSMS20",
       "file": "TSqlFormatter.SSMS20.vsix",
-      "sha256": "958d1b3c7c85ad34778ca6ec2a59576141b8952f343b15dc1e690afc0a71a3d7",
+      "sha256": "65e3d243c701a7d37e46fac55c15498e9032fc9cfb983c7bf38e2f7267ad6f1a",
       "cases": 69,
       "architecture": "x86",
       "result": "passed",
@@ -65,7 +65,7 @@
       "cliFileCases": 69,
       "editorFeatures": "passed: analysis settings/project overrides; unsaved close buffer; metadata; age/count retention; disabled history",
       "profileAFormatting": "passed: individual comment rules and combined disabled controls; explicit protected REPLACE preview; retained directives; nested width limit",
-      "environmentSafety": "passed: environment persistence/AND/PROD precedence/UNKNOWN/offline rules; legacy migration; independent DROP/TRUNCATE/unfiltered writes; positions; false positives; parse rejection",
+      "environmentSafety": "passed: DEV/TEST/INT/PREPROD/PROD order and persistence; AND/PROD precedence/UNKNOWN/offline rules; legacy migration; independent DROP/TRUNCATE/unfiltered writes; positions; false positives; parse rejection",
       "queryResults": {
         "result": "passed",
         "profileCases": 9,
@@ -76,7 +76,7 @@
     {
       "host": "SSMS22",
       "file": "TSqlFormatter.SSMS22.vsix",
-      "sha256": "13459b92e8d85bf18567329b0b7ac00f9092975bb093e768cdf9b5ffad5bebf9",
+      "sha256": "a3ee7ece9ed42da822e7abc402ea107b8e26b2a8ae2297145d38d1b8a2327c1c",
       "cases": 69,
       "architecture": "x64",
       "result": "passed",
@@ -84,7 +84,7 @@
       "cliFileCases": 69,
       "editorFeatures": "passed: analysis settings/project overrides; unsaved close buffer; metadata; age/count retention; disabled history",
       "profileAFormatting": "passed: individual comment rules and combined disabled controls; explicit protected REPLACE preview; retained directives; nested width limit",
-      "environmentSafety": "passed: environment persistence/AND/PROD precedence/UNKNOWN/offline rules; legacy migration; independent DROP/TRUNCATE/unfiltered writes; positions; false positives; parse rejection",
+      "environmentSafety": "passed: DEV/TEST/INT/PREPROD/PROD order and persistence; AND/PROD precedence/UNKNOWN/offline rules; legacy migration; independent DROP/TRUNCATE/unfiltered writes; positions; false positives; parse rejection",
       "queryResults": {
         "result": "passed",
         "profileCases": 9,

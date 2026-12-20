@@ -75,7 +75,7 @@ Experimental VS save formatting remains under **Tools → Options → T-SQL Form
 
 **Analyze Document** is available for the active `.sql` tab, including its editor context menu. It analyzes a background snapshot, underlines findings and opens a modeless report with code, severity and location; double-click or Enter navigates to a finding. **Clear Analysis Markers** removes the markers and closes the report. Analysis runs only on command, does not modify SQL or files, and does not connect to a server.
 
-**Settings… → General → SQL analysis** provides the analysis switch, checkboxes for the five rules `TSQL001`–`TSQL005`, and each rule's severity: Default, Info, Warning or Error. UPDATE/DELETE without WHERE default to Error; the other rules default to Warning. Use **Save** or **Save and close**; closing without saving discards edits. Disabled analysis explicitly reports that it is disabled and clears the previous report rather than claiming the SQL is issue-free.
+**Settings… → Analysis** provides the analysis switch, checkboxes for the five rules `TSQL001`–`TSQL005`, and each rule's severity: Default, Info, Warning or Error. UPDATE/DELETE without WHERE default to Error; the other rules default to Warning. Use **Save** or **Save and close**; closing without saving discards edits. Disabled analysis explicitly reports that it is disabled and clears the previous report rather than claiming the SQL is issue-free.
 
 These per-user IDE settings are separate from formatting profiles: switching, importing or exporting a profile does not change them. The nearest `.tsqlformatter.json` overrides explicitly supplied `analysis` fields over IDE defaults: `enabled` is the overall switch, `disabled` replaces the complete list of disabled rules, and `severity` overrides individual severities. Missing fields retain IDE defaults; `disabled: []` enables all rules. Example for configuration version 1 or 2:
 
@@ -156,26 +156,26 @@ SSMS integration remains experimental. Tested generations, close scenarios and c
 
 ## VS and SSMS: environments and dangerous commands
 
-Stage 10 is included in the ready-made `release/` packages dated 2026-12-17:
+Stage 10 is included in the ready-made `release/` packages dated 2026-12-20:
 VS VSIX 1.0.0 / SSMS 1.0.0. Install the package matching your IDE generation
 and restart the IDE; these features do not require a source build. Package
 contents and actual checks are recorded in [release validation](../release/VALIDATION.md).
 
-Under **Settings… → General → DEV / TEST / PROD environments**, add rules:
+Under **Settings… → General → Environments**, add rules:
 
 | Field | Meaning |
 |---|---|
-| Environment | DEV, TEST or PROD |
+| Environment | DEV, TEST, INT, PREPROD or PROD, in that order |
 | Server contains / Database contains | Substring of a name available from the active SSMS editor context |
 | Path / moniker contains | Explicit document-path substring; also works for offline SQL files |
-| Color | `#RRGGBB`; initial DEV is green, TEST ochre and PROD red |
+| Color | Click the color cell to open the palette. Defaults are DEV green, TEST ochre, INT blue, PREPROD purple and PROD red. |
 
 For example, choose PROD and server `sql-prod`, leaving other match fields empty.
 For local files, use a path such as `\production\` instead of a server condition.
 Every filled field in a row must match; at least one is required. Matching uses
 case-insensitive substrings, without `*` wildcards or regular expressions; leading
 and trailing match-field whitespace is trimmed. There may be up to 100 rules and
-1024 characters per field. Overlaps resolve as **PROD → TEST → DEV**; the first
+1024 characters per field. Overlaps resolve as **PROD → PREPROD → INT → TEST → DEV**; the first
 matching row wins within the same environment. Use **Save** / **Save and close**.
 An invalid row prevents saving; closing without saving discards the draft.
 These per-user IDE settings are independent of formatting profiles and project
@@ -208,7 +208,7 @@ appears in the dialog. Actual evidence and limits are in
 
 ## VS and SSMS: query results through the clipboard
 
-Stage 11 is included in the ready-made `release/` packages dated 2026-12-17:
+Stage 11 is included in the ready-made `release/` packages dated 2026-12-20:
 **VS 1.0.0 / SSMS 1.0.0**, stages 1–11. Install the VSIX for your IDE generation
 and restart the IDE; use the bundled installer script for SSMS20. A source build
 is unnecessary. [Package validation](../release/VALIDATION.md) is separate from
@@ -288,7 +288,7 @@ access and CLI commands for these operations are not used.
 
 ## Formatting settings and profiles in VS/SSMS
 
-Open **SQL Formatter → Settings…**. The resizable window uses current IDE theme colors and highlights SQL keywords, literals, numbers, variables and comments. The first tab, **General**, contains the shortcut, active profile selection/name, import and export. The second tab, **Formatting**, repeats the active profile selector and places **Save** at the top.
+Open **SQL Formatter → Settings…**. The resizable window uses current IDE theme colors and highlights SQL keywords, literals, numbers, variables and comments. The first tab, **General**, contains the shortcut, active profile selection/name, import and export, local history and environment rules. The second tab, **Formatting**, repeats the active profile selector and places **Save** at the top. The third tab, **Analysis**, contains the SQL analysis settings.
 
 To assign a shortcut, focus the field and press a combination such as Ctrl+Alt+F. A single combination with Ctrl/Alt/Shift or a function key is supported. Backspace/Delete clears it. Click **Save** to assign it to the IDE command. A conflict with another command in the same scope is rejected with that command's name. No initial shortcut is imposed; the extension reads the existing IDE assignment. For two-step chords or additional scopes use **Tools → Options → Environment → Keyboard**, command `SQLFormatter.FormatDocument`.
 
@@ -347,9 +347,9 @@ Older profiles without these keys use general settings. If the project’s `.tsq
 
 ### Saving and exchanging profiles
 
-Both selectors list built-in styles and user profiles. Selecting one loads it into the draft and synchronizes both tabs. **Active profile name** saves changes under a name of 1–100 characters. Editing a user profile updates it; editing a built-in style saves a user copy. Another existing name requires replacement confirmation; names are case-insensitive. Switching profiles retains the previous profile's edits in the window draft.
+Both selectors list built-in styles and user profiles. Selecting one loads it into the draft and synchronizes General and Formatting. **Active profile name** saves changes under a name of 1–100 characters. Editing a user profile updates it; editing a built-in style saves a user copy. Another existing name requires replacement confirmation; names are case-insensitive. Switching profiles retains the previous profile's edits in the window draft.
 
-**Save** stays visible below the scrollable **General** settings and at the top of **Formatting**. It persists settings, profiles, active selection and shortcut without closing. **Save and close** also closes the window. **Close**, the window close button or Esc discards changes made since the last save. The compatible **All settings** page in classic IDE options contains the same editor and supports OK/Apply.
+**Save** stays visible below the scrollable settings on **General** and **Analysis**, and at the top of **Formatting**. It persists settings, profiles, active selection and shortcut without closing. **Save and close** also closes the window. **Close**, the window close button or Esc discards changes made since the last save. The compatible **All settings** page in classic IDE options contains the same editor and supports OK/Apply.
 
 **Import profile…** accepts native JSON v1/v2 up to 1 MiB, including all rules/alignment, and suggests the file name as the profile name. Click **Save** after each import. **Export profile…** writes the current JSON snapshot immediately, prompting before overwriting; closing the window does not undo that file. User profiles are stored in per-user IDE settings; export `.tsqlformatter.json` beside SQL for the CLI. User profile names are not `--profile` IDs.
 

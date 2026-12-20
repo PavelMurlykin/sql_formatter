@@ -261,6 +261,8 @@ internal static class Program
             environments: new SqlEnvironmentConfiguration(new[] {
                 new SqlEnvironmentRule(SqlEnvironmentKind.Dev, "release-server"),
                 new SqlEnvironmentRule(SqlEnvironmentKind.Prod, "release-server", "Accounting", color: "#902020"),
+                new SqlEnvironmentRule(SqlEnvironmentKind.Int, "release-server", "integration"),
+                new SqlEnvironmentRule(SqlEnvironmentKind.Preprod, "preprod-server"),
                 new SqlEnvironmentRule(SqlEnvironmentKind.Test, documentContains: @"\offline\") }));
         var restored = EditorFeaturesSettings.Deserialize(settings.Serialize());
         var match = restored.Environments.Match(new(@"C:\queries\smoke.sql", "RELEASE-SERVER", "accounting"));
@@ -268,6 +270,10 @@ internal static class Program
             "Packaged environment round trip or PROD precedence failed.");
         Require(restored.Environments.Match(new("smoke.sql", "release-server", "other")).Kind == SqlEnvironmentKind.Dev,
             "Packaged environment fields must be combined with AND.");
+        Require(restored.Environments.Match(new("smoke.sql", "release-server", "integration")).Kind == SqlEnvironmentKind.Int &&
+            restored.Environments.Match(new("smoke.sql", "preprod-server")).Kind == SqlEnvironmentKind.Preprod &&
+            restored.Environments.Rules.Select(rule => rule.Kind).SequenceEqual(SqlEnvironmentConfiguration.OrderedKinds),
+            "Packaged INT/PREPROD matching or deployment order failed.");
         Require(restored.Environments.Match(new(@"C:\release-server\smoke.sql")).Kind == SqlEnvironmentKind.Unknown,
             "Packaged environment must not infer a server from a file path.");
         Require(restored.Environments.Match(new(@"C:\offline\smoke.sql")).Kind == SqlEnvironmentKind.Test,

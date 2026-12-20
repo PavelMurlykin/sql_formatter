@@ -16,7 +16,9 @@ internal sealed class FullSettingsControl : UserControl
     private readonly TreeView tree = new() { Dock = DockStyle.Fill, HideSelection = false, ShowLines = false, ShowRootLines = false, ShowPlusMinus = false, BorderStyle = BorderStyle.None, ItemHeight = 36, Indent = 22 };
     private readonly Font navigationGroupFont = new("Segoe UI", 9, FontStyle.Bold);
     private readonly Label heading = new() { AutoSize = true, Font = new Font("Segoe UI", 14, FontStyle.Bold), Margin = new Padding(0, 0, 0, 18) };
-    private readonly FlowLayoutPanel editors = new() { Dock = DockStyle.Fill, AutoScroll = true, FlowDirection = FlowDirection.TopDown, WrapContents = false, Padding = new Padding(18) };
+    private readonly Panel editorScroll = new() { Dock = DockStyle.Fill, AutoScroll = true, AccessibleName = "FormattingOptionsScroll" };
+    private readonly FlowLayoutPanel editors = new() { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
+        FlowDirection = FlowDirection.TopDown, WrapContents = false, Padding = new Padding(18) };
     private readonly Label error = new() { AutoSize = true, ForeColor = Color.Firebrick, MaximumSize = new Size(700, 0) };
     private readonly SqlPreviewBox sample = new(false) { MaxLength = 8192, AccessibleName = "SourceSQL" };
     private readonly SqlPreviewBox result = new(true) { AccessibleName = "FormattedSQL" };
@@ -43,8 +45,8 @@ internal sealed class FullSettingsControl : UserControl
         Controls.Add(tabs);
         var generalTab = new TabPage(T("Общие", "General"));
         var formattingTab = new TabPage(T("Форматирование", "Formatting"));
-        tabs.TabPages.AddRange(new[] { generalTab, formattingTab });
-        var generalScroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true };
+        var analysisTab = new TabPage(T("Анализ", "Analysis"));
+        tabs.TabPages.AddRange(new[] { generalTab, formattingTab, analysisTab });
         var general = new FlowLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
             FlowDirection = FlowDirection.TopDown, WrapContents = false, Padding = new Padding(24) };
         general.Controls.Add(Title(T("Общие настройки профиля", "General profile settings")));
@@ -53,26 +55,28 @@ internal sealed class FullSettingsControl : UserControl
         general.Controls.Add(FieldRow(T("Название активного профиля", "Active profile name"), profileName));
         general.Controls.Add(Row(Button(T("Импорт профиля…", "Import profile…"), Import), Button(T("Экспорт профиля…", "Export profile…"), Export)));
         general.Controls.Add(features);
-        var generalFooter = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
-            WrapContents = false, Padding = new Padding(24, 0, 24, 0) };
-        generalFooter.Controls.Add(Button(T("Сохранить", "Save"), Save));
-        generalScroll.Controls.Add(general);
-        generalTab.Controls.Add(generalScroll);
-        generalTab.Controls.Add(generalFooter);
+        AddScrollablePage(generalTab, general);
+        AddScrollablePage(analysisTab, features.AnalysisOptions);
         var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2, Padding = new Padding(6) };
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize)); layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         layout.Controls.Add(Row(new Label { Text = T("Активный профиль", "Active profile"), AutoSize = true, Padding = new Padding(0, 7, 8, 0) }, profiles, Button(T("Сохранить", "Save"), Save)), 0, 0);
         var navigation = new SplitContainer { Dock = DockStyle.Fill, Size = new Size(1050, 640), SplitterDistance = 240, Panel1MinSize = 180, Panel2MinSize = 340, SplitterWidth = 4 };
         var left = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2, Padding = new Padding(6) };
-        left.RowStyles.Add(new RowStyle(SizeType.Absolute, 34)); left.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        var searchRow = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, Margin = new Padding(0, 0, 0, 8), BorderStyle = BorderStyle.FixedSingle, AccessibleName = "SearchBox" };
+        left.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        left.RowStyles.Add(new RowStyle(SizeType.AutoSize)); left.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        var searchRow = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            ColumnCount = 2, RowCount = 1, Margin = new Padding(0, 0, 0, 8), BorderStyle = BorderStyle.FixedSingle, AccessibleName = "SearchBox" };
         searchRow.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 26)); searchRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         searchRow.Controls.Add(new Label { Text = "⌕", Font = new Font("Segoe UI Symbol", 15), AutoSize = true, AccessibleName = T("Поиск настроек", "Search options") }, 0, 0);
         searchRow.Controls.Add(search, 1, 0); left.Controls.Add(searchRow, 0, 0); left.Controls.Add(tree, 0, 1);
         navigation.Panel1.Controls.Add(left);
         var right = new SplitContainer { Size = new Size(780, 640), Dock = DockStyle.Fill, Orientation = Orientation.Horizontal, SplitterDistance = 335, Panel1MinSize = 100, Panel2MinSize = 150, SplitterWidth = 5 };
-        right.Panel1.Controls.Add(editors);
+        editorScroll.Controls.Add(editors);
+        editorScroll.SizeChanged += (_, _) => FitEditorWidths();
+        right.Panel1.Controls.Add(editorScroll);
         var preview = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3, Padding = new Padding(10, 0, 10, 4) };
+        preview.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         preview.RowStyles.Add(new RowStyle(SizeType.AutoSize)); preview.RowStyles.Add(new RowStyle(SizeType.AutoSize)); preview.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         preview.Controls.Add(Button(T("Форматировать пример", "Format example"), FormatSample), 0, 0); preview.Controls.Add(error, 0, 1);
         var code = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 2 };
@@ -98,7 +102,7 @@ internal sealed class FullSettingsControl : UserControl
             shortcut.Text = (e.Control ? "Ctrl+" : "") + (e.Alt ? "Alt+" : "") + (e.Shift ? "Shift+" : "") + key;
         };
         debounce.Tick += (_, _) => RefreshPreview();
-        tabs.SelectedIndexChanged += (_, _) => { if (tabs.SelectedIndex == 1) QueuePreview(); };
+        tabs.SelectedIndexChanged += (_, _) => { if (tabs.SelectedTab == formattingTab) { FitEditorWidths(); QueuePreview(); } };
         ApplyAppearance(appearance);
     }
     private string T(string ru, string en) => presentation.Text(ru, en);
@@ -161,7 +165,7 @@ internal sealed class FullSettingsControl : UserControl
     { foreach (Control control in editors.Controls.Cast<Control>().ToArray()) if (control != heading) control.Dispose(); editors.Controls.Clear(); }
     private void ShowFields()
     {
-        loading = true; editors.SuspendLayout(); ClearEditors();
+        loading = true; editorScroll.AutoScrollPosition = Point.Empty; editors.SuspendLayout(); ClearEditors();
         if (selected.Length == 0) { loading = false; editors.ResumeLayout(); return; }
         heading.Text = presentation.PageTitle(selected[0]); editors.Controls.Add(heading);
         var matchingSections = presentation.Find(Model, search.Text).Select(presentation.SectionId).Distinct().ToArray();
@@ -199,7 +203,25 @@ internal sealed class FullSettingsControl : UserControl
                 editors.Controls.Add(editor);
             }
         }
-        appearance.Apply(editors); editors.ResumeLayout(); loading = false;
+        appearance.Apply(editors); FitEditorWidths(); editors.ResumeLayout(); loading = false;
+    }
+
+    private void FitEditorWidths()
+    {
+        int width = Math.Max(420, editorScroll.ClientSize.Width - editors.Padding.Horizontal - SystemInformation.VerticalScrollBarWidth - 12);
+        int inputWidth = editors.Controls.OfType<FlowLayoutPanel>().Select(row =>
+            row.Controls[1].Width + row.Controls[1].Margin.Horizontal + row.Controls[0].Margin.Horizontal + row.Margin.Horizontal)
+            .DefaultIfEmpty(0).Max();
+        int labelWidth = Math.Min(420, Math.Max(130, width - inputWidth));
+        editors.SuspendLayout();
+        foreach (Control control in editors.Controls)
+        {
+            if (control is FlowLayoutPanel row && row.Controls[0] is Label label)
+                SizeFieldLabel(label, labelWidth, row.Controls[1].PreferredSize.Height);
+            else
+                control.MaximumSize = new Size(width - control.Margin.Horizontal, 0);
+        }
+        editors.ResumeLayout();
     }
     private void Change(SettingsField field, object value)
     {
@@ -312,11 +334,37 @@ internal sealed class FullSettingsControl : UserControl
     private void ShowError(string message) => MessageBox.Show(this, message, "SQL Formatter", MessageBoxButtons.OK, MessageBoxIcon.Error);
     private bool Confirm(string message) => MessageBox.Show(this, message, "SQL Formatter", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes;
     private static Label Title(string text) => new() { Text = text, AutoSize = true, Font = new Font("Segoe UI", 14, FontStyle.Bold), Margin = new Padding(0, 0, 0, 18) };
-    private static FlowLayoutPanel FieldRow(string label, Control input) => Row(new Label { Text = label, AutoSize = false, Width = 315, Height = 34, TextAlign = ContentAlignment.MiddleLeft }, input);
+    private void AddScrollablePage(TabPage tab, Control content)
+    {
+        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2 };
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        var scroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true, Margin = Padding.Empty };
+        scroll.Controls.Add(content);
+        var footer = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            WrapContents = false, Padding = new Padding(24, 4, 24, 4), Margin = Padding.Empty };
+        footer.Controls.Add(Button(T("Сохранить", "Save"), Save));
+        layout.Controls.Add(scroll, 0, 0);
+        layout.Controls.Add(footer, 0, 1);
+        tab.Controls.Add(layout);
+    }
+    private static FlowLayoutPanel FieldRow(string text, Control input)
+    {
+        var label = new Label { Text = text, AutoSize = true, TextAlign = ContentAlignment.MiddleLeft };
+        SizeFieldLabel(label, 315, input.PreferredSize.Height);
+        return Row(label, input);
+    }
+    private static void SizeFieldLabel(Label label, int width, int height)
+    {
+        label.MinimumSize = Size.Empty;
+        label.MaximumSize = new Size(width, 0);
+        label.MinimumSize = new Size(width, height);
+    }
     private static FlowLayoutPanel Row(params Control[] controls)
-    { var row = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, 2, 0, 4) }; row.Controls.AddRange(controls); return row; }
+    { var row = new FlowLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = false, Margin = new Padding(0, 2, 0, 4) }; row.Controls.AddRange(controls); return row; }
     private static Button Button(string text, Action action)
-    { var button = new Button { Text = text, AutoSize = true, MinimumSize = new Size(95, 30), Margin = new Padding(0, 6, 8, 6) }; button.Click += (_, _) => action(); return button; }
+    { var button = new SettingsButton { Text = text }; button.Click += (_, _) => action(); return button; }
     private static Button Button(string text, Func<bool> action) => Button(text, () => { action(); });
     protected override void Dispose(bool disposing)
     { if (disposing) { StopPreview(); debounce.Dispose(); heading.Dispose(); } base.Dispose(disposing); if (disposing) navigationGroupFont.Dispose(); }

@@ -43,6 +43,19 @@ internal sealed class SettingsAppearance
 internal sealed class SettingsComboBox : ComboBox
 {
     internal SettingsComboBox() { DrawMode = DrawMode.OwnerDrawFixed; FlatStyle = FlatStyle.Flat; ItemHeight = 23; }
+    protected override void OnFontChanged(EventArgs e)
+    {
+        base.OnFontChanged(e);
+        ItemHeight = Math.Max(23, Font.Height + 8);
+    }
+    protected override void OnDropDown(EventArgs e)
+    {
+        int width = Width;
+        foreach (object item in Items)
+            width = Math.Max(width, TextRenderer.MeasureText(GetItemText(item), Font).Width + SystemInformation.VerticalScrollBarWidth + 8);
+        DropDownWidth = width;
+        base.OnDropDown(e);
+    }
     protected override void OnDrawItem(DrawItemEventArgs e)
     {
         Color background = (e.State & DrawItemState.Selected) != 0 ? Color.FromArgb(0, 122, 204) : BackColor;
@@ -60,6 +73,18 @@ internal sealed class SettingsComboBox : ComboBox
         using var background = new SolidBrush(BackColor); graphics.FillRectangle(background, button);
         int x = button.Left + button.Width / 2, y = button.Top + button.Height / 2;
         using var foreground = new SolidBrush(ForeColor); graphics.FillPolygon(foreground, new[] { new Point(x - 4, y - 2), new Point(x + 4, y - 2), new Point(x, y + 2) });
+    }
+}
+
+internal sealed class SettingsButton : Button
+{
+    internal SettingsButton()
+    {
+        AutoSize = true;
+        AutoSizeMode = AutoSizeMode.GrowAndShrink;
+        MinimumSize = new Size(180, 34);
+        Padding = new Padding(10, 4, 10, 4);
+        Margin = new Padding(3, 5, 3, 5);
     }
 }
 

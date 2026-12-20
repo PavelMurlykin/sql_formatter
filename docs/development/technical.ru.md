@@ -316,10 +316,10 @@ HistoryPickerWindow показывает сервер/БД и ищет по ни
 **Окружения и опасные команды (этап 10, 2026-11-12).**
 
 `SqlEnvironmentConfiguration`/`SqlEnvironmentRule`/`SqlEnvironmentContext` в Configuration
-не зависят от IDE. Правила содержат DEV/TEST/PROD, `serverContains`, `databaseContains`,
+не зависят от IDE. Правила содержат DEV/TEST/INT/PREPROD/PROD, `serverContains`, `databaseContains`,
 `documentContains`, RGB `color`. Внутри строки — AND, подстроки OrdinalIgnoreCase,
 Trim; как минимум одно условие, не более 1024 символов, до 100 правил. Через все
-совпадения приоритет PROD > TEST > DEV; для одинакового окружения — первая строка.
+совпадения приоритет PROD > PREPROD > INT > TEST > DEV; для одинакового окружения — первая строка.
 Пустая конфигурация/нет совпадений дают UNKNOWN с нейтральным цветом. Отсутствующие
 имена не угадываются из пути; путь — отдельное явно заданное условие.
 
@@ -328,7 +328,8 @@ JSON v1. Отсутствующий массив мигрирует в пуст�
 RGB и catch-all строки отклоняются. Сохранение работает через текущий DialogPage,
 проверка всей модели идёт до обновления именованного профиля. Проектные файлы и
 профили форматирования эти правила не меняют. `EnvironmentRulesControl` — таблица
-на вкладке General, без новых уровней дерева форматирования.
+на вкладке General с выбором цвета из палитры. Настройки обычного анализа
+вынесены на вкладку Analysis.
 
 `SqlEditorConnectionContext.Read` читает только имена текущего совпадающего документа
 из уже загруженного SSMS ServiceCache (включая явно реализованные interface properties).

@@ -46,7 +46,10 @@ internal static class Program
         var tree = controls.OfType<TreeView>().Single(); var tabs = controls.OfType<TabControl>().Single();
         var code = controls.OfType<RichTextBox>().Single(c => !c.ReadOnly); var result = controls.OfType<RichTextBox>().Single(c => c.ReadOnly);
         Button FormatButton() => Descendants(editor).OfType<Button>().Single(c => c.Text == (english ? "Format example" : "Форматировать пример"));
-        Require(tabs.TabCount == 2 && tabs.TabPages[0].Text == (english ? "General" : "Общие"), "General tab must be first and localized");
+        Require(tabs.TabPages.Cast<TabPage>().Select(tab => tab.Text).SequenceEqual(english
+            ? new[] { "General", "Formatting", "Analysis" } : new[] { "Общие", "Форматирование", "Анализ" }), "Settings tabs must be ordered and localized");
+        Require(!Descendants(tabs.TabPages[0]).Any(c => c.AccessibleName == "analysis.enabled") &&
+            Descendants(tabs.TabPages[2]).Any(c => c.AccessibleName == "analysis.enabled"), "Analysis must have its own tab");
         VerifyGeneralLayout(window, tabs.TabPages[0], english, dark);
         if (english) Require(!controls.Any(c => c.Text.Any(ch => ch >= 'А' && ch <= 'я')), "Russian text leaked into English settings");
         Require(code.BackColor.GetBrightness() < 0.5f == dark, "SQL preview theme mismatch");
@@ -56,6 +59,8 @@ internal static class Program
         var headers = tree.Nodes.Cast<TreeNode>().ToArray(); var pages = headers.SelectMany(n => n.Nodes.Cast<TreeNode>()).ToArray();
         Require(headers.Length == 4 && pages.Length == 12 && pages.All(n => n.Nodes.Count == 0), "Navigation must have four groups and twelve pages at one child level");
         Require(headers.All(n => n.NodeFont?.Bold == true) && tree.ItemHeight >= 36 && tree.Indent >= 22, "Group headings and navigation spacing are missing");
+        VerifyFormattingLayout(window, tabs.TabPages[1], tree, pages);
+        tree.SelectedNode = pages[0];
         Require(pages.SelectMany(n => (SettingsField[])n.Tag).Select(f => f.Id).Distinct().Count() == editor.Model.Fields.Count, "Compact navigation lost settings");
         Require(tree.SelectedNode?.Tag is SettingsField[] general && general.Any(f => f.Id == "indent.style") && general.Any(f => f.Id == "indent.size"), "Indent style and size must share a general page");
         var indent = Descendants(editor).OfType<NumericUpDown>().Single(c => c.AccessibleName == "indent.size");
@@ -169,18 +174,45 @@ internal static class Program
         var environmentRules = controls.OfType<DataGridView>().Single(c => c.AccessibleName == "EnvironmentRules");
         Require(environmentRules.Rows.Count == 0, "Environments must default to unknown without configured rules");
         Require(environmentRules.Columns[1].HeaderText == (english ? "Server contains" : "Сервер содержит"), "Environment columns not localized");
+        Require(((DataGridViewComboBoxColumn)environmentRules.Columns[0]).Items.Cast<string>()
+            .SequenceEqual(new[] { "DEV", "TEST", "INT", "PREPROD", "PROD" }), "Environment choices must follow deployment order");
+        Require(environmentRules.Columns[4] is DataGridViewButtonColumn, "Environment colors must be selected by a palette button");
+        editor.Features = new EditorFeaturesSettings(environments: new SqlEnvironmentConfiguration(new[] {
+            new SqlEnvironmentRule(SqlEnvironmentKind.Prod, "prod"), new SqlEnvironmentRule(SqlEnvironmentKind.Dev, "dev"),
+            new SqlEnvironmentRule(SqlEnvironmentKind.Preprod, "preprod"), new SqlEnvironmentRule(SqlEnvironmentKind.Test, "test"),
+            new SqlEnvironmentRule(SqlEnvironmentKind.Int, "int") }));
+        Require(environmentRules.Rows.Cast<DataGridViewRow>().Select(row => (string)row.Cells[0].Value)
+            .SequenceEqual(new[] { "DEV", "TEST", "INT", "PREPROD", "PROD" }), "Loaded environments are not sorted");
+        environmentRules.CurrentCell = environmentRules.Rows[0].Cells[0];
+        Require(environmentRules.BeginEdit(true), "Cannot edit environment type");
+        ((ComboBox)environmentRules.EditingControl).SelectedItem = "PROD";
+        Require(environmentRules.EndEdit(), "Cannot commit environment type");
+        Application.DoEvents();
+        Require(environmentRules.Rows.Cast<DataGridViewRow>().Select(row => (string)row.Cells[0].Value)
+            .SequenceEqual(new[] { "TEST", "INT", "PREPROD", "PROD", "PROD" }), "Edited environments are not sorted");
+        Require((string)environmentRules.Rows[3].Cells[1].Value == "dev", "Sorting changed the order of rules in the same environment");
+        editor.Features = new EditorFeaturesSettings();
         controls.OfType<Button>().Single(c => c.AccessibleName == "AddEnvironmentRule").PerformClick();
         environmentRules.CancelEdit();
         Require(environmentRules.Rows.Count == 1, "Add environment rule did not add a row");
         environmentRules.Rows[0].Cells[0].Value = "PROD";
+        Require((string)environmentRules.Rows[0].Cells[4].Value == SqlEnvironmentRule.DefaultColor(SqlEnvironmentKind.Prod), "Changing environment must update its default color");
         environmentRules.Rows[0].Cells[1].Value = "sql-prod";
         environmentRules.Rows[0].Cells[2].Value = "Accounting";
         environmentRules.Rows[0].Cells[4].Value = "#902020";
+        environmentRules.Rows[0].Cells[0].Value = "PREPROD";
+        Require((string)environmentRules.Rows[0].Cells[4].Value == "#902020", "Changing environment must preserve a custom color");
+        environmentRules.Rows[0].Cells[0].Value = "PROD";
+        tabs.SelectedIndex = 2;
+        Application.DoEvents();
+        Require(FullyVisible(analysisEnabled) && FullyVisible(ruleSeverity), "Analysis settings are clipped");
+        Capture(window, english, dark, "analysis");
         analysisEnabled.Checked = false; ruleEnabled.Checked = false; ruleSeverity.SelectedIndex = 2; historyAge.Value = 14;
         Require(analysisEnabled.Text == (english ? "Enable analysis on command" : "Включить анализ по команде"), "Analysis controls not localized");
         int saves = 0; string? savedJson = null, savedFeatures = null;
         editor.SaveRequested += () => { saves++; savedJson = editor.Model.Export(); savedFeatures = editor.Features.Serialize(); };
-        Descendants(tabs.TabPages[0]).OfType<Button>().Single(c => c.Text == (english ? "Save" : "Сохранить")).PerformClick();
+        Descendants(tabs.TabPages[2]).OfType<Button>().Single(c => c.Text == (english ? "Save" : "Сохранить")).PerformClick();
+        tabs.SelectedIndex = 0;
         Require(saves == 1 && window.Visible, "Save must persist without closing");
         Require(editor.Profiles.Contains("UI smoke") && editor.Profiles.DefaultProfileId == "user:UI smoke", "Save must update the active named profile");
         Require(UserProfileStore.Deserialize(editor.Profiles.Serialize()).DefaultProfileId == "user:UI smoke", "Active profile not persisted");
@@ -234,7 +266,10 @@ internal static class Program
         var save = Descendants(generalTab).OfType<Button>().Single(c => c.Text == (english ? "Save" : "Сохранить"));
         var add = Descendants(generalTab).OfType<Button>().Single(c => c.AccessibleName == "AddEnvironmentRule");
         var remove = Descendants(generalTab).OfType<Button>().Single(c => c.AccessibleName == "RemoveEnvironmentRule");
-        var dialogButtons = Descendants(window).OfType<Button>().Where(c => c.Parent?.Parent == window).ToArray();
+        var dialogButtons = Descendants(window).OfType<Button>().Where(c => c.AccessibleName is "CloseSettings" or "SaveAndCloseSettings").ToArray();
+        var buttons = Descendants(window).OfType<Button>().ToArray();
+        Require(buttons.All(button => button is SettingsButton && button.Font.Equals(save.Font) && button.MinimumSize == save.MinimumSize &&
+            button.Height == save.Height && button.Width == save.Width), "Settings buttons must use consistent sizing and typography");
         var originalSize = window.Size;
         foreach (var size in new[] { originalSize, window.MinimumSize })
         {
@@ -245,10 +280,37 @@ internal static class Program
             scroll.AutoScrollPosition = new Point(0, scroll.VerticalScroll.Maximum); Application.DoEvents();
             Capture(window, english, dark, size == originalSize ? "general-bottom" : "general-bottom-minimum");
             Require(FullyVisible(save) && save.PointToScreen(Point.Empty) == savePosition, "General Save moved or was clipped while scrolling");
+            Require(scroll.RectangleToScreen(scroll.ClientRectangle).Bottom <= save.RectangleToScreen(save.ClientRectangle).Top,
+                "General scroll area overlaps its Save button");
             Require(FullyVisible(add) && FullyVisible(remove), "Environment actions cannot be fully reached by scrolling");
             Require(dialogButtons.Length == 2 && dialogButtons.All(FullyVisible), "Settings dialog actions are clipped");
         }
         window.Size = originalSize; scroll.AutoScrollPosition = Point.Empty; Application.DoEvents();
+    }
+    private static void VerifyFormattingLayout(Form window, TabPage tab, TreeView tree, TreeNode[] pages)
+    {
+        var scroll = Descendants(tab).OfType<Panel>().Single(c => c.AccessibleName == "FormattingOptionsScroll");
+        var originalSize = window.Size;
+        foreach (var size in new[] { originalSize, window.MinimumSize })
+        {
+            window.Size = size; Application.DoEvents();
+            foreach (var page in pages)
+            {
+                tree.SelectedNode = page; Application.DoEvents();
+                var fields = Descendants(scroll).Where(c => c is Label or CheckBox or ComboBox or NumericUpDown).ToArray();
+                var viewport = scroll.RectangleToScreen(scroll.ClientRectangle);
+                foreach (var field in fields)
+                {
+                    var bounds = field.RectangleToScreen(field.ClientRectangle);
+                    Require(bounds.Left >= viewport.Left && bounds.Right <= viewport.Right, "Formatting option extends beyond the scroll width: " + field.Text);
+                    if (field is Label or CheckBox)
+                        Require(field.Height >= field.GetPreferredSize(new Size(field.Width, 0)).Height, "Formatting text is clipped: " + field.Text);
+                }
+                scroll.ScrollControlIntoView(fields.Last()); Application.DoEvents();
+                Require(FullyVisible(fields.Last()), "Last formatting option cannot be fully reached: " + fields.Last().Text);
+            }
+        }
+        window.Size = originalSize; Application.DoEvents();
     }
     private static bool FullyVisible(Control control)
     {

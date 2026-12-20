@@ -3,6 +3,12 @@
 The current local release is 1.0.0. The entries below describe locally built
 packages and earlier previews.
 
+## Settings layout, analysis and environments — 2026-12-20
+
+- Unified the settings buttons and corrected the scrollable layouts and long option labels at normal and minimum window sizes.
+- Moved SQL analysis defaults and rule severities to the separate **Analysis** tab.
+- Added INT and PREPROD, sorted rules DEV/TEST/INT/PREPROD/PROD and introduced palette-based color selection.
+
 ## Complete native formatting profiles — 2026-12-20
 
 - Added complete JSON v2 serialization with `materializedDefaults` to preserve

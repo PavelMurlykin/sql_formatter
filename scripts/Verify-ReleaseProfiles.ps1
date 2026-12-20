@@ -91,7 +91,7 @@ foreach ($hostName in @('VS2022', 'VS2026', 'SSMS20', 'SSMS22')) {
         cliFileCases = if ($Cli) { $expectedFiles.Count } else { 0 }
         editorFeatures = 'passed: analysis settings/project overrides; unsaved close buffer; metadata; age/count retention; disabled history'
         profileAFormatting = 'passed: individual comment rules and combined disabled controls; explicit protected REPLACE preview; retained directives; nested width limit'
-        environmentSafety = 'passed: environment persistence/AND/PROD precedence/UNKNOWN/offline rules; legacy migration; independent DROP/TRUNCATE/unfiltered writes; positions; false positives; parse rejection'
+        environmentSafety = 'passed: DEV/TEST/INT/PREPROD/PROD order and persistence; AND/PROD precedence/UNKNOWN/offline rules; legacy migration; independent DROP/TRUNCATE/unfiltered writes; positions; false positives; parse rejection'
         queryResults = [ordered]@{
             result = 'passed'
             profileCases = $queryFiles.Count

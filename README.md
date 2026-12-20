@@ -54,7 +54,7 @@ Formatting is also available in the SQL editor context menu.
 | Static analysis | TSQL001–TSQL005 findings, configurable rules/severities, source markers and navigation |
 | Editor tools | Snippets, variable/alias rename, script outline, go to declaration, SQL transformations with preview, CRUD generation from CREATE TABLE |
 | Local history | Snapshots on save and close (including unsaved text), configurable retention and restore to a new document |
-| Environments | DEV/TEST/PROD matching rules and **Check Dangerous Commands** for DROP, TRUNCATE and UPDATE/DELETE without WHERE |
+| Environments | DEV/TEST/INT/PREPROD/PROD matching rules with a color palette and **Check Dangerous Commands** for DROP, TRUNCATE and UPDATE/DELETE without WHERE |
 | Query results | Clipboard TSV conversion to IN or INSERT with preview, explicit headers/text mode, and numeric-cell statistics |
 
 See the user manuals for each command's supported input, options and limits.
@@ -62,10 +62,11 @@ See the user manuals for each command's supported input, options and limits.
 ### Settings
 
 The **General** tab contains the formatting shortcut, active profile,
-import/export, static analysis, local history and environment rules.
+import/export, local history and environment rules.
 **Formatting** contains four rule groups, twelve pages, a search box and
-side-by-side SQL preview. **Save** stays visible below the scrollable General
-settings and above the Formatting rules. It applies the draft while keeping
+side-by-side SQL preview. **Analysis** contains the static SQL analysis rules and severities.
+**Save** stays visible below the scrollable General and Analysis settings and
+above the Formatting rules. It applies the draft while keeping
 the window open. **Save and close** also closes it. **Close** discards changes
 made since the last save.
 
@@ -165,7 +166,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Verify-SettingsUi.ps
 
 The suite covers Core, configuration, real CLI processes, valid and malformed
 SQL corpora, golden formatting cases and seeded property/fuzz checks. The
-standalone Windows settings smoke exercises both tabs, profiles, preview,
+standalone Windows settings smoke exercises all three tabs, profiles, preview,
 editor feature settings, and dialog layout in Russian/English and light/dark.
 The [GitHub Actions workflow](.github/workflows/ci.yml) runs Core/CLI and golden
 tests on Linux and Windows, CLI packaging smoke, and Windows VSIX/settings

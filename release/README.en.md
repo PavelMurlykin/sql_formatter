@@ -1,6 +1,6 @@
 # Installing T-SQL Formatter
 
-Version 1.0.0, complete-profile support rebuild on 2026-12-20. Choose the package for your IDE:
+Version 1.0.0, settings interface rebuild on 2026-12-20. Choose the package for your IDE:
 
 | IDE | File | Extension version |
 | --- | --- | --- |
@@ -56,9 +56,9 @@ Select the SSMS 22 instance in the installer, then restart it. Find the **SQL Fo
 
 The packages include completed stages 1–11: TSQL001–TSQL005 analysis, snippets,
 rename, outline/navigation, SQL transformations, CRUD from CREATE TABLE and local
-history, DEV/TEST/PROD environments and dangerous-command checks.
+history, DEV/TEST/INT/PREPROD/PROD environments and dangerous-command checks.
 Stage 11 adds clipboard TSV to IN, INSERT and numeric-cell statistics.
-Analysis, history and environment settings are under **Settings… → General**.
+Analysis settings are under **Settings… → Analysis**. History and environment settings are on **General**.
 
 - Enable/disable analysis and individual rules, and choose their severities.
   Run **Analyze Document** explicitly. Supplied `analysis` fields in the nearest
@@ -66,14 +66,14 @@ Analysis, history and environment settings are under **Settings… → General**
 - History captures save and normal close, including untitled SQL and discarded
   edits. Defaults: enabled, 100 snapshots, 1000000 characters, no age limit.
   Limits: 1–10000 snapshots, 1–16777216 characters and 0–36500 days (0 means no age limit).
-- Use **Save** (fixed below the scrollable General settings) or **Save and close**. Closing without saving discards the settings
+- Use **Save** (fixed below the scrollable General and Analysis settings) or **Save and close**. Closing without saving discards the settings
   draft. Formatting profiles do not change these settings. History is independent
   of format-on-save; disabling collection keeps existing files under
   `%USERPROFILE%\.tsqlformatter\history`.
-- In the environments grid, add DEV/TEST/PROD, substrings of available server/
-  database names or the explicit document path/moniker, and a `#RRGGBB` color.
+- In the environments grid, add DEV/TEST/INT/PREPROD/PROD, substrings of available server/
+  database names or the explicit document path/moniker. Click the color cell to select a color from the palette.
   Filled fields use AND and case-insensitive matching; at least one is required.
-  Overlaps resolve as PROD > TEST > DEV; the first row wins within the same kind.
+  Overlaps resolve as PROD > PREPROD > INT > TEST > DEV; the first row wins within the same kind.
   Without a match the label is UNKNOWN; paths are never substituted for servers.
 - **Check Dangerous Commands** in the menu and editor context menu checks the
   whole document for DROP (TSQL006), TRUNCATE TABLE (TSQL007), UPDATE/DELETE without

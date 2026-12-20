@@ -45,10 +45,31 @@ public sealed class SqlEnvironmentTests
     public void Production_wins_overlap_regardless_of_rule_order(bool reverse)
     {
         var rules = new[] { new SqlEnvironmentRule(SqlEnvironmentKind.Dev, "server"),
-            new SqlEnvironmentRule(SqlEnvironmentKind.Test, "server"), new SqlEnvironmentRule(SqlEnvironmentKind.Prod, "server") };
+            new SqlEnvironmentRule(SqlEnvironmentKind.Test, "server"), new SqlEnvironmentRule(SqlEnvironmentKind.Int, "server"),
+            new SqlEnvironmentRule(SqlEnvironmentKind.Preprod, "server"), new SqlEnvironmentRule(SqlEnvironmentKind.Prod, "server") };
         var config = new SqlEnvironmentConfiguration(reverse ? rules.Reverse() : rules);
-        Assert.Equal(SqlEnvironmentKind.Prod, config.Match(new("q.sql", "server")).Kind);
-        Assert.Equal(SqlEnvironmentKind.Test, new SqlEnvironmentConfiguration(rules.Take(2)).Match(new("q.sql", "server")).Kind);
+        Assert.Equal(rules, config.Rules);
+        for (int count = 1; count <= rules.Length; count++)
+        {
+            var candidates = rules.Take(count);
+            if (reverse) candidates = candidates.Reverse();
+            Assert.Equal(rules[count - 1].Kind, new SqlEnvironmentConfiguration(candidates).Match(new("q.sql", "server")).Kind);
+        }
+    }
+
+    [Theory]
+    [InlineData(SqlEnvironmentKind.Int, "INT", "#1565C0")]
+    [InlineData(SqlEnvironmentKind.Preprod, "PREPROD", "#6A1B9A")]
+    public void New_environments_round_trip_with_default_and_custom_colors(SqlEnvironmentKind kind, string label, string color)
+    {
+        var original = new EditorFeaturesSettings(environments: new SqlEnvironmentConfiguration(new[] {
+            new SqlEnvironmentRule(kind, "default"), new SqlEnvironmentRule(kind, "custom", color: "#123456") }));
+        var restored = EditorFeaturesSettings.Deserialize(original.Serialize());
+        Assert.Equal(kind, restored.Environments.Rules[0].Kind);
+        Assert.Equal(label, restored.Environments.Rules[0].Label);
+        Assert.Equal(color, restored.Environments.Rules[0].Color);
+        Assert.Equal("#123456", restored.Environments.Rules[1].Color);
+        Assert.Equal(kind, restored.Environments.Match(new("q.sql", "custom")).Kind);
     }
 
     [Fact]

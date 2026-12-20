@@ -19,16 +19,22 @@ internal sealed class EditorFeaturesControl : UserControl
     private readonly Dictionary<string, (CheckBox Enabled, ComboBox Severity)> rules = new();
     private AnalysisConfiguration original = AnalysisConfiguration.Default;
     private readonly EnvironmentRulesControl environments = new();
+    internal FlowLayoutPanel AnalysisOptions { get; } = new()
+    {
+        AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
+        FlowDirection = FlowDirection.TopDown, WrapContents = false, Padding = new Padding(24)
+    };
 
     internal EditorFeaturesControl()
     {
         AutoSize = true; AutoSizeMode = AutoSizeMode.GrowAndShrink;
         AccessibleName = "EditorFeatures";
-        var flow = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.TopDown, WrapContents = false };
+        var flow = new FlowLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            FlowDirection = FlowDirection.TopDown, WrapContents = false };
         Controls.Add(flow);
-        flow.Controls.Add(Title(T("Анализ SQL", "SQL analysis")));
-        analysis.Text = T("Включить анализ по команде", "Enable analysis on command"); flow.Controls.Add(analysis);
-        flow.Controls.Add(new Label { AutoSize = true, MaximumSize = new Size(760, 0), Text = T(
+        AnalysisOptions.Controls.Add(Title(T("Анализ SQL", "SQL analysis")));
+        analysis.Text = T("Включить анализ по команде", "Enable analysis on command"); AnalysisOptions.Controls.Add(analysis);
+        AnalysisOptions.Controls.Add(new Label { AutoSize = true, MaximumSize = new Size(760, 0), Text = T(
             "Настройки проекта analysis перекрывают указанные здесь значения. Анализ при наборе текста не выполняется.",
             "Project analysis settings override these defaults. Analysis does not run while typing.") });
         var descriptions = new[] {
@@ -38,13 +44,13 @@ internal sealed class EditorFeaturesControl : UserControl
         int index = 0;
         foreach (var rule in SqlAnalyzer.DefaultRules)
         {
-            var enabled = new CheckBox { AutoSize = false, Width = 450, Height = 27,
+            var enabled = new CheckBox { AutoSize = true, MinimumSize = new Size(450, 0), MaximumSize = new Size(450, 0),
                 Text = rule.Code + " — " + descriptions[index++], AccessibleName = "analysis." + rule.Code + ".enabled" };
             var severity = new SettingsComboBox { Width = 220, DropDownStyle = ComboBoxStyle.DropDownList,
                 AccessibleName = "analysis." + rule.Code + ".severity" };
             severity.Items.AddRange(new object[] { T("По умолчанию", "Default"), T("Информация", "Info"), T("Предупреждение", "Warning"), T("Ошибка", "Error") });
             var row = new FlowLayoutPanel { AutoSize = true, WrapContents = false };
-            row.Controls.Add(enabled); row.Controls.Add(severity); flow.Controls.Add(row);
+            row.Controls.Add(enabled); row.Controls.Add(severity); AnalysisOptions.Controls.Add(row);
             rules.Add(rule.Code, (enabled, severity));
         }
         flow.Controls.Add(Title(T("Локальная история SQL", "Local SQL history")));
@@ -99,7 +105,8 @@ internal sealed class EditorFeaturesControl : UserControl
     private static Control Row(string label, Control value)
     {
         var row = new FlowLayoutPanel { AutoSize = true, WrapContents = false };
-        row.Controls.Add(new Label { Text = label, Width = 450, Padding = new Padding(0, 5, 0, 0) });
+        row.Controls.Add(new Label { Text = label, AutoSize = true, MinimumSize = new Size(450, 0),
+            MaximumSize = new Size(450, 0), Padding = new Padding(0, 5, 0, 0) });
         row.Controls.Add(value); return row;
     }
 }
