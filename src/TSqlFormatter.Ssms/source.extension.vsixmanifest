@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <PackageManifest Version="2.0.0" xmlns="http://schemas.microsoft.com/developer/vsx-schema/2011">
   <Metadata>
-    <Identity Id="TSqlFormatter.Ssms" Version="0.6.17" Language="en-US" Publisher="TSqlFormatter" />
-    <DisplayName>T-SQL Formatter for SSMS 22 (Experimental)</DisplayName>
-    <Description>Experimental T-SQL formatting for SSMS 22. Not a supported release.</Description>
+    <Identity Id="TSqlFormatter.Ssms" Version="1.0.0" Language="en-US" Publisher="TSqlFormatter" />
+    <DisplayName>T-SQL Formatter for SSMS 22</DisplayName>
+    <Description>T-SQL formatting and native JSON profiles for SSMS 22, x64.</Description>
   </Metadata>
   <Installation>
     <InstallationTarget Id="Microsoft.VisualStudio.Ssms" Version="[22.0,23.0)">

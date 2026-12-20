@@ -1,13 +1,13 @@
 # Installing T-SQL Formatter
 
-Local build dated 2026-12-17. Choose the package for your IDE:
+Version 1.0.0, verified on 2026-12-18. Choose the package for your IDE:
 
 | IDE | File | Extension version |
 | --- | --- | --- |
-| Visual Studio 2022 17.14.x, x64 | `TSqlFormatter.VS2022.vsix` | 0.2.18 |
-| Visual Studio 2026 18.x, x64 | `TSqlFormatter.VS2026.vsix` | 0.2.18 |
-| SSMS 20.x, x86 | `TSqlFormatter.SSMS20.vsix` + `Install-SSMS20.ps1` | 0.6.17 |
-| SSMS 22.x, x64 | `TSqlFormatter.SSMS22.vsix` | 0.6.17 |
+| Visual Studio 2022 17.14.x, x64 | `TSqlFormatter.VS2022.vsix` | 1.0.0 |
+| Visual Studio 2026 18.x, x64 | `TSqlFormatter.VS2026.vsix` | 1.0.0 |
+| SSMS 20.x, x86 | `TSqlFormatter.SSMS20.vsix` + `Install-SSMS20.ps1` | 1.0.0 |
+| SSMS 22.x, x64 | `TSqlFormatter.SSMS22.vsix` | 1.0.0 |
 
 The ready-made extensions do not require the .NET 10 SDK. They target .NET Framework 4.7.2 and bundle the formatting dependencies. Update a VS 2022 version earlier than 17.14 to the 17.14 branch.
 
@@ -16,8 +16,8 @@ The ready-made extensions do not require the .NET 10 SDK. They target .NET Frame
 From the repository root, install the local build and check a file without writing it.
 
 ```powershell
-dotnet tool install TSqlFormatter.Tool --tool-path artifacts/tool-11 --source release --version 0.1.0-preview.11
-.\artifacts\tool-11\tsqlformat.exe .\query.sql --check
+dotnet tool install TSqlFormatter.Tool --tool-path artifacts/tool-1.0.0 --source release --version 1.0.0
+.\artifacts\tool-1.0.0\tsqlformat.exe .\query.sql --check
 ```
 
 ## Visual Studio 2022 and 2026
@@ -183,7 +183,7 @@ Error-logging `CONCAT` calls and window functions including `OVER (...)` may sta
 on one line beyond 160 characters. For a direct assignment, `SET @message =`
 stays on its own line. `SQL Prompt formatting off/on` directives still protect the text.
 This release also enables 19 syntax settings, comment whitespace normalization
-and removal of spaces around dots in ProfileA. The
+and removal of spaces around dots in ProfileA. Version 1.0.0 adds comment groups, dividers, decoration, and width fitting for nested REPLACE. Select both directive lines of a supported protected RETURN and use **Format Selected Protected Region** for a before/after comparison. The
 [manual](../docs/user-manual.en.md) explains the limits and how to disable individual rules.
 
 Saved profiles do not update automatically. Review any local changes,
@@ -195,4 +195,4 @@ with a BOM, check for `charset = utf-8-bom` and `end_of_line = crlf` in the
 
 The nearest `.tsqlformatter.json` overrides the selected IDE profile. For project settings, copy one JSON under that name beside your SQL files, backing up existing configuration first. Third-party XML/style files are not imported directly. The converted settings contain documented approximations and do not promise identical SQL Prompt/SQL Complete output.
 
-[Validation results](VALIDATION.md), [English manual](../docs/user-manual.en.md), [русская инструкция установки](README.ru.md). `release-manifest.json` records installer/profile SHA-256 values; `profile-verification.json` records automated profile checks. The CLI package `TSqlFormatter.Tool.0.1.0-preview.11.nupkg` requires the .NET 10 Runtime.
+[Validation results](VALIDATION.md), [English manual](../docs/user-manual.en.md), [русская инструкция установки](README.ru.md). `release-manifest.json` records installer/profile SHA-256 values; `profile-verification.json` records automated profile checks. The CLI package `TSqlFormatter.Tool.1.0.0.nupkg` requires the .NET 10 Runtime.
