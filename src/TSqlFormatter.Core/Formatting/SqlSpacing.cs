@@ -33,7 +33,15 @@ internal static class SqlSpacing
         CancellationToken cancellationToken)
     {
         var arithmetic = new HashSet<int>();
+        var signs = new HashSet<int>();
+        var expanded = Get(options, "layout.parenthesesStyle") == "expandedToStatement";
+        var spaceAssignment = expanded && !options.Alignment.SetAssignments
+            && Get(options, "spacing.comparisonOperators") == "insert";
+        var trimParentheses = expanded
+            && Get(options, "spacing.withinFunctionArguments") == "remove";
         var comparison = new HashSet<int>();
+        var assignment = new HashSet<int>();
+        var booleanSpacing = expanded && Get(options, "spacing.comparisonOperators") == "insert";
         var typeOpens = new HashSet<int>();
         var functionOpens = new HashSet<int>();
         var functionCloses = new HashSet<int>();
@@ -44,6 +52,28 @@ internal static class SqlSpacing
             foreach (var fragment in new SqlFragmentWalker().Walk(parsed.Root, cancellationToken))
             {
                 cancellationToken.ThrowIfCancellationRequested();
+                var value = fragment switch
+                {
+                    SelectSetVariable select => select.Expression,
+                    SetVariableStatement set => set.Expression,
+                    _ => null
+                };
+                if (spaceAssignment && value is not null)
+                {
+                    for (int i = fragment.FirstTokenIndex + 1; i < value.FirstTokenIndex; i++)
+                    {
+                        var token = fragment.ScriptTokenStream[i];
+                        if (token.TokenType == TSqlTokenType.EqualsSign) comparison.Add(token.Offset);
+                    }
+                }
+                if (booleanSpacing && fragment is DeclareVariableElement { Value: { } initializer })
+                {
+                    for (int i = fragment.FirstTokenIndex; i < initializer.FirstTokenIndex; i++)
+                    {
+                        var token = fragment.ScriptTokenStream[i];
+                        if (token.TokenType == TSqlTokenType.EqualsSign) assignment.Add(token.Offset);
+                    }
+                }
                 if (fragment is BooleanComparisonExpression comparisonExpression)
                     foreach (var op in tokens.Where(t => t.Offset >= comparisonExpression.FirstExpression.StartOffset
                                  + comparisonExpression.FirstExpression.FragmentLength
@@ -54,6 +84,9 @@ internal static class SqlSpacing
                         && t.Offset < type.Parameters[0].StartOffset && t.Text == "(");
                     if (open is not null) typeOpens.Add(open.Offset);
                 }
+                if (fragment is UnaryExpression { UnaryExpressionType: UnaryExpressionType.Negative or UnaryExpressionType.Positive }
+                    && Get(options, "spacing.arithmeticOperators") == "insert")
+                    signs.Add(fragment.StartOffset);
                 if (fragment is BinaryExpression binary &&
                     Get(options, "spacing.arithmeticOperators") != "inherit")
                 {
@@ -63,10 +96,13 @@ internal static class SqlSpacing
                         && IsArithmetic(token.Text));
                     if (op is not null) arithmetic.Add(op.Offset);
                 }
-                if (fragment is FunctionCall call && call.FunctionName is not null)
+                // ScriptDom represents CAST, TRY_CAST and IIF separately from FunctionCall.
+                // Include their outer pair when an inner CASE or SELECT was compacted.
+                if (fragment is FunctionCall { FunctionName: not null } or CastCall or TryCastCall or IIfCall)
                 {
-                    var nameEnd = call.FunctionName.StartOffset + call.FunctionName.FragmentLength;
-                    var callEnd = call.StartOffset + call.FragmentLength;
+                    var nameEnd = fragment is FunctionCall call
+                        ? call.FunctionName.StartOffset + call.FunctionName.FragmentLength : fragment.StartOffset;
+                    var callEnd = fragment.StartOffset + fragment.FragmentLength;
                     var openIndex = Array.FindIndex(tokens, token => token.Offset >= nameEnd
                         && token.Offset < callEnd && token.Text == "(");
                     if (openIndex < 0) continue;
@@ -97,11 +133,55 @@ internal static class SqlSpacing
             var length = right.Offset - start;
             if (length < 0) continue;
             var gap = parsed.Source.Substring(start, length);
-            if (gap.Any(ch => ch is '\r' or '\n') || gap.Any(ch => !char.IsWhiteSpace(ch))) continue;
+            if (gap.Any(ch => !char.IsWhiteSpace(ch))) continue;
+            if (gap.Any(ch => ch is '\r' or '\n'))
+            {
+                if (expanded && right.Column == 1 && arithmetic.Contains(right.Offset)
+                    && Get(options, "spacing.arithmeticOperators") == "insert")
+                {
+                    // A leading binary operator belongs to the continued expression.
+                    int line = parsed.Source.LastIndexOf('\n', left.Offset) + 1;
+                    int width = 0;
+                    while (line + width < left.Offset && parsed.Source[line + width] == ' ') width++;
+                    edits.Add(new TextEdit(new SqlTextSpan(right.Offset, 0), new string(' ', Math.Max(options.Indent.Size, width))));
+                }
+                if (booleanSpacing && left.TokenType == TSqlTokenType.As && index >= 2
+                    && tokens[index - 2].TokenType == TSqlTokenType.Execute
+                    && (right.Text.Equals("CALLER", StringComparison.OrdinalIgnoreCase)
+                        || right.Text.Equals("OWNER", StringComparison.OrdinalIgnoreCase)
+                        || right.Text.Equals("SELF", StringComparison.OrdinalIgnoreCase)))
+                    edits.Add(new TextEdit(new SqlTextSpan(start, length), " "));
+                continue;
+            }
             var rule = SelectRule(left, right, arithmetic, functionOpens, functionCloses,
                 emptyFunctionOpens);
             if (comparison.Contains(left.Offset) || comparison.Contains(right.Offset)) rule = "spacing.comparisonOperators";
             if (typeOpens.Contains(right.Offset)) rule = "spacing.beforeTypeParameters";
+            // Preserve alignment before a declaration's '='. Only normalize
+            // the operand side, including defaults of procedure parameters.
+            if (booleanSpacing && (assignment.Contains(left.Offset)
+                || assignment.Contains(right.Offset) && length == 0
+                || rule == null && (left.TokenType is TSqlTokenType.And or TSqlTokenType.Or or TSqlTokenType.Not
+                    || left.TokenType != TSqlTokenType.LeftParenthesis
+                        && right.TokenType is TSqlTokenType.And or TSqlTokenType.Or or TSqlTokenType.Not
+                    || left.TokenType == TSqlTokenType.Create && right.TokenType == TSqlTokenType.Procedure
+                    || left.TokenType == TSqlTokenType.Outer && right.Text.Equals("APPLY", StringComparison.OrdinalIgnoreCase))))
+                rule = "spacing.comparisonOperators";
+            // The sign binds to its operand. Preserve the separator for nested
+            // signs (two minus tokens would start a comment) and grouped operands.
+            if (signs.Contains(left.Offset) && right.Text is not ("-" or "+" or "("))
+            {
+                if (length > 0) edits.Add(new TextEdit(new SqlTextSpan(start, length), string.Empty));
+                continue;
+            }
+            // Cover table-valued calls, type sizes, hints and other grouped
+            // expressions. Never collapse a line break or cross a comment.
+            if (trimParentheses && length > 0 && rule is null
+                && (left.TokenType == TSqlTokenType.LeftParenthesis || right.TokenType == TSqlTokenType.RightParenthesis))
+            {
+                edits.Add(new TextEdit(new SqlTextSpan(start, length), string.Empty));
+                continue;
+            }
             if (rule is null) continue;
             var setting = Get(options, rule);
             if (setting == "inherit") continue;
@@ -134,6 +214,12 @@ internal static class SqlSpacing
             return "spacing.arithmeticOperators";
         return null;
     }
+
+    internal static bool RequiresSpaceBeforeComment(TSqlParserToken token, FormattingOptions options) =>
+        (IsArithmetic(token.Text) && Get(options, "spacing.arithmeticOperators") == "insert")
+        || (token.TokenType is TSqlTokenType.Not or TSqlTokenType.And or TSqlTokenType.Or
+            or TSqlTokenType.EqualsSign or TSqlTokenType.LessThan or TSqlTokenType.GreaterThan
+            && Get(options, "spacing.comparisonOperators") == "insert");
 
     private static bool IsArithmetic(string text) => text is "+" or "-" or "*" or "/" or "%"
         or "&" or "|" or "^";

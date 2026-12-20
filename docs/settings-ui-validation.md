@@ -1,4 +1,63 @@
-# Current settings validation — 2026-10-08
+# Current settings validation — 2026-11-13
+
+Stage 11 release packages: VS **0.2.15** / SSMS **0.6.14**, **1728 tests**.
+All four RU/EN × light/dark UI variants pass: TSV header/text defaults and edits,
+table-name validation/localization, stale-error clearing, read-only statistics,
+and shared transformation-preview layout at normal/minimum sizes. The first
+SQL line and both action buttons remain visible. Native VS2022 also confirmed
+IN/INSERT, one Undo, preview cancel and statistics; see
+[stage 11 evidence](development/stage-11-validation.md). The new release pipeline
+reran all four standalone variants; it did not repeat the native IDE check.
+`release/` now contains stages 1–11; see [current delivery validation](../release/VALIDATION.md).
+
+Current pipeline log: `artifacts/release-stage11-2026-11-13/build-release.log`;
+implementation log: `artifacts/stage11/ui.log`; captures: `artifacts/settings-ui/*-tsv-*.png`.
+
+## Stage 10 release snapshot — 2026-11-13
+
+Stage 10 release packages: Visual Studio 0.2.14 / SSMS 0.6.13. The release pipeline
+reran all four standalone UI variants on 2026-11-13. Release build has
+zero warnings/errors and all 1669 solution tests pass. RU/EN × light/dark smoke
+passes for the environment rules grid: add/remove, columns/labels, persistence,
+reload, unsaved isolation and empty-rule validation. Existing analysis/history/
+profiles/navigation/preview scenarios still pass.
+
+All four variants also check the safety dialog's context label, configured RGB
+and foreground contrast, independent PROD warning, ordered findings and navigation.
+An unknown environment with a parse error shows an incomplete check. English dark
+and Russian light safety captures were visually inspected during the 2026-11-12
+implementation check; there are no UI changes in this packaging pass. See
+[stage 10 evidence](development/stage-10-validation.md) for installed VS2022 results
+and the limits of the other hosts/live connection context. The 2026-11-13
+`release/` delivery now includes stage 10; see [release validation](../release/VALIDATION.md)
+for the new packaging pass and current automated results.
+
+Current log: `artifacts/release-2026-11-13/build-release.log`; implementation log:
+`artifacts/stage10/ui.log`; captures: `artifacts/settings-ui/*-safety-prod.png`.
+
+---
+
+## Previous settings validation — 2026-10-31
+
+Packages: Visual Studio 0.2.13 / SSMS 0.6.12. The Release pipeline passed with
+zero warnings/errors and 1623 solution tests. All RU/EN × light/dark WinForms
+scenarios passed, including analysis/history control binding, settings round trip,
+project-independent saved drafts and unsaved-change isolation. Profile, shortcut,
+search/detail and SQL preview checks continue to pass.
+
+The four extracted VSIX libraries also passed analysis/history feature probes and
+228 profile/SQL cases. This is separate from fresh installation in an IDE, which
+was not repeated for these package versions. Previous installed-host checks of
+the stage 3/9 implementation and their limits are linked from
+[release validation](../release/VALIDATION.md).
+
+Current log: `artifacts/release-2026-10-31/build-release.log`; screenshots:
+`artifacts/settings-ui/`. Reproduce with `scripts/Build-Release.ps1 -SkipRestore`
+after restoring dependencies, or `scripts/Verify-SettingsUi.ps1 -SkipRestore`.
+
+---
+
+## Historical settings validation — 2026-10-08
 
 Packages: Visual Studio 0.2.12 / SSMS 0.6.11. Release build: zero warnings/errors;
 1282 Core + 145 golden = 1427 tests. The standalone Windows settings scenarios

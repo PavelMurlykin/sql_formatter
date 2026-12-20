@@ -64,6 +64,37 @@ public sealed class CliProfileTests
     }
 
     [Theory]
+    [InlineData(true, null, true)]
+    [InlineData(false, null, false)]
+    [InlineData(false, "utf-8-bom", true)]
+    [InlineData(true, "utf-8", false)]
+    public async Task Script_write_respects_charset_and_agrees_with_save_and_preview(
+        bool bom, string? charset, bool expectedBom)
+    {
+        using var tree = new TemporaryTree();
+        if (charset != null) tree.Write(".editorconfig", $"root = true\n[*]\ncharset = {charset}\nend_of_line = crlf");
+        const string source = "select N'строка'";
+        var path = tree.Write("object.sql", source);
+        File.WriteAllText(path, source, new System.Text.UTF8Encoding(bom));
+        var profile = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "NativeProfiles", "ProfileA.json"));
+        tree.Write(".tsqlformatter.json", profile);
+        var config = new SqlFormatterConfigurationResolver().ResolveForSqlFile(path, FormattingOptions.Default);
+        var save = new ScriptDomSqlFormatter().Format(source, config.Options!, FormatRequest.ForFile(path));
+        Assert.Equal("SELECT N'строка';\r\nGO\r\n", save.Text);
+        Assert.Equal(save.Text, SettingsPreview.Format(source, FormattingOptions.Default, path).Result!.Text);
+        Assert.Equal(save.Text, (await RunAsync(new[] { path }, "")).Output);
+        Assert.Equal(1, (await RunAsync(new[] { path, "--check" }, "")).Code);
+        Assert.Equal(0, (await RunAsync(new[] { tree.Root, "--write" }, "")).Code);
+        Assert.Equal(save.Text, File.ReadAllText(path));
+        var bytes = File.ReadAllBytes(path);
+        var encoding = new System.Text.UTF8Encoding(expectedBom);
+        Assert.Equal(encoding.GetPreamble().Concat(encoding.GetBytes(save.Text)).ToArray(), bytes);
+        Assert.Equal(0, (await RunAsync(new[] { path, "--check" }, "")).Code);
+        Assert.Equal(0, (await RunAsync(new[] { path, "--write" }, "")).Code);
+        Assert.Equal(bytes, File.ReadAllBytes(path));
+    }
+
+    [Theory]
     [InlineData("--profile", "Unknown", "TSF2000")]
     [InlineData("--profile", "--check", "TSF9000")]
     [InlineData("--profile", "Expanded", "--profile", "Compact", "TSF9000")]

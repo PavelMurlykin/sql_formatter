@@ -1,22 +1,40 @@
 # Native import profiles
 
-Delivery copies of ProfileA, ProfileB and ProfileC are in
-[`release/`](../../release/) beside the four current installers (VS 0.2.9 / SSMS
-0.6.8). The release builder copies these canonical sources and verifies all three
-with the libraries extracted from every package; see
-[installation](../../release/README.en.md) and [validation](../../release/VALIDATION.md).
+Use the JSON files in [release/](../../release/) with the corresponding
+[installers](../../release/README.en.md). The release builder copies the native
+profiles from this directory. A development profile can contain new keys that
+an earlier VSIX or CLI does not recognize.
 
-`ProfileA.json` is a native v2 import profile mapped from the user-supplied SQL Prompt
-ProfileA exports and all 16 settings screenshots, refined against 2026 Git files
-in Functions/Tables/Triggers/Types/Views. The refined profile requires Visual Studio
-0.2.7 or SSMS 0.6.6; import it again to update a saved profile. It uses width 160, four spaces,
-leading commas and opt-in shared layout policies. Install the newly built VSIX before
-importing this profile: older versions do not recognize the added rules. Import JSON on
-the Profiles page, save as ProfileA, and optionally select it as the default. Project
-configuration takes precedence. The [mapping and limitations](../../docs/sql-prompt-profile-a-profile.md)
-and [current local corpus audit](../../docs/sql-prompt-profile-a-additional-validation.md) distinguish native settings
-from verified output matches. This does not add a generic SQL Prompt style-file importer.
+`ProfileA.json` is a native v2 profile derived from the supplied SQL Prompt
+exports and settings screenshots. It uses width 160, four spaces, leading
+commas and compact thresholds of 120 for parentheses and 160 for subqueries.
+The source build enables 19 additional syntax switches and comment whitespace
+normalization. See the [user manual](../../docs/user-manual.en.md) for the
+individual controls. Existing saved profiles keep their settings. Import the
+JSON on the Profiles page and save a separate copy to compare it with your
+current profile. Explicit project settings take precedence.
 
+For the original mapping and examples see the [mapping notes](../../docs/sql-prompt-profile-a-profile.md)
+and [corpus audit](../../docs/sql-prompt-profile-a-additional-validation.md).
+
+### Checking the development profile
+
+After building the Release CLI, run the following command on Windows with
+PowerShell 7.3 or later and the VS 2022 ExternalAnalyzer adapter available.
+
+```powershell
+pwsh -NoProfile -File tests/ProfileAProfile.Tests.ps1
+```
+
+The test uses copies of SQL fixtures. It checks the full profile, each of
+the 20 individual switches disabled in turn, and four combinations of
+comment alignment. The combined ExternalAnalyzer report includes intentional
+warnings for the negative controls. The test only succeeds if those warnings
+match the expected rule IDs and counts and the full profile has no errors or
+warnings. Pass `-VsExtension` to select the adapter directory when several
+installations exist.
+
+### SQL Complete profiles
 
 `ProfileB.json` and `ProfileC.json` are working JSON v2 profiles
 prepared from the supplied SQL Complete exports. Each contains 573 native rules; install

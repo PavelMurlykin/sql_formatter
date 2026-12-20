@@ -20,10 +20,18 @@
 
   <ItemGroup>
     <Using Include="Xunit" />
+    <Compile Include="../../src/TSqlFormatter.IdeShared/SqlDocumentAnalysis.cs" Link="Integration/SqlDocumentAnalysis.cs" />
+    <Compile Include="../../src/TSqlFormatter.IdeShared/SqlSafetyCheck.cs" Link="Integration/SqlSafetyCheck.cs" />
   </ItemGroup>
 
   <ItemGroup>
     <None Include="CrashCorpus\*.sql" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="ProfileA\*.sql" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="ProfileASyntax\**\*.sql" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="ProfileABlocks\**\*.sql" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="ProfileAComments\*.sql" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="ProfileALayout\*.sql" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="SingleLine\**\*.sql" CopyToOutputDirectory="PreserveNewest" />
     <None Include="ValidCorpus\*.sql" CopyToOutputDirectory="PreserveNewest" />
     <None Include="SqlCompleteParity\*.tsv" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\TSqlFormatter.VisualStudio\Commands.vsct" Link="Menus\VisualStudio.vsct" CopyToOutputDirectory="PreserveNewest" />

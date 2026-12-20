@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.RegularExpressions;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
 using TSqlFormatter.Core.Formatting.Builders;
 using TSqlFormatter.Core.Layout;
@@ -16,17 +17,77 @@ public sealed class ScriptDomSqlFormatter : ISqlFormatter
         _parser = parser ?? new ScriptDomSqlParser();
     }
 
+    public FormatResult FormatPreview(string sample, FormattingOptions options, CancellationToken cancellationToken = default)
+    {
+        var request = FormatRequest.ForFile("preview.sql");
+        var result = Format(sample, options, request, cancellationToken);
+        if (!result.ParseSucceeded || !MergeConditionComments.MayApply(result.Text, options)
+            && !CommentFormatting.MayApply(result.Text, options) && !NestedReplaceLayout.MayApply(result.Text, options)) return result;
+        var notices = result.Diagnostics.ToList();
+        var parsed = _parser.Parse(result.Text, request.Dialect, cancellationToken);
+        MergeConditionComments.GetEdits(parsed, options, cancellationToken, joinGaps: false, notices: notices);
+        CommentFormatting.Plan(parsed, options, _parser, cancellationToken, notices: notices);
+        if (parsed.ParseSucceeded && parsed.Root is { } root)
+            foreach (var chain in NestedReplaceLayout.Find(parsed, new SqlFragmentWalker().Walk(root, cancellationToken), options, cancellationToken))
+                if (chain.NeedsLayout(result.Text, options) && chain.Render(result.Text, options) is null)
+                    notices.Add(new FormatterDiagnostic("TSF3133", "The chain cannot fit the configured line width, even with one space per level.",
+                        FormatterDiagnosticSeverity.Info, chain.Span));
+        return new FormatResult(result.Text, result.Changed, true, result.Edits, notices);
+    }
+
     public FormatResult Format(
         string source,
         FormattingOptions options,
         FormatRequest request,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        Format(source, options, request, cancellationToken, rewriteComments: true);
+
+    // Keep the profile during layout, but delay rewrites that can change the
+    // comment token count until the original document and edit span are known.
+    internal FormatResult FormatLayout(string source, FormattingOptions options, FormatRequest request,
+        CancellationToken cancellationToken) => Format(source, options, request, cancellationToken, rewriteComments: false);
+
+    private FormatResult Format(string source, FormattingOptions options, FormatRequest request,
+        CancellationToken cancellationToken, bool rewriteComments)
+    {
+        var result = FormatSql(source, options, request, cancellationToken);
+        if (!result.ParseSucceeded || result.Diagnostics.Count != 0) return result;
+        if (rewriteComments && request.Scope == FormatScope.Document)
+        {
+            var decorated = CommentFormatting.Apply(result.Text, options, _parser, request.Dialect, cancellationToken);
+            if (decorated != result.Text) result = decorated == source ? Unchanged(source, true)
+                : new FormatResult(decorated, true, true, new[] { new TextEdit(new SqlTextSpan(0, source.Length), decorated) });
+        }
+        var finish = request.IsScriptFile && NativeRules.Get(options, "syntax.addFinalGo").Boolean;
+        var trim = options.General.TrimTrailingWhitespace && request.Scope == FormatScope.Document
+            && Regex.IsMatch(result.Text, @"[ \t](?=[\r\n]|\z)");
+        if (!finish && !trim) return result;
+
+        // Finish only after the SQL itself has stabilized. A GO must never enter
+        // statement, selection, clipboard or query formatting via a nested call.
+        var parsed = _parser.Parse(result.Text, request.Dialect, cancellationToken);
+        var script = finish ? SqlSyntaxPolicy.FinishScript(parsed, options) : result.Text;
+        if (trim)
+        {
+            var document = script == result.Text ? parsed : _parser.Parse(script, request.Dialect, cancellationToken);
+            script = SqlWhitespace.TrimLineEnds(document, options, cancellationToken);
+        }
+        if (script == result.Text) return result;
+        if (!SqlTokenSafety.PreservesScriptEnding(parsed, _parser.Parse(script, request.Dialect, cancellationToken)))
+            return Unchanged(source, true, new FormatterDiagnostic("TSF3007",
+                "The script terminator failed token validation. SQL was left unchanged.", FormatterDiagnosticSeverity.Warning));
+        return script == source ? Unchanged(source, true) : new FormatResult(script, true, true,
+            new[] { new TextEdit(new SqlTextSpan(0, source.Length), script) });
+    }
+
+    private FormatResult FormatSql(string source, FormattingOptions options, FormatRequest request, CancellationToken cancellationToken)
     {
         var first = FormatOnce(source, options, request, cancellationToken);
         // Enclosing layout changes anchors; syntax edits can also change width thresholds.
         // Normalize these interacting passes to a bounded fixed point.
         if (!first.Changed || !first.ParseSucceeded || request.Scope != FormatScope.Document
-            || !SqlSyntaxPolicy.Enabled(options) && !options.Rules.Overrides.Values.Any(value => value.Kind == RuleValueKind.Indent
+            || !SqlSyntaxPolicy.Enabled(options) && !MergeConditionComments.MayApply(source, options)
+                && !options.Rules.Overrides.Values.Any(value => value.Kind == RuleValueKind.Indent
                 && value.Indent.Style is "relativeSpaces" or "absoluteSpaces")) return first;
         var original = _parser.Parse(source, request.Dialect, cancellationToken);
         var current = first;
@@ -97,11 +158,14 @@ public sealed class ScriptDomSqlFormatter : ISqlFormatter
                 : new FormatResult(source, false, false, diagnostics: diagnostics);
         }
 
-        // Structural docs can reindent embedded newlines inside a literal or quoted identifier.
-        // Preserve the whole source until such tokens have a token-aware rendering path.
+        // Structural docs can reindent newlines inside a token. Native document
+        // layout edits gaps and verifies the literal text again in SqlTokenSafety.
+        var tokenLayout = NativeRules.Get(options, "layout.listFirstItem").Choice != "inherit";
+        var canFormatAroundLiterals = tokenLayout && request.Scope == FormatScope.Document && SqlSyntaxPolicy.Enabled(options);
         if (parsed.Tokens.Any(token => token.TokenType is not
                 (TSqlTokenType.WhiteSpace or TSqlTokenType.EndOfFile
                     or TSqlTokenType.SingleLineComment or TSqlTokenType.MultilineComment)
+                && !(canFormatAroundLiterals && token.TokenType is (TSqlTokenType.AsciiStringLiteral or TSqlTokenType.UnicodeStringLiteral))
                 && token.Text.IndexOfAny(new[] { '\r', '\n' }) >= 0))
             return Unchanged(source, true);
 
@@ -124,7 +188,7 @@ public sealed class ScriptDomSqlFormatter : ISqlFormatter
         // Shared profile layout works directly on parser token gaps at every nesting level.
         // Avoid re-embedding opaque multiline text in structural docs on successive passes.
         // Literal space offsets use token gaps because Doc indentation is measured in levels.
-        var document = NativeRules.Get(options, "layout.listFirstItem").Choice != "inherit"
+        var document = tokenLayout
             || options.Rules.Overrides.Values.Any(v => v.Kind == RuleValueKind.Indent
                 && v.Indent.Style is "relativeSpaces" or "absoluteSpaces") ? new TextDoc(source)
             : new SqlDocBuilder(new ISqlFragmentDocBuilder[]
@@ -145,7 +209,7 @@ public sealed class ScriptDomSqlFormatter : ISqlFormatter
             }
 
             rendered = KeywordCasing.Apply(rendered,
-                KeywordCasing.GetEdits(reparsed, options, cancellationToken),
+                SqlWhitespace.TokenEdits(reparsed, options, cancellationToken, joinGaps: true),
                 cancellationToken);
             rendered = SqlSpacing.ApplySafe(rendered, options, _parser, request.Dialect, cancellationToken);
             rendered = SqlStackedListsAndBatches.ApplySafe(rendered, options, _parser,
@@ -199,7 +263,7 @@ public sealed class ScriptDomSqlFormatter : ISqlFormatter
                 new[] { new TextEdit(new SqlTextSpan(0, source.Length), rendered) });
         }
 
-        var edits = KeywordCasing.GetEdits(parsed, options, cancellationToken);
+        var edits = SqlWhitespace.TokenEdits(parsed, options, cancellationToken, joinGaps: true);
         var cased = KeywordCasing.Apply(source, edits, cancellationToken);
         var output = SqlSpacing.ApplySafe(cased, options, _parser, request.Dialect, cancellationToken);
         output = SqlStackedListsAndBatches.ApplySafe(output, options, _parser,
@@ -263,6 +327,10 @@ public sealed class ScriptDomSqlFormatter : ISqlFormatter
                 "TSF3003", "Selection is empty, outside the document, or cuts through a token.",
                 FormatterDiagnosticSeverity.Warning, selection));
         }
+        if (SqlSyntaxPolicy.ProtectedSpans(parsed, options).Any(p => CommentFormatting.Overlaps(p, selection)))
+            return Unchanged(source, true);
+        if (CommentFormatting.Plan(parsed, options, _parser, cancellationToken, selection).Count > 0)
+            return new EditorSqlFormatter().Format(source, options, selection, request.Dialect, cancellationToken);
 
         int start = selection.StartOffset;
         int end = selection.EndOffset;
@@ -288,7 +356,31 @@ public sealed class ScriptDomSqlFormatter : ISqlFormatter
                 FormatterDiagnosticSeverity.Warning, selection));
         }
 
-        return FormatStatementFragment(source, options, request, statement, selection, cancellationToken);
+        if ((start > statement.StartOffset || end < statement.StartOffset + statement.FragmentLength)
+            && ProfileLayout.MayHaveSingleLineCalls(options, source, statement.StartOffset, statement.FragmentLength))
+        {
+            // Classify calls in their original CATCH. Other statements in the
+            // same procedure must stay independently formattable.
+            var nodes = new SqlFragmentWalker().Walk(statement, cancellationToken);
+            var calls = ProfileLayout.SingleLineCalls(nodes, options).ToArray();
+            if (calls.Length == 0)
+                return FormatStatementFragment(parsed, options, request, statement, selection, cancellationToken);
+            statement = nodes.OfType<TSqlStatement>()
+                .Where(s => s.StartOffset <= start && s.StartOffset + s.FragmentLength >= end)
+                .OrderBy(s => s.FragmentLength).First();
+            var targets = calls.Where(f => statement.StartOffset <= f.StartOffset &&
+                f.StartOffset + f.FragmentLength <= statement.StartOffset + statement.FragmentLength).ToArray();
+            if (targets.Length > 0)
+            {
+                var edits = ProfileLayout.SingleLineEdits(parsed, targets, options, cancellationToken, selection);
+                if (edits.Count == 0) return Unchanged(source, true);
+                var changed = KeywordCasing.Apply(source, edits, cancellationToken);
+                var validated = _parser.Parse(changed, request.Dialect, cancellationToken);
+                return validated.ParseSucceeded && SqlSpacing.SameTokens(parsed, validated)
+                    ? new FormatResult(changed, true, true, edits) : Unchanged(source, true);
+            }
+        }
+        return FormatStatementFragment(parsed, options, request, statement, selection, cancellationToken);
     }
 
     private FormatResult FormatStatement(string source, FormattingOptions options,
@@ -315,7 +407,7 @@ public sealed class ScriptDomSqlFormatter : ISqlFormatter
                 FormatterDiagnosticSeverity.Warning, caret));
         }
 
-        return FormatStatementFragment(source, options, request, statement, caret, cancellationToken);
+        return FormatStatementFragment(parsed, options, request, statement, caret, cancellationToken);
     }
 
     private static int DistanceToStatement(int position, TSqlStatement statement)
@@ -327,16 +419,35 @@ public sealed class ScriptDomSqlFormatter : ISqlFormatter
         return 0;
     }
 
-    private FormatResult FormatStatementFragment(string source, FormattingOptions options,
+    private FormatResult FormatStatementFragment(SqlParseResult parsed, FormattingOptions options,
         FormatRequest request, TSqlStatement statement, SqlTextSpan requestSpan,
         CancellationToken cancellationToken)
     {
+        string source = parsed.Source;
         int statementStart = statement.StartOffset;
         int statementLength = statement.FragmentLength;
         string fragment = source.Substring(statementStart, statementLength);
+        if (SqlSyntaxPolicy.ProtectedSpans(parsed, options)
+            .Any(p => p.StartOffset <= statementStart && statementStart < p.EndOffset))
+            return Unchanged(source, true);
+        if (MergeConditionComments.MayApply(fragment, options))
+        {
+            if (SqlSyntaxPolicy.ProtectedSpans(parsed, options, force: true)
+                .Any(p => p.StartOffset <= statementStart && statementStart < p.EndOffset))
+                return Unchanged(source, true);
+            // Extracting the full enclosing statement would also authorize
+            // changes to headers outside an expression selection.
+            if (request.Scope == FormatScope.Selection &&
+                (requestSpan.StartOffset > statementStart || requestSpan.EndOffset < statementStart + statementLength))
+                return new EditorSqlFormatter().Format(source, options, requestSpan, cancellationToken);
+        }
+        // A directive outside the statement would be invisible after extracting the fragment.
+        if (ProfileLayout.MayHaveSingleLineCalls(options, source, statementStart, statementLength)
+            && SqlSyntaxPolicy.ProtectedSpans(parsed, options).Any(p => p.StartOffset <= statementStart && statementStart < p.EndOffset))
+            return Unchanged(source, true);
         var scopedOptions = options.With(general: new GeneralOptions(
             options.General.MaxLineWidth, options.General.LineEnding, finalNewline: false));
-        var formatted = Format(fragment, scopedOptions,
+        var formatted = FormatLayout(fragment, scopedOptions,
             new FormatRequest(dialect: request.Dialect), cancellationToken);
         if (!formatted.ParseSucceeded || formatted.Diagnostics.Any(d => d.Severity == FormatterDiagnosticSeverity.Error))
         {
@@ -346,9 +457,12 @@ public sealed class ScriptDomSqlFormatter : ISqlFormatter
                 FormatterDiagnosticSeverity.Warning, requestSpan));
         }
 
-        if (!formatted.Changed) return Unchanged(source, true);
         string output = source.Substring(0, statementStart) + formatted.Text +
             source.Substring(statementStart + statementLength);
+        if (request.Scope == FormatScope.Statement)
+            output = CommentFormatting.Apply(output, options, _parser, request.Dialect, cancellationToken,
+                new SqlTextSpan(statementStart, formatted.Text.Length));
+        if (output == source) return Unchanged(source, true);
         if (!_parser.Parse(output, request.Dialect, cancellationToken).ParseSucceeded)
         {
             return Unchanged(source, true, new FormatterDiagnostic(
@@ -357,7 +471,8 @@ public sealed class ScriptDomSqlFormatter : ISqlFormatter
         }
 
         return new FormatResult(output, true, true,
-            new[] { new TextEdit(new SqlTextSpan(statementStart, statementLength), formatted.Text) });
+            new[] { new TextEdit(new SqlTextSpan(statementStart, statementLength),
+                output.Substring(statementStart, output.Length - (source.Length - statementLength))) });
     }
 
     private static bool BoundaryCutsToken(SqlParseResult parsed, int offset)
@@ -431,7 +546,7 @@ public sealed class ScriptDomSqlFormatter : ISqlFormatter
 
 internal static class KeywordCasing
 {
-    private enum TokenCategory { Builtin, DataType, Alias }
+    private enum TokenCategory { Keyword, Builtin, DataType, Alias }
 
     private static readonly HashSet<string> Builtins = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -441,7 +556,11 @@ internal static class KeywordCasing
         "LAG", "LEAD", "LEFT", "LEN", "LOWER", "LTRIM", "MAX", "MIN", "MONTH",
         "NEWID", "NULLIF", "OBJECT_ID", "POWER", "RANK", "REPLACE", "RIGHT",
         "ROUND", "ROW_NUMBER", "RTRIM", "STRING_AGG", "SUBSTRING", "SUM", "TRIM",
-        "TRY_CAST", "TRY_CONVERT", "UPPER", "YEAR"
+        "TRY_CAST", "TRY_CONVERT", "UPPER", "YEAR",
+        "ASCII", "CHAR", "CHARINDEX", "DB_ID", "ERROR_LINE", "ERROR_MESSAGE", "ERROR_NUMBER",
+        "ERROR_PROCEDURE", "ERROR_SEVERITY", "ERROR_STATE", "FORMATMESSAGE", "HASHBYTES",
+        "HOST_NAME", "OBJECT_NAME", "OBJECT_SCHEMA_NAME", "ORIGINAL_LOGIN", "QUOTENAME",
+        "RAND", "REPLICATE", "SPACE", "SUSER_SNAME", "SYSDATETIME", "SYSUTCDATETIME"
     };
 
     public static IReadOnlyList<TextEdit> GetEdits(
@@ -465,7 +584,7 @@ internal static class KeywordCasing
             && identifier == "preserve" && variable == "preserve" && globalVariable == "preserve" && alias == "preserve")
             return Array.Empty<TextEdit>();
 
-        var categories = builtin != "inherit" || dataType != "inherit" || alias != "preserve"
+        var categories = keyword != "preserve" || builtin != "inherit" || dataType != "inherit" || alias != "preserve"
             ? Classify(parsed, cancellationToken) : new Dictionary<int, TokenCategory>();
 
         var edits = new List<TextEdit>();
@@ -475,6 +594,7 @@ internal static class KeywordCasing
             var isQuoted = token.TokenType == TSqlTokenType.QuotedIdentifier;
             var style = categories.TryGetValue(token.Offset, out var category) ? category switch
             {
+                TokenCategory.Keyword => keyword,
                 TokenCategory.Builtin => builtin,
                 TokenCategory.DataType => dataType,
                 TokenCategory.Alias => alias,
@@ -509,6 +629,27 @@ internal static class KeywordCasing
             cancellationToken.ThrowIfCancellationRequested();
             switch (fragment)
             {
+                case ThrowStatement:
+                    result[fragment.StartOffset] = TokenCategory.Keyword;
+                    break;
+                case TryCatchStatement handler:
+                    // TRY and CATCH are contextual identifiers. Visit the four
+                    // delimiters only, never names in either statement list.
+                    var tokens = handler.ScriptTokenStream;
+                    for (int i = handler.FirstTokenIndex; i <= handler.LastTokenIndex; i++)
+                    {
+                        if (handler.TryStatements.Statements.Count > 0 && i == handler.TryStatements.FirstTokenIndex)
+                        { i = handler.TryStatements.LastTokenIndex; continue; }
+                        if (handler.CatchStatements.Statements.Count > 0 && i == handler.CatchStatements.FirstTokenIndex)
+                        { i = handler.CatchStatements.LastTokenIndex; continue; }
+                        if (tokens[i].Text.Equals("TRY", StringComparison.OrdinalIgnoreCase)
+                            || tokens[i].Text.Equals("CATCH", StringComparison.OrdinalIgnoreCase))
+                            result[tokens[i].Offset] = TokenCategory.Keyword;
+                    }
+                    break;
+                case CastCall or TryCastCall or ConvertCall or TryConvertCall or IIfCall:
+                    result[fragment.StartOffset] = TokenCategory.Builtin;
+                    break;
                 case FunctionCall call when call.CallTarget is null && call.FunctionName is not null
                     && Builtins.Contains(call.FunctionName.Value):
                     result[call.FunctionName.StartOffset] = TokenCategory.Builtin;

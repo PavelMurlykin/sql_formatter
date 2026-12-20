@@ -18,8 +18,9 @@ try {
             Invoke-Dotnet $arguments
         }
     }
-    Invoke-Dotnet @('build', 'TSqlFormatter.sln', '-c', 'Release', '--no-restore')
-    Invoke-Dotnet @('test', 'TSqlFormatter.sln', '-c', 'Release', '--no-build', '--no-restore')
+    Invoke-Dotnet @('build', 'TSqlFormatter.sln', '-c', 'Release', '--no-restore', '--disable-build-servers', '-m:1', '-p:UseSharedCompilation=false')
+    Invoke-Dotnet @('test', 'TSqlFormatter.sln', '-c', 'Release', '--no-build', '--no-restore', '--disable-build-servers', '-m:1', '--logger', 'trx;LogFilePrefix=release', '--results-directory', 'artifacts\release-tests')
+    & (Join-Path $repository 'tests\TSqlFormatter.InstallerSmoke\Verify-SSMS20Backup.ps1')
 
     $packages = @(
         @{ Host = 'VS2022'; Assembly = 'TSqlFormatter.VisualStudio2022'; Id = 'TSqlFormatter.VisualStudio'; Target = 'Microsoft.VisualStudio.Community'; Range = '[17.14,18.0)'; Architecture = 'amd64' },
@@ -28,6 +29,8 @@ try {
         @{ Host = 'SSMS22'; Assembly = 'TSqlFormatter.Ssms'; Id = 'TSqlFormatter.Ssms'; Target = 'Microsoft.VisualStudio.Ssms'; Range = '[22.0,23.0)'; Architecture = 'amd64' }
     )
     $deliverables = @()
+    [xml]$cliProject = Get-Content -LiteralPath 'src\TSqlFormatter.Cli\TSqlFormatter.Cli.csproj'
+    $version = [string]$cliProject.Project.PropertyGroup.Version
     foreach ($package in $packages) {
         $path = Join-Path $release ("TSqlFormatter." + $package.Host + '.vsix')
         Copy-Item -LiteralPath ("src\" + $package.Assembly + '\bin\Release\net472\' + $package.Assembly + '.vsix') -Destination $path
@@ -37,7 +40,11 @@ try {
         try {
             $reader = [IO.StreamReader]::new($archive.GetEntry('extension.vsixmanifest').Open())
             try { [xml]$manifest = $reader.ReadToEnd() } finally { $reader.Dispose() }
-            $version = [string]$manifest.PackageManifest.Metadata.Identity.Version
+            $extensionVersion = [string]$manifest.PackageManifest.Metadata.Identity.Version
+            $title = [string]$manifest.PackageManifest.Metadata.DisplayName
+            if ($extensionVersion -ne $version -or !$title -or $title -match '\bpreview\b') {
+                throw "Unexpected version or title in $($package.Host) package: $extensionVersion, $title"
+            }
         } finally { $archive.Dispose() }
         $deliverables += [ordered]@{ file = [IO.Path]::GetFileName($path); host = $package.Host; version = $version }
     }
@@ -47,7 +54,6 @@ try {
     }
     Copy-Item -LiteralPath 'scripts\Install-SSMS20.ps1' -Destination $release
     $deliverables += [ordered]@{ file = 'Install-SSMS20.ps1'; kind = 'SSMS20-installer' }
-    & (Join-Path $PSScriptRoot 'Verify-ReleaseProfiles.ps1') -ReleaseDirectory $release
     & (Join-Path $PSScriptRoot 'Verify-SettingsUi.ps1') -SkipRestore
     if ($LASTEXITCODE -ne 0) { throw 'Settings UI verification failed.' }
 
@@ -57,12 +63,17 @@ try {
     if ($cliPackages.Count -ne 1) { throw 'Expected exactly one CLI package.' }
     $cliPackage = $cliPackages[0]
     Copy-Item -LiteralPath $cliPackage.FullName -Destination $release
-    $deliverables += [ordered]@{ file = $cliPackage.Name; kind = 'CLI-preview' }
+    $deliverables += [ordered]@{ file = $cliPackage.Name; kind = 'CLI'; version = $version }
+    $unpacked = Join-Path $cliOutput 'unpacked'
+    [IO.Compression.ZipFile]::ExtractToDirectory((Join-Path $release $cliPackage.Name), $unpacked)
+    $packagedCli = Join-Path $unpacked 'tools/net10.0/any/TSqlFormatter.Cli.dll'
+    & (Join-Path $PSScriptRoot 'Verify-ReleaseProfiles.ps1') -ReleaseDirectory $release -Cli $packagedCli
     $toolDirectory = Join-Path $cliOutput 'tool'
-    [xml]$cliProject = Get-Content -LiteralPath 'src\TSqlFormatter.Cli\TSqlFormatter.Cli.csproj'
-    Invoke-Dotnet @('tool', 'install', 'TSqlFormatter.Tool', '--tool-path', $toolDirectory, '--source', $cliOutput, '--version', [string]$cliProject.Project.PropertyGroup.Version)
+    Invoke-Dotnet @('tool', 'install', 'TSqlFormatter.Tool', '--tool-path', $toolDirectory, '--source', $cliOutput, '--version', $version)
     $text = 'select 1;' | & (Join-Path $toolDirectory 'tsqlformat.exe') -
     if ($LASTEXITCODE -ne 0 -or ($text | Out-String).Trim() -ne 'SELECT 1;') { throw 'Packaged CLI smoke failed.' }
+    $analysis = 'SELECT * FROM dbo.ReleaseSmoke;' | & (Join-Path $toolDirectory 'tsqlformat.exe') --analyze -
+    if ($LASTEXITCODE -ne 1 -or ($analysis | Out-String) -notmatch 'TSQL001') { throw 'Packaged CLI analysis smoke failed.' }
     foreach ($file in $deliverables) {
         $file.sha256 = (Get-FileHash -LiteralPath (Join-Path $release $file.file) -Algorithm SHA256).Hash.ToLowerInvariant()
     }

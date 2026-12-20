@@ -19,11 +19,16 @@ public sealed class SqlPromptProfileTests
         Assert.Equal(model.Export(), imported.Export());
         var store = new UserProfileStore();
         store.Save("ProfileA", imported.Options);
-        Assert.Equal(model.Export(), new SettingsEditorModel(UserProfileStore.Deserialize(store.Serialize()).Get("ProfileA")).Export());
+        var saved = UserProfileStore.Deserialize(store.Serialize()).Get("ProfileA");
+        Assert.Equal(model.Export(), new SettingsEditorModel(saved).Export());
+        Assert.Equal("errorLogging", saved.Rules.Get("layout.concatSingleLine").Choice);
+        Assert.True(saved.Rules.Get("layout.windowFunctionSingleLine").Boolean);
+        Assert.True(saved.Rules.Get("layout.respectFormattingDirectives").Boolean);
+        Assert.Equal("ifLong", saved.Rules.Get("layout.functionArguments").Choice);
         Assert.Equal(160, Profile.General.MaxLineWidth);
         Assert.Equal("upper", Profile.Rules.Get("textCase.globalVariable").Choice);
         Assert.Equal(100, Profile.Rules.Get("layout.dmlCompact").Threshold.Value);
-        Assert.Equal(55, Profile.Rules.Get("layout.subqueryCompact").Threshold.Value);
+        Assert.Equal(160, Profile.Rules.Get("layout.subqueryCompact").Threshold.Value);
         Assert.Equal(78, Profile.Rules.Get("layout.caseCompact").Threshold.Value);
     }
 
@@ -41,6 +46,12 @@ public sealed class SqlPromptProfileTests
 
     public static IEnumerable<object[]> Shapes() => new[]
     {
+        // FM0219, FM0220, FM0253, FM0255, RD0235 and comment alignment FM0223 / FM0231.
+        File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "ProfileA", "Queries.sql")),
+        File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "ProfileA", "Values.sql")),
+        File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "ProfileA", "Casts.sql")),
+        // CV0838 outside a multiline literal. Compare the literal byte for byte, allowing type casing changes.
+        File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "ProfileA", "Literal.sql")),
         "SELECT Id, Name FROM dbo.Items WHERE Id > 0 AND Name IS NOT NULL ORDER BY Id, Name;",
         "CREATE PROCEDURE dbo.Items @id int, @name nvarchar(50) = NULL AS BEGIN DECLARE @short int = 1, @longer nvarchar(50) = '  Value  '; SELECT Id, Name FROM dbo.Items WHERE Id = @id; END;",
         "SELECT CASE WHEN Id = 1 THEN 'First' ELSE 'Other' END AS Name FROM dbo.Items;",
@@ -76,7 +87,25 @@ public sealed class SqlPromptProfileTests
         var parser = new ScriptDomSqlParser();
         var after = parser.Parse(first.Text, SqlDialectVersion.Auto);
         Assert.True(after.ParseSucceeded);
-        Assert.Equal(Tokens(parser.Parse(source, SqlDialectVersion.Auto)), Tokens(after));
+        Assert.True(SqlTokenSafety.PreservesTokens(parser.Parse(source, SqlDialectVersion.Auto), after, Profile));
+        var expected = source.Replace("dbo.Items t INNER JOIN dbo.Other s", "dbo.Items AS t INNER JOIN dbo.Other AS s")
+            .Replace("dbo.Items s CROSS APPLY", "dbo.Items AS s CROSS APPLY")
+            .Replace("AS name) calc WHERE", "AS name) AS calc WHERE")
+            .Replace("    RETURN;", "    BEGIN RETURN; END;");
+        Assert.Equal(Tokens(parser.Parse(expected, SqlDialectVersion.Auto)), Tokens(after));
+    }
+
+    [Fact]
+    public void List_terminator_precedes_the_last_comment_without_reordering_any_other_tokens()
+    {
+        var source = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "ProfileA", "Lists.sql"));
+        var formatter = new ScriptDomSqlFormatter();
+        var formatted = formatter.Format(source, Profile, new FormatRequest());
+        var expected = source.Replace("\r\n", "\n").Replace(") -- combined\n;", "); -- combined");
+        var parser = new ScriptDomSqlParser();
+        Assert.Contains("); -- combined\r\nGO", formatted.Text);
+        Assert.Equal(Tokens(parser.Parse(expected, SqlDialectVersion.Auto)), Tokens(parser.Parse(formatted.Text, SqlDialectVersion.Auto)));
+        Assert.Equal(formatted.Text, formatter.Format(formatted.Text, Profile, new FormatRequest()).Text);
     }
 
     [Fact]

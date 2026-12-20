@@ -4,7 +4,7 @@ using TSqlFormatter.Core.Layout;
 
 namespace TSqlFormatter.Configuration;
 
-/// <summary>Reads only common whitespace settings from [*] and [*.sql] sections.</summary>
+/// <summary>Reads common whitespace and UTF-8 settings from [*] and [*.sql] sections.</summary>
 internal sealed class SqlEditorConfigResolver
 {
     private const long MaxBytes = 1024 * 1024;
@@ -22,6 +22,15 @@ internal sealed class SqlEditorConfigResolver
             int width = general.MaxLineWidth;
             var ending = general.LineEnding;
             bool finalNewline = general.FinalNewline;
+            bool trim = general.TrimTrailingWhitespace;
+            bool? utf8Bom = null;
+            if (Path.GetExtension(filePath).Equals(".sql", StringComparison.OrdinalIgnoreCase))
+            {
+                if (settings.TryGetValue("charset", out var charset))
+                    utf8Bom = charset.ToLowerInvariant() switch { "utf-8-bom" => true, "utf-8" => false, _ => null };
+                if (settings.TryGetValue("trim_trailing_whitespace", out var value)
+                    && bool.TryParse(value, out var enabled)) trim = enabled;
+            }
             int indentSize = indent.Size;
             bool useTabs = indent.UseTabs;
 
@@ -45,8 +54,8 @@ internal sealed class SqlEditorConfigResolver
             }
 
             return new ConfigurationParseResult(baseline.With(
-                general: new GeneralOptions(width, ending, finalNewline),
-                indent: new IndentOptions(indentSize, useTabs)), Array.Empty<FormatterDiagnostic>());
+                general: new GeneralOptions(width, ending, finalNewline, trim),
+                indent: new IndentOptions(indentSize, useTabs)), Array.Empty<FormatterDiagnostic>(), utf8Bom);
         }
         catch (ConfigurationSizeException exception) { return Failure("TSF9001", exception.Message); }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException
@@ -115,7 +124,8 @@ internal sealed class SqlEditorConfigResolver
             int equals = line.IndexOf('=');
             if (equals <= 0) continue;
             var key = line.Substring(0, equals).Trim().ToLowerInvariant();
-            if (key is not ("indent_style" or "indent_size" or "end_of_line" or "insert_final_newline"))
+            if (key is not ("indent_style" or "indent_size" or "end_of_line" or "insert_final_newline"
+                or "charset" or "trim_trailing_whitespace"))
                 continue;
             var value = line.Substring(equals + 1).Trim();
             if (value.Equals("unset", StringComparison.OrdinalIgnoreCase)) settings.Remove(key);

@@ -10,7 +10,7 @@ public sealed class SettingsPresentationTests
     [Theory]
     [InlineData("VisualStudio")]
     [InlineData("Ssms")]
-    public void Adapters_expose_two_commands_and_reuse_formatting_in_editor_context(string adapter)
+    public void Adapters_expose_formatting_and_analysis_commands_and_reuse_editor_context(string adapter)
     {
         var document = System.Xml.Linq.XDocument.Load(Path.Combine(AppContext.BaseDirectory, "Menus", adapter + ".vsct"));
         System.Xml.Linq.XNamespace ns = "http://schemas.microsoft.com/VisualStudio/2005-10-18/CommandTable";
@@ -20,10 +20,43 @@ public sealed class SettingsPresentationTests
         Assert.Equal("SQL Formatter", menu.Element(ns + "Strings")!.Element(ns + "ButtonText")!.Value);
         Assert.Contains(document.Descendants(ns + "Group"), g => (string?)g.Element(ns + "Parent")!.Attribute("id") == "IDM_VS_CTXT_CODEWIN");
         var buttons = document.Descendants(ns + "Button").ToArray();
-        Assert.Equal(2, buttons.Length);
+        Assert.Equal(18, buttons.Length);
+        Assert.Contains(buttons, b => (string?)b.Attribute("id") == "cmdCheckDangerousCommands");
         Assert.Contains(buttons, b => (string?)b.Attribute("id") == "cmdSettings");
         Assert.Contains(buttons, b => (string?)b.Attribute("id") == "cmdFormatDocument");
-        Assert.Equal("cmdFormatDocument", (string?)Assert.Single(document.Descendants(ns + "CommandPlacement")).Attribute("id"));
+        Assert.Contains(buttons, b => (string?)b.Attribute("id") == "cmdFormatProtectedRegion"
+            && (string?)b.Element(ns + "Parent")!.Attribute("id") == "grpSqlFormatter");
+        Assert.Contains(buttons, b => (string?)b.Attribute("id") == "cmdAnalyzeDocument");
+        Assert.Contains(buttons, b => (string?)b.Attribute("id") == "cmdClearAnalysisMarkers");
+        Assert.Contains(buttons, b => (string?)b.Attribute("id") == "cmdInsertSnippet");
+        Assert.Contains(buttons, b => (string?)b.Attribute("id") == "cmdRenameSymbol");
+        Assert.Contains(buttons, b => (string?)b.Attribute("id") == "cmdShowOutline");
+        Assert.Contains(buttons, b => (string?)b.Attribute("id") == "cmdGoToDeclaration");
+        Assert.Contains(buttons, b => (string?)b.Attribute("id") == "cmdConvertInsertToUpdate");
+        Assert.Contains(buttons, b => (string?)b.Attribute("id") == "cmdConvertValuesToUnion");
+        Assert.Contains(buttons, b => (string?)b.Attribute("id") == "cmdConvertExecReturnCode");
+        Assert.Contains(buttons, b => (string?)b.Attribute("id") == "cmdGenerateCrud");
+        Assert.Contains(buttons, b => (string?)b.Attribute("id") == "cmdRestoreFromHistory");
+        var placements = document.Descendants(ns + "CommandPlacement").ToArray();
+        Assert.Equal(9, placements.Length);
+        foreach (string name in new[] { "cmdPasteResultsAsIn", "cmdGenerateResultsInsert", "cmdClipboardStatistics" })
+        {
+            Assert.Contains(buttons, b => (string?)b.Attribute("id") == name);
+            Assert.Contains(placements, p => (string?)p.Attribute("id") == name &&
+                (string?)p.Element(ns + "Parent")!.Attribute("id") == "grpContext");
+        }
+        Assert.Contains(placements, p => (string?)p.Attribute("id") == "cmdCheckDangerousCommands"
+            && (string?)p.Element(ns + "Parent")!.Attribute("id") == "grpContext");
+        Assert.Contains(placements, p => (string?)p.Attribute("id") == "cmdFormatDocument"
+            && (string?)p.Element(ns + "Parent")!.Attribute("id") == "grpContext");
+        Assert.Contains(placements, p => (string?)p.Attribute("id") == "cmdAnalyzeDocument"
+            && (string?)p.Element(ns + "Parent")!.Attribute("id") == "grpContext");
+        Assert.Contains(placements, p => (string?)p.Attribute("id") == "cmdInsertSnippet"
+            && (string?)p.Element(ns + "Parent")!.Attribute("id") == "grpContext");
+        Assert.Contains(placements, p => (string?)p.Attribute("id") == "cmdRenameSymbol"
+            && (string?)p.Element(ns + "Parent")!.Attribute("id") == "grpContext");
+        Assert.Contains(placements, p => (string?)p.Attribute("id") == "cmdGoToDeclaration"
+            && (string?)p.Element(ns + "Parent")!.Attribute("id") == "grpContext");
     }
 
     [Theory]

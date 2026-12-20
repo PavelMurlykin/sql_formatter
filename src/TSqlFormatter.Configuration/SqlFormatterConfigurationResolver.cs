@@ -58,7 +58,8 @@ public sealed class SqlFormatterConfigurationResolver
                 return FileError("TSF9001", $"{configPath}: configuration exceeds {MaxConfigurationCharacters} characters.");
 
             var result = _serializer.Parse(json, editorConfig.Options);
-            if (result.Succeeded) return result;
+            if (result.Succeeded)
+                return new ConfigurationParseResult(result.Options, result.Diagnostics, editorConfig.Utf8Bom);
             var diagnostics = result.Diagnostics.Select(d => new FormatterDiagnostic(
                 d.Code, $"{configPath}: {d.Message}", d.Severity, d.Span)).ToArray();
             return new ConfigurationParseResult(null, Array.AsReadOnly(diagnostics));

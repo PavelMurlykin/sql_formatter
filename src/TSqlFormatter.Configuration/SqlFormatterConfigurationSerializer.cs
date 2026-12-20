@@ -152,7 +152,8 @@ public sealed class SqlFormatterConfigurationSerializer
             general: new GeneralOptions(
                 GetInt32(general, "maxLineLength", baseline.General.MaxLineWidth),
                 ParseLineEnding(GetString(general, "lineEnding", FormatLineEnding(baseline.General.LineEnding))),
-                GetBoolean(general, "finalNewLine", baseline.General.FinalNewline)),
+                GetBoolean(general, "finalNewLine", baseline.General.FinalNewline),
+                baseline.General.TrimTrailingWhitespace),
             indent: new IndentOptions(
                 GetInt32(indent, "size", baseline.Indent.Size),
                 ParseIndentStyle(GetString(indent, "style", baseline.Indent.UseTabs ? "tabs" : "spaces"))),
@@ -198,6 +199,8 @@ public sealed class SqlFormatterConfigurationSerializer
                 case "where":
                 case "clauses":
                 case "alignment":
+                case "analysis":
+                    // The analysis section is validated by AnalysisConfigurationParser.
                     break;
                 default:
                     diagnostics.Add(Diagnostic($"Unknown configuration property '{property.Name}'."));

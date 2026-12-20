@@ -1,0 +1,8 @@
+﻿CREATE PROCEDURE dbo.simplifyGrouping
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    SELECT GETDATE() AS stamp;
+END;
+GO

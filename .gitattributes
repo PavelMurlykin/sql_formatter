@@ -1,1 +1,15 @@
 tests/TSqlFormatter.Core.Tests/SqlCompleteParity/*.tsv text eol=lf
+tests/TSqlFormatter.Core.Tests/ProfileA/*.sql text eol=crlf
+tests/TSqlFormatter.Core.Tests/ProfileALayout/*.sql text eol=crlf
+tests/TSqlFormatter.Core.Tests/ProfileAComments/*.sql text eol=crlf
+tests/TSqlFormatter.Core.Tests/ProfileASyntax/**/*.sql text eol=crlf
+tests/TSqlFormatter.Core.Tests/ProfileABlocks/**/*.sql text eol=crlf
+tests/TSqlFormatter.Core.Tests/SingleLine/**/*.sql text eol=crlf
+
+# Keep shipped bytes stable across checkouts: release-manifest.json hashes them.
+release/*.vsix binary
+release/*.nupkg binary
+release/Install-SSMS20.ps1 -text
+release/ProfileA.json -text whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol
+release/ProfileB.json -text whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol
+release/ProfileC.json -text whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol

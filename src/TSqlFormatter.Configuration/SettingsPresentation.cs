@@ -22,12 +22,16 @@ public sealed class SettingsPresentation
         .Take(GroupId(field).Split('.').Length - 1).Select(Word).ToArray());
     public string FieldLabel(SettingsField field) => field.Member is null ? Title(field) : Word(field.Member);
     public string ChoiceLabel(string value) => Word(value is "insert" or "on" ? "choice." + value : value);
+    public string ChoiceLabel(SettingsField field, string value) =>
+        field.RuleKey == "layout.mergeConditionComments" && value == "preserve"
+            ? Text("Оставить как есть", "Keep as written") : ChoiceLabel(value);
     public string Context(SettingsField field) => string.Join(" → ", Path(field).Concat(new[] { Title(field) }));
 
     // Stable, compact navigation: a group and one page level. Catalog detail stays in the page.
     public string PageId(SettingsField field)
     {
         string key = GroupId(field);
+        if (key == "layout.mergeConditionComments") return "data.merge";
         return field.Category switch
         {
             "general" or "indent" or "misc" or "syntax" => "global.basics",
@@ -56,17 +60,27 @@ public sealed class SettingsPresentation
     public string SectionId(SettingsField field)
     {
         string key = GroupId(field);
+        if (key == "layout.mergeConditionComments") return "merge.when";
+        if (key is "layout.concatSingleLine" or "layout.windowFunctionSingleLine") return "singleLineFunctions";
         int dot = key.LastIndexOf('.');
         return dot < 0 ? key : key.Substring(0, dot);
     }
     public string SectionTitle(SettingsField field) => string.Join(" · ", SectionId(field).Split('.').Select(Word));
+    public string? SectionHelp(string sectionId) => sectionId == "singleLineFunctions"
+        ? Text("При логировании ошибок в одну строку помещается встроенный CONCAT с ERROR_MESSAGE() внутри CATCH. "
+            + "В режиме «Всегда» правило действует на все встроенные CONCAT. Для оконных функций в одну строку помещается "
+            + "весь вызов вместе с OVER (...). Оба правила позволяют превысить заданную ширину строки.",
+            "When logging errors, built-in CONCAT calls with ERROR_MESSAGE() inside CATCH stay on one line. "
+            + "Always applies to all built-in CONCAT calls. The window function setting keeps the entire call, "
+            + "including OVER (...), on one line. Both rules allow calls to exceed the configured line width.")
+        : null;
     public string PageFieldLabel(SettingsField field) => field.Member is null ? Title(field) : Title(field) + ": " + Word(field.Member);
 
     public IEnumerable<SettingsField> Find(SettingsEditorModel model, string? search)
     {
         var terms = (search ?? "").Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
         return model.Fields.Where(field => terms.All(term =>
-            (Context(field) + " " + FieldLabel(field) + " " + string.Join(" ", PagePath(field)) + " " + field.Id + " " + field.Scope)
+            (Context(field) + " " + SectionTitle(field) + " " + FieldLabel(field) + " " + string.Join(" ", PagePath(field)) + " " + field.Id + " " + field.Scope)
                 .IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0));
     }
 
@@ -74,6 +88,7 @@ public sealed class SettingsPresentation
     {
         string text = Context(field) + ". " + Text("Значение: ", "Value: ")
             + (model.IsOverridden(field.Id) ? Text("задано явно.", "explicit override.") : Text("по умолчанию / унаследовано.", "default / inherited."));
+        if (SectionHelp(SectionId(field)) is { } help) text += " " + help;
         if (field.Dependency is { } dependency)
         {
             var required = model.Fields.First(f => f.RuleKey == dependency);
@@ -106,10 +121,66 @@ public sealed class SettingsPresentation
         };
     }
 
+    public string? FieldExample(SettingsField field) => field.RuleKey switch
+    {
+        "syntax.explicitAliases" => "SELECT t.id item FROM dbo.items t;",
+        "syntax.expressionAliases" => "SELECT total = amount * 2 FROM dbo.items;",
+        "syntax.keywordSpelling" => "SELECT DATEADD(dd, 1, @d);",
+        "syntax.standardComparisons" => "SELECT id FROM dbo.items WHERE id != 3;",
+        "syntax.twoWordJoins" => "SELECT a.id FROM dbo.a AS a JOIN dbo.b AS b ON a.id = b.id;",
+        "syntax.explicitTransactions" => "BEGIN TRANSACTION;\nROLLBACK;",
+        "syntax.parenthesizeTop" => "SELECT TOP 2 id FROM dbo.items ORDER BY id;",
+        "syntax.explicitTableHints" => "SELECT id FROM dbo.items (UPDLOCK);",
+        "syntax.simplifyGrouping" => "SELECT (GETDATE()) AS stamp;",
+        "syntax.canonicalTypes" => "DECLARE @i INTEGER;",
+        "syntax.omitDeclarationAs" => "DECLARE @id AS INT;",
+        "syntax.omitParameterParentheses" => "CREATE PROCEDURE dbo.p (@id INT) AS BEGIN SELECT @id; END;",
+        "syntax.wrapModuleBodies" => "CREATE PROCEDURE dbo.p AS SELECT 1 AS id;",
+        "syntax.wrapIfBranches" => "IF @id = 0 RETURN; ELSE PRINT @id;",
+        "syntax.wrapWhileBodies" => "WHILE @n < 10 SET @n += 1;",
+        "syntax.flattenElseIf" => "IF @n = 0 BEGIN RETURN; END; ELSE BEGIN IF @n = 1 BEGIN PRINT @n; END; END;",
+        "syntax.separateThrow" => "IF @n = 0 BEGIN THROW 50000, 'Example', 1; END;",
+        "syntax.explicitSortDirections" => "SELECT id FROM dbo.items ORDER BY status_code, id DESC;",
+        "syntax.collapseEmptyBatches" => "SELECT 1;\nGO\nGO\nSELECT 2;",
+        "layout.alignListComments" or "layout.alignCommentGroups" =>
+            "SELECT\n    t.id -- key\n    , t.display_name -- name\n    -- shown in reports\nFROM dbo.items AS t;",
+        "layout.mergeConditionComments" =>
+            "MERGE dbo.prices AS trg USING dbo.changes AS src ON trg.id = src.id\n"
+            + "WHEN MATCHED -- Existing item\nAND -- Price changed\n"
+            + "    trg.price <> src.price THEN UPDATE SET price = src.price;",
+        "layout.combineCommentGroups" =>
+            "-- Check the item\n-- Read the latest price\n-- Keep the existing currency\nSELECT 1;",
+        "layout.quoteCommentedStarProjection" =>
+            "SELECT p.id\n/* Existing description */\n-- , p.price, p.*\nFROM dbo.prices AS p;",
+        "layout.normalizeCommentDecorations" =>
+            "--- Price history ---\nSELECT 1;\n\n-- -------\nSELECT 2;\n"
+            + "/*\n** Details about item prices\n*/\nSELECT 3;",
+        "layout.nestedReplace" => "RETURN " + string.Concat(Enumerable.Repeat("REPLACE(", 12))
+            + "@input" + string.Concat(Enumerable.Repeat(" COLLATE Cyrillic_General_CS_AS, N'а', N'a')", 12)) + ";",
+        "layout.normalizeCommentWhitespace" =>
+            "--Example\nSELECT 1; --\tExample\n/* Text   \n\tMore text\n*/",
+        "layout.concatSingleLine" =>
+            "DECLARE @message NVARCHAR(MAX);\nBEGIN TRY\n    EXEC dbo.ProcessBatch;\nEND TRY\nBEGIN CATCH\n"
+            + "    SET @message =\n        CONCAT('Processing failure ', ERROR_NUMBER(),\n"
+            + "               ' on line ', ERROR_LINE(),\n"
+            + "               ' in module ', ISNULL(ERROR_PROCEDURE(), OBJECT_NAME(@@PROCID)),\n"
+            + "               '. Original error: ', ERROR_MESSAGE());\n"
+            + "    THROW;\nEND CATCH;",
+        "layout.windowFunctionSingleLine" =>
+            "SELECT le.event_id\n    , SUM(le.amount) OVER (\n"
+            + "          PARTITION BY le.account_id, le.currency_code, le.accounting_period\n"
+            + "          ORDER BY le.effective_date DESC, le.event_id ASC\n"
+            + "          ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW\n"
+            + "      ) AS running_total\n"
+            + "FROM dbo.ledger_entry AS le;",
+        _ => null
+    };
+
     public string Example(SettingsField field)
     {
+        if (FieldExample(field) is { } example) return example;
         string key = GroupId(field);
-        if (key.StartsWith("syntax", StringComparison.Ordinal)) return "USE [WorkDb]\nGO\nSELECT [Id], [Group] FROM [dbo].[Items]\nEXEC [dbo].[ReadItems]";
+        if (key.StartsWith("syntax", StringComparison.Ordinal)) return "USE [WorkDb]\nGO\nCREATE TABLE dbo.Items (Id INT DEFAULT (1))\nSELECT [Id], [Group] FROM [dbo].[Items]\nEXEC [dbo].[ReadItems]";
         if (key.StartsWith("code.if", StringComparison.Ordinal)) return "IF @id = 1 BEGIN SELECT 1 END ELSE IF @id = 2 BEGIN SELECT 2 END ELSE BEGIN SELECT 3 END";
         if (key.StartsWith("select.singleLine", StringComparison.Ordinal)) return "SELECT Id, Name FROM dbo.Items WHERE Id > 0;";
         if (key.StartsWith("textCase", StringComparison.Ordinal) || key.StartsWith("spacing", StringComparison.Ordinal))
@@ -121,6 +192,7 @@ public sealed class SettingsPresentation
         if (key.Contains(".compute")) return "SELECT Amount FROM dbo.Items ORDER BY Amount COMPUTE SUM(Amount) BY Amount;";
         if (key.StartsWith("select.for", StringComparison.Ordinal)) return "SELECT Id, Name FROM dbo.Items FOR XML PATH('item'), ROOT('items');";
         if (key.StartsWith("select.option", StringComparison.Ordinal)) return "SELECT Id, Name FROM dbo.Items WHERE Id > 0 OPTION (RECOMPILE, MAXDOP 1);";
+        if (key == "layout.mergeConditionComments") return "data.merge";
         return field.Category switch
         {
             "insert" => "INSERT TOP (10) INTO dbo.Items (Id, Name) OUTPUT inserted.Id, inserted.Name VALUES (1, N'First'), (2, N'Second');",
@@ -148,6 +220,27 @@ public sealed class SettingsPresentation
 syntax|Синтаксис SQL|SQL syntax
 removeOptionalBrackets|Удалять необязательные квадратные скобки|Remove optional square brackets
 addSemicolons|Добавлять точку с запятой после операторов|Terminate statements with semicolons
+addFinalGo|Завершать SQL-файлы командой GO|End SQL files with GO
+explicitAliases|Добавлять AS перед псевдонимами|Add AS before aliases
+expressionAliases|Преобразовывать псевдоним = выражение в выражение AS псевдоним|Rewrite alias = expression as expression AS alias
+keywordSpelling|Унифицировать PROC, EXECUTE, OUT, TRAN и части даты|Standardize PROC, EXECUTE, OUT, TRAN and date parts
+standardComparisons|Использовать операторы <>, <= и >=|Use <>, <= and >= comparisons
+twoWordJoins|Писать INNER JOIN, LEFT JOIN, RIGHT JOIN и FULL JOIN|Use INNER JOIN, LEFT JOIN, RIGHT JOIN and FULL JOIN
+explicitTransactions|Добавлять TRANSACTION к COMMIT и ROLLBACK|Add TRANSACTION to bare COMMIT and ROLLBACK
+parenthesizeTop|Заключать число после TOP в скобки|Parenthesize the number after TOP
+explicitTableHints|Оформлять табличные подсказки через WITH (...)|Use WITH (...) for table hints
+simplifyGrouping|Убирать избыточные скобки в выражениях и условиях JOIN|Remove redundant parentheses in expressions and JOIN conditions
+canonicalTypes|Использовать INT и ROWVERSION для явных типов|Use INT and ROWVERSION for explicit types
+omitDeclarationAs|Опускать AS перед типом переменной или параметра|Omit AS before variable and parameter types
+omitParameterParentheses|Убирать скобки вокруг параметров процедуры|Remove parentheses around procedure parameters
+wrapModuleBodies|Обрамлять тела процедур и триггеров BEGIN и END|Wrap procedure and trigger bodies in BEGIN and END
+wrapIfBranches|Обрамлять ветви IF и ELSE блоками BEGIN и END|Wrap IF and ELSE branches in BEGIN and END
+wrapWhileBodies|Обрамлять тело WHILE блоком BEGIN и END|Wrap WHILE bodies in BEGIN and END
+flattenElseIf|Убирать лишний блок вокруг единственного IF после ELSE|Unwrap a lone IF inside an ELSE block
+separateThrow|Ставить разделитель перед THROW на границе инструкций|Terminate the preceding statement or block start before THROW
+explicitSortDirections|Указывать ASC при смешанной сортировке с DESC|Specify ASC in mixed sorts with DESC
+collapseEmptyBatches|Объединять соседние одиночные GO|Collapse consecutive plain GO separators
+removeRedundantParentheses|Удалять лишние скобки в DEFAULT и у ROW_NUMBER()|Remove redundant parentheses in DEFAULT and around ROW_NUMBER()
 breakAfterElseIf|Перенос между ELSE и IF|Line break between ELSE and IF
 navigation.global|Общие|Global
 navigation.queries|Запросы|Queries
@@ -174,6 +267,9 @@ caseCompact|Короткие выражения CASE|Short CASE expressions
 subqueryCompact|Короткие подзапросы|Short subqueries
 listFirstItem|Перенос первого элемента списка|First list item wrapping
 functionArguments|Перенос аргументов функции|Function argument wrapping
+singleLineFunctions|Функции в одну строку|Single-line functions
+concatSingleLine|CONCAT в одну строку|Keep CONCAT on one line
+windowFunctionSingleLine|Оконные функции в одну строку (OVER)|Keep window functions on one line (OVER)
 functionParameters|Перенос параметров CREATE FUNCTION|CREATE FUNCTION parameter wrapping
 inValues|Перенос значений IN|IN value wrapping
 parenthesesStyle|Расположение скобок|Parenthesis layout
@@ -184,6 +280,13 @@ alignDdlTypes|Выравнивать типы колонок|Align column data t
 alignDdlConstraints|Выравнивать ограничения после типа колонки|Align constraints after column data types
 alignListComments|Выравнивать комментарии списков|Align list comments
 alignCommentGroups|Выравнивать группы однострочных комментариев|Align single line comment groups
+mergeConditionComments|Комментарий между MATCHED и AND|Comment between MATCHED and AND
+combineCommentGroups|Преобразовывать серии соседних комментариев в блоки|Convert consecutive comments to blocks
+quoteCommentedStarProjection|Обрамлять проекции с завершающей звёздочкой обратными кавычками|Use backticks around commented projections ending with an asterisk
+normalizeCommentDecorations|Нормализовать разделители и обрамление комментариев|Normalize comment dividers and decoration
+nestedReplace|Ширина вложенных REPLACE|Nested REPLACE width
+fitWidth|Уложить в заданную ширину|Fit the configured width
+normalizeCommentWhitespace|Нормализовать пробелы и табуляцию внутри комментариев|Normalize spaces and tabs inside comments
 setValueOnNewLineIfLong|Переносить длинное значение SET|Wrap long SET values
 newLineAfterTop|Перенос после DISTINCT и TOP|Wrap after DISTINCT and TOP
 restoreMoveOnNewLine|Перенос перед MOVE в RESTORE|Wrap before RESTORE MOVE
@@ -389,6 +492,8 @@ onNewLineOnly|Только на новой строке|Only on a new line
 transparent|Сохранять вложенные отступы|Retain nested indentation
 value|Порог|Threshold
 inherit|Как в общих настройках|Inherit defaults
+inlineBlock|В одну строку как /* … */|Inline as /* … */
+errorLogging|При логировании ошибок|When logging errors
 always|Всегда|Always
 never|Никогда|Never
 choice.on|Включено|Enabled

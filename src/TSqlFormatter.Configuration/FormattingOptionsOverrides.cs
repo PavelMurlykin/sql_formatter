@@ -67,7 +67,8 @@ public sealed class FormattingOptionsOverrides
             new GeneralOptions(
                 MaxLineLength ?? baseline.General.MaxLineWidth,
                 LineEnding ?? baseline.General.LineEnding,
-                FinalNewLine ?? baseline.General.FinalNewline),
+                FinalNewLine ?? baseline.General.FinalNewline,
+                baseline.General.TrimTrailingWhitespace),
             new IndentOptions(
                 IndentSize ?? baseline.Indent.Size,
                 UseTabs ?? baseline.Indent.UseTabs),

@@ -96,6 +96,27 @@ public sealed class RuleCatalog
             RuleValue.FromBoolean(false)),
         new RuleDescriptor("syntax.removeOptionalBrackets", "SQL syntax", RuleValue.FromBoolean(false)),
         new RuleDescriptor("syntax.addSemicolons", "SQL syntax", RuleValue.FromBoolean(false)),
+        new RuleDescriptor("syntax.addFinalGo", "SQL syntax", RuleValue.FromBoolean(false)),
+        new RuleDescriptor("syntax.explicitAliases", "SQL syntax", RuleValue.FromBoolean(false)),
+        new RuleDescriptor("syntax.expressionAliases", "SQL syntax", RuleValue.FromBoolean(false)),
+        new RuleDescriptor("syntax.keywordSpelling", "SQL syntax", RuleValue.FromBoolean(false)),
+        new RuleDescriptor("syntax.standardComparisons", "SQL syntax", RuleValue.FromBoolean(false)),
+        new RuleDescriptor("syntax.twoWordJoins", "SQL syntax", RuleValue.FromBoolean(false)),
+        new RuleDescriptor("syntax.explicitTransactions", "SQL syntax", RuleValue.FromBoolean(false)),
+        new RuleDescriptor("syntax.parenthesizeTop", "SQL syntax", RuleValue.FromBoolean(false)),
+        new RuleDescriptor("syntax.explicitTableHints", "SQL syntax", RuleValue.FromBoolean(false)),
+        new RuleDescriptor("syntax.simplifyGrouping", "SQL syntax", RuleValue.FromBoolean(false)),
+        new RuleDescriptor("syntax.canonicalTypes", "SQL syntax", RuleValue.FromBoolean(false)),
+        new RuleDescriptor("syntax.omitDeclarationAs", "SQL syntax", RuleValue.FromBoolean(false)),
+        new RuleDescriptor("syntax.omitParameterParentheses", "SQL syntax", RuleValue.FromBoolean(false)),
+        new RuleDescriptor("syntax.wrapModuleBodies", "SQL syntax", RuleValue.FromBoolean(false)),
+        new RuleDescriptor("syntax.wrapIfBranches", "SQL syntax", RuleValue.FromBoolean(false)),
+        new RuleDescriptor("syntax.wrapWhileBodies", "SQL syntax", RuleValue.FromBoolean(false)),
+        new RuleDescriptor("syntax.flattenElseIf", "SQL syntax", RuleValue.FromBoolean(false)),
+        new RuleDescriptor("syntax.separateThrow", "SQL syntax", RuleValue.FromBoolean(false)),
+        new RuleDescriptor("syntax.explicitSortDirections", "SQL syntax", RuleValue.FromBoolean(false)),
+        new RuleDescriptor("syntax.collapseEmptyBatches", "SQL syntax", RuleValue.FromBoolean(false)),
+        new RuleDescriptor("syntax.removeRedundantParentheses", "SQL syntax", RuleValue.FromBoolean(false)),
         SpacingRule("spacing.arithmeticOperators"),
         SpacingRule("spacing.beforeComma"),
         SpacingRule("spacing.afterComma"),
@@ -271,12 +292,22 @@ public sealed class RuleCatalog
         foreach (var key in new[] { "listFirstItem", "functionArguments", "functionParameters", "inValues" })
             yield return new RuleDescriptor("layout." + key, scope, RuleValue.FromChoice("inherit"),
                 choices: new[] { "inherit", "always", "never", "multiple", "ifLong" });
+        yield return new RuleDescriptor(MergeConditionComments.Key, scope, RuleValue.FromChoice("preserve"),
+            choices: new[] { "preserve", "inlineBlock" });
+        yield return new RuleDescriptor(CommentGroups.CombineKey, scope, RuleValue.FromBoolean(false));
+        yield return new RuleDescriptor(CommentGroups.QuoteProjectionKey, scope, RuleValue.FromBoolean(false));
+        yield return new RuleDescriptor(CommentDecorations.Key, scope, RuleValue.FromBoolean(false));
+        yield return new RuleDescriptor(NestedReplaceLayout.Key, scope, RuleValue.FromChoice("inherit"),
+            choices: new[] { "inherit", "fitWidth" });
+        yield return new RuleDescriptor("layout.concatSingleLine", scope, RuleValue.FromChoice("inherit"),
+            choices: new[] { "inherit", "errorLogging", "always" });
+        yield return new RuleDescriptor("layout.windowFunctionSingleLine", scope, RuleValue.FromBoolean(false));
         yield return IndentDescriptor("layout.listIndent", scope);
         yield return new RuleDescriptor("layout.parenthesesStyle", scope, RuleValue.FromChoice("inherit"),
             choices: new[] { "inherit", "expandedToStatement", "compact" });
         foreach (var key in new[] { "blankLinesBetweenStatements", "blankLinesAfterBatch" })
             yield return new RuleDescriptor("layout." + key, scope, RuleValue.FromInteger(-1), -1, 10);
-        foreach (var key in new[] { "alignDeclarationValues", "alignDdlTypes", "alignDdlConstraints", "alignListComments", "alignCommentGroups",
+        foreach (var key in new[] { "alignDeclarationValues", "alignDdlTypes", "alignDdlConstraints", "alignListComments", "alignCommentGroups", "normalizeCommentWhitespace",
                      "setValueOnNewLineIfLong", "newLineAfterTop", "restoreMoveOnNewLine", "restoreToOnNewLine", "respectFormattingDirectives" })
             yield return new RuleDescriptor("layout." + key, scope, RuleValue.FromBoolean(false));
         yield return SpacingRule("spacing.comparisonOperators");

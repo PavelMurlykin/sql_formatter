@@ -26,6 +26,7 @@ internal sealed class FullSettingsControl : UserControl
     private readonly TextBox shortcut = new() { Width = 350, ReadOnly = true, AccessibleName = "FormatShortcut" };
     private readonly SettingsTabControl tabs = new() { Dock = DockStyle.Fill, DrawMode = TabDrawMode.OwnerDrawFixed, ItemSize = new Size(180, 32), SizeMode = TabSizeMode.Fixed };
     private readonly System.Windows.Forms.Timer debounce = new() { Interval = 300 };
+    private readonly EditorFeaturesControl features = new();
     private CancellationTokenSource? previewCancellation;
     private SettingsField[] selected = Array.Empty<SettingsField>();
     private SettingsAppearance appearance = SettingsAppearance.Light;
@@ -49,6 +50,7 @@ internal sealed class FullSettingsControl : UserControl
         general.Controls.Add(FieldRow(T("Активный профиль", "Active profile"), generalProfiles));
         general.Controls.Add(FieldRow(T("Название активного профиля", "Active profile name"), profileName));
         general.Controls.Add(Row(Button(T("Импорт профиля…", "Import profile…"), Import), Button(T("Экспорт профиля…", "Export profile…"), Export)));
+        general.Controls.Add(features);
         general.Controls.Add(Button(T("Сохранить", "Save"), Save));
         generalTab.Controls.Add(general);
         var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2, Padding = new Padding(6) };
@@ -95,6 +97,7 @@ internal sealed class FullSettingsControl : UserControl
     }
     private string T(string ru, string en) => presentation.Text(ru, en);
     internal SettingsEditorModel Model { get; private set; }
+    internal EditorFeaturesSettings Features { get => features.Settings; set => features.LoadSettings(value); }
     internal UserProfileStore Profiles { get; private set; }
     internal bool UseFullSettings => true;
     internal string Shortcut { get => shortcut.Text; set => shortcut.Text = value; }
@@ -138,9 +141,15 @@ internal sealed class FullSettingsControl : UserControl
         if (!customSample)
         {
             var exampleField = presentation.Find(Model, search.Text).First(f => presentation.PageId(f) == presentation.PageId(fields[0]));
-            loading = true; sample.Text = presentation.Example(exampleField); loading = false;
+            SetExample(presentation.Example(exampleField));
         }
         QueuePreview();
+    }
+    private void SetExample(string sql)
+    {
+        loading = true;
+        try { sample.Text = sql; }
+        finally { loading = false; }
     }
     private void ClearEditors()
     { foreach (Control control in editors.Controls.Cast<Control>().ToArray()) if (control != heading) control.Dispose(); editors.Controls.Clear(); }
@@ -153,6 +162,8 @@ internal sealed class FullSettingsControl : UserControl
         foreach (var section in selected.GroupBy(presentation.SectionId).Where(g => matchingSections.Contains(g.Key)))
         {
             editors.Controls.Add(new Label { Text = presentation.SectionTitle(section.First()), AutoSize = true, MaximumSize = new Size(610, 0), Font = navigationGroupFont, Margin = new Padding(0, 16, 0, 10), AccessibleName = "Section:" + section.Key });
+            if (presentation.SectionHelp(section.Key) is { } help)
+                editors.Controls.Add(new Label { Text = help, AutoSize = true, MaximumSize = new Size(590, 0), Margin = new Padding(3, 0, 3, 10), AccessibleName = "Help:" + section.Key });
             foreach (var field in section)
             {
                 string label = presentation.PageFieldLabel(field); object current = Model.Get(field.Id); Control editor;
@@ -176,7 +187,7 @@ internal sealed class FullSettingsControl : UserControl
                 else
                 {
                     var choice = new SettingsComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 270, AccessibleName = field.Id };
-                    choice.Items.AddRange(field.Choices.Select(v => new Choice(v, presentation.ChoiceLabel(v))).Cast<object>().ToArray()); choice.SelectedIndex = field.Choices.ToList().IndexOf((string)current);
+                    choice.Items.AddRange(field.Choices.Select(v => new Choice(v, presentation.ChoiceLabel(field, v))).Cast<object>().ToArray()); choice.SelectedIndex = field.Choices.ToList().IndexOf((string)current);
                     choice.SelectedIndexChanged += (_, _) => { if (choice.SelectedItem is Choice value) Change(field, value.Value); }; editor = FieldRow(label, choice);
                 }
                 editors.Controls.Add(editor);
@@ -185,7 +196,16 @@ internal sealed class FullSettingsControl : UserControl
         appearance.Apply(editors); editors.ResumeLayout(); loading = false;
     }
     private void Change(SettingsField field, object value)
-    { if (!loading) Guard(() => { Model.Set(field.Id, value); dirty = true; QueuePreview(); }); }
+    {
+        if (loading) return;
+        Guard(() =>
+        {
+            Model.Set(field.Id, value);
+            dirty = true;
+            if (!customSample && presentation.FieldExample(field) is { } example) SetExample(example);
+            QueuePreview();
+        });
+    }
     private void RefreshProfiles()
     {
         bool previous = loading; loading = true;
@@ -210,6 +230,7 @@ internal sealed class FullSettingsControl : UserControl
     }
     internal void PrepareSave()
     {
+        _ = features.Settings; // Validate the entire editor draft before updating a named profile.
         if (dirty)
         {
             string name = profileName.Text.Trim();
@@ -257,7 +278,24 @@ internal sealed class FullSettingsControl : UserControl
             if (task.IsCanceled) { error.Text = T("Превышено время форматирования примера.", "Example formatting timed out."); return; }
             if (task.IsFaulted) { error.Text = task.Exception?.GetBaseException().Message; return; }
             var diagnostic = task.Result.Diagnostics.FirstOrDefault(d => d.Severity == FormatterDiagnosticSeverity.Error);
-            if (diagnostic is null && task.Result.Result is { } formatted) result.Text = formatted.Text;
+            if (diagnostic is null && task.Result.Result is { } formatted)
+            {
+                result.Text = formatted.Text;
+                var info = task.Result.Diagnostics.FirstOrDefault(d => d.Severity == FormatterDiagnosticSeverity.Info);
+                error.Text = info?.Code switch
+                {
+                    "TSF3101" => T("Между MATCHED и AND нужен один обычный комментарий.", info.Message),
+                    "TSF3102" => T("Заголовок MERGE защищён директивами SQL Prompt.", info.Message),
+                    "TSF3103" => T("Возможна директива, подсказка или граница блока комментария.", info.Message),
+                    "TSF3104" => T("Строка MERGE после объединения превысит заданную ширину.", info.Message),
+                    "TSF3111" => T("Для объединения выделите всю группу комментариев.", info.Message),
+                    "TSF3112" => T("Группа содержит защищённый текст, директиву, разделитель или маркер блока.", info.Message),
+                    "TSF3113" => T("Звёздочка в начале или конце принадлежит тексту комментария.", info.Message),
+                    "TSF3121" => T("Дефисы или звёздочки могут быть частью текста либо SQL.", info.Message),
+                    "TSF3133" => T("Цепочка превышает заданную ширину даже при отступе в один пробел на уровень.", info.Message),
+                    _ => ""
+                };
+            }
             else error.Text = diagnostic is null ? T("Не удалось отформатировать пример.", "Unable to format example.") : diagnostic.Code + ": " + diagnostic.Message;
         }, TaskScheduler.FromCurrentSynchronizationContext());
     }

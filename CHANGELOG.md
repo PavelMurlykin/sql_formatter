@@ -3,6 +3,247 @@
 This repository has no published stable release. The entries below describe
 locally built preview packages; version numbers belong to separate adapters.
 
+## Single-line logging and window functions — 2026-12-15
+
+- Built VS 2022 and 2026 **0.2.17**, SSMS 20 and 22 **0.6.16** and CLI
+  **0.1.0-preview.10**. Upgrade before reimporting `ProfileA.json` or
+  updating project settings. Saved profiles keep their current settings.
+- Added independent controls for built-in `CONCAT` calls and window functions.
+  ProfileA uses `errorLogging` for `CONCAT` with `ERROR_MESSAGE()` inside `CATCH`
+  and keeps eligible window functions together with `OVER (...)`. Other profiles
+  retain the general layout by default. Formatting directives still apply.
+- Release checks now compare all four VSIX libraries with the CLI from the
+  packaged tool, including 12 compact and expanded SQL examples. See the
+  [verification results](release/VALIDATION.md).
+
+## ProfileA and ExternalAnalyzer — 2026-12-13
+
+- Updated VS 2022 and 2026 to **0.2.16**, SSMS 20 and 22 to **0.6.15**, and
+  the .NET 10 CLI to **0.1.0-preview.9**. Upgrade before reimporting the
+  JSON or updating a project configuration.
+- ProfileA now uses a subquery threshold of 160 and keeps 120 for
+  parentheses. It adds a final `GO` for complete files and removes redundant
+  parentheses in supported defaults and window expressions.
+- Fixed alignment for query clauses, lists, comments and DDL. Keep separate
+  comment groups apart when normalizing statement terminators.
+- Added ExternalAnalyzer verification, hint review checks, SQL 150 controls and
+  byte comparisons between CLI and all four adapter builds.
+  See [validation results](release/VALIDATION.md).
+
+## Consolidated local delivery of stages 1–11 (stage 12) — 2026-11-13
+
+- Updated all four `release/` installers: VS2022/VS2026 **0.2.15** and SSMS20/
+  SSMS22 **0.6.14**, including stage 11 IN/INSERT/statistics and the preview fix.
+  Repacked CLI preview.8 with current shared libraries; CLI behavior, the three
+  native profiles and SSMS20 installer script are unchanged. Refreshed hashes.
+- Added per-package stage 11 API probes in .NET Framework x86/x64 and **36**
+  query-result/profile conversions, comparing output hashes across hosts.
+  All **1728 tests**, four VSIX checks, **228** formatting-profile cases,
+  analysis/history/environment probes, four UI variants, installer regression
+  and packaged CLI smoke passed.
+- Updated installation guides, RU/EN manuals and final technical/business docs;
+  stage 12's local consolidation and the twelve-stage extension roadmap are complete.
+  Exact rebuilt VSIX files were not freshly installed; earlier VS2022 stage 11
+  validation used another build of the same version and is recorded separately.
+  Packages remain unsigned local previews, without public/stable publication.
+
+## Query results through the clipboard (stage 11 implementation) — 2026-11-13
+
+- Added bounded TSV parsing, clipboard-to-IN and clipboard-to-INSERT, explicit
+  headers and all-text mode. Column inference preserves mixed data/leading zeros;
+  strings and identifiers are escaped, ISO dates use CONVERT, INSERT splits at
+  1000 rows. Active profile/project settings format the output.
+- Three RU/EN menu/context commands use previews and one Undo; stale documents,
+  snapshots and caret/selections are rejected. Statistics reports numeric count,
+  exact sum and decimal average without editing SQL or the clipboard. No direct
+  ResultsGrid access, database connection, execution or new CLI commands.
+- Fixed shared transformation-preview docking and off-screen actions, with
+  regressions at normal/minimum window sizes in both languages/themes.
+- All **1728 tests** pass, including **59 new scenarios**, plus four UI variants
+  and four VSIX checks. Installed VS2022 verified IN, INSERT selection replacement,
+  single Undo, preview cancel and statistics; other hosts were not run for stage 11.
+- Source versions: VS **0.2.15** / SSMS **0.6.14**. `release/` remains the verified
+  stages 1–10 delivery (VS 0.2.14 / SSMS 0.6.13); RU/EN manuals and roadmap updated.
+
+## Local delivery of stages 1–10 — 2026-11-13
+
+- Updated all four `release/` installers: VS2022/VS2026 **0.2.14** and
+  SSMS20/SSMS22 **0.6.13**, including stage 10 environment rules and dangerous-
+  command checks. Repacked CLI preview.8 with current shared libraries; its
+  command-line behavior is unchanged. The native profiles and SSMS20 script
+  remain unchanged; SHA-256 manifests were refreshed.
+- Added stage 10 probes against each extracted VSIX (x86 for SSMS20, x64 for
+  the others). All **1669 tests**, four VSIX checks, **228** profile cases,
+  four environment/safety probes, four UI variants, installer regression and
+  packaged CLI smoke passed.
+- Updated installation guides, RU/EN manuals and release/roadmap status. Exact
+  rebuilt packages were not freshly installed in this pass; previous installed
+  VS2022 stage 10 evidence is dated separately. Live SSMS context remains unverified.
+
+## Environments and dangerous commands (stage 10 implementation) — 2026-11-12
+
+- Added per-user DEV/TEST/PROD rules in General settings: literal server/database/
+  document substrings, custom RGB colors, AND matching, PROD > TEST > DEV overlap
+  precedence and UNKNOWN without a match. Existing settings migrate to no rules.
+- New **Check Dangerous Commands** menu/context command (0x0280) checks DROP,
+  TRUNCATE TABLE and UPDATE/DELETE without WHERE independently of normal analysis.
+  The read-only dialog shows environment/context, a separate PROD warning, original
+  positions and navigation. Parse errors and stale snapshots are rejected.
+- No execution interception, tab coloring or dynamic-SQL evaluation. SSMS context
+  is best effort; history shares the current-document context reader.
+- Added 46 unit/integration scenarios and extended all four RU/EN/theme UI variants.
+  All 1669 solution tests and four VSIX checks pass. Installed VS2022 verified PROD,
+  four findings, navigation and unchanged SQL; live database context was not tested.
+- Source adapter versions are VS 0.2.14 / SSMS 0.6.13. The existing `release/` files
+  still contain stages 1–9; stage 10 packaging awaits a later delivery.
+
+## Local delivery of stages 1–9 — 2026-10-31
+
+- Updated all four `release/` installers: VS2022/VS2026 **0.2.13** and
+  SSMS20/SSMS22 **0.6.12**, including completed analysis settings and close-time
+  history. The fixed SSMS20 installer migrates backups outside shell discovery paths.
+- CLI **0.1.0-preview.8** includes the current formatter and analysis command.
+  The three native JSON profiles retain their existing settings.
+- Added extracted-package analysis/history probes to the release smoke and
+  packaged CLI analysis verification. All 1623 tests, four VSIX checks, 228 profile
+  cases, four language/theme UI variants and the installer regression pass.
+- Refreshed RU/EN installation guides, manuals, package SHA-256 manifests and
+  validation. Previous installed-host feature checks are identified separately;
+  fresh installation of these exact versions was not repeated. Stages 10–11 and
+  the final consolidated stage 12 remain planned.
+- Distributable script/profile bytes are preserved across Git checkouts so their
+  manifest checksums remain valid.
+
+## Analysis settings and close-time history (unreleased) — 2026-10-31
+
+- Completed stage 3 settings: enable analysis, select TSQL001–TSQL005 and override
+  severities in the shared RU/EN General page. Save/Cancel preserves draft semantics;
+  per-user settings stay independent of formatting profiles. Explicit project
+  `analysis` fields override IDE defaults; disabled analysis reports its state.
+- Completed stage 9 history: save and close snapshots include untitled SQL and
+  discarded edits, independent of format-on-save. Count, character and age limits
+  are configurable. Optional server/database/reason fields preserve legacy JSON
+  compatibility; context capture never opens a connection or stores credentials.
+- Fixed close-time background-IO draining to avoid waiting for its own task collection.
+  Snapshot age comparisons preserve fractional UTC timestamps.
+- SSMS20 upgrades now store backups outside the shell's package search paths and
+  migrate managed legacy backups that could override the installed DLL. Menu resource
+  revisions are refreshed for the expanded command set.
+- Added 22 unit/integration scenarios and an installer regression covering migration,
+  repeated upgrades, unsafe backup paths and unmanaged folders. All 1623 solution
+  tests, four RU/EN/theme UI variants and four VSIX checks pass.
+- Installed-host evidence and remaining validation limits are recorded in
+  [stage 3 and 9 validation](docs/development/stages-3-9-validation.md).
+  Existing `release/` packages remain unchanged; consolidated delivery is stage 12.
+
+## Development branch fixes (unreleased) — 2026-10-30
+
+- EXEC return-code capture emits a single BEGIN/END block so IF/ELSE and WHILE
+  keep control of the call. SQL transformations validate their replacement and final
+  document; VALUES-to-UNION preserves delimited column aliases.
+- Rename rejects reserved SQL aliases and names above 128 characters, including
+  the leading @ for variables; the dialog explains the restrictions in RU/EN.
+- CRUD quotes identifiers and user-defined types when needed, maps unsuitable column
+  names to valid unique parameters, bounds procedure names, and rejects invalid output.
+- History uses unique filenames and create-new writes, retaining snapshots saved
+  within one second and keeping legacy snapshots readable.
+- Added 29 regression scenarios; all 1601 tests and four VSIX package checks pass.
+  Stage 3 (analysis UI settings) and stage 9 (close-time
+  snapshots, discarded edits and remaining retention/context options) are explicitly
+  partially complete. Updated RU/EN manuals, README and development documentation.
+- Versions and distributables in release/ are unchanged; consolidated packaging and
+  installed-host validation remain outstanding.
+
+## Editor history and restore — 2026-10-25
+
+- Local snapshot store in Core (`TSqlFormatter.Core.History`): every saved SQL document
+  gets a JSON snapshot under `%USERPROFILE%\.tsqlformatter\history` (newest-100 rotation,
+  1M-character per-snapshot limit). Everything is strictly local.
+- Both the Visual Studio and SSMS packages advise running-document-table save events and
+  write snapshots on save (SSMS support is best-effort per ADR 0005). History can be fully
+  disabled with the new **Keep editor history** option on the General settings pages.
+- New command in both packages: **Restore Closed Script** — a filterable dialog with a
+  content preview that opens the selected snapshot in a new document. Restoring documents
+  discarded without saving is not supported.
+
+## CRUD generation from CREATE TABLE — 2026-10-25
+
+- Generation engine in Core (`TSqlFormatter.Core.Generation`): `TableDefinitionReader` parses the first
+  `CREATE TABLE` (whole document or a selection scope) into a column model with types, nullability and
+  identity flags; `CrudGenerator` produces SELECT, INSERT, UPDATE, DELETE templates and an
+  `usp_<Table>_Upsert` procedure stub, formatted with the active profile. IDENTITY columns are excluded
+  from writable parts; WHERE clauses carry `/* TODO: key */` placeholders; the procedure lives in its own
+  batch after `GO`. No live database connection is used.
+- New command in both the Visual Studio and SSMS packages (SQL Formatter menu): **Generate CRUD from
+  CREATE TABLE** — background parse of a buffer snapshot, before/after preview, insertion right after
+  the CREATE TABLE statement in one Undo transaction.
+
+## SQL transformations with preview — 2026-10-25
+
+- Transformation engine in Core (`TSqlFormatter.Core.Refactoring.SqlTransformer`): the statement under an
+  offset is rebuilt from a modified AST (`Sql150ScriptGenerator`) and the whole document is formatted with
+  the active profile. Three transformations: single-row INSERT → UPDATE with a WHERE stub, multi-row
+  VALUES → `SELECT … UNION ALL SELECT …` with column aliases, and EXEC gaining
+  `DECLARE @returnCode AS INT` with return-code capture.
+- New commands in both the Visual Studio and SSMS packages (SQL Formatter menu): **Convert INSERT to
+  UPDATE**, **Convert VALUES to UNION ALL** and **EXEC: Capture Return Code**. Each parses on a
+  background snapshot, shows a before/after preview dialog and applies the formatted document in one
+  Undo transaction; unsuitable statements produce a clear message.
+
+## Script outline and go-to-declaration — 2026-10-25
+
+- Navigation engine in Core (`TSqlFormatter.Core.Navigation`): `ScriptOutlineBuilder`
+  produces a tree of batches, modules (procedure/function/view/trigger with full names),
+  statements (including nested IF/WHILE/BEGIN…END), CTEs and variable declarations;
+  `SymbolLocator` finds the nearest `DECLARE` above a variable reference within its batch.
+- New commands in both the Visual Studio and SSMS packages: **Script Outline** (modeless
+  tree window, double-click navigates, rebuilt per invocation over a background snapshot)
+  and **Go To Declaration** for the `@variable` under the caret (menu and context menu).
+
+## Rename for variables and aliases — 2026-10-25
+
+- Rename engine in Core (`TSqlFormatter.Core.Refactoring`): local variables are scoped to
+  their batch; table aliases are scoped to the declaring query specification, covering
+  `alias.Column` qualifiers and correlated references while honoring shadowing by
+  same-name aliases in nested queries. Name validation for both kinds.
+- New **Rename Symbol** command in both the Visual Studio and SSMS packages (menu and
+  editor context menu): parses on a background snapshot, prompts for the new name with
+  validation, shows a position-by-position preview and applies all replacements in one
+  Undo transaction. Quoted aliases and aliases outside query specifications are not
+  supported.
+
+## SQL snippets — 2026-10-25
+
+- Snippet engine in Core (`TSqlFormatter.Core.Snippets`): JSON snippets with `$name$`
+  parameters, five built-in templates (`proc`, `try`, `tran`, `select`, `insert`) and a
+  user directory `%USERPROFILE%\.tsqlformatter\snippets` created on demand; user
+  snippets override built-ins by shortcut or name, invalid files are skipped.
+- New **Insert Snippet** command in both the Visual Studio and SSMS packages (menu and
+  editor context menu): filterable picker, insertion at the caret or over the selection
+  in one Undo transaction, first `$parameter$` selected; re-running the command cycles
+  to the next parameter while the buffer is unchanged. Tab navigation is not implemented.
+- Core now references Newtonsoft.Json for snippet JSON parsing; the VSIX payloads are
+  unchanged because the assembly was already shipped.
+
+## Static analysis: core, CLI `--analyze` and editor commands — 2026-10-25
+
+- Static analysis engine in Core (`TSqlFormatter.Core.Analysis`): rules TSQL001–TSQL005
+  (`SELECT *`, `INSERT` without a column list, `TOP` without `ORDER BY`, `UPDATE`/`DELETE`
+  without `WHERE`), per-rule disable and severity overrides, positioned diagnostics.
+- CLI `--analyze` mode for stdin, one file, and recursive directories with `--exclude`:
+  findings are printed as `path(line,column): TSQL00x [severity] message`; exit codes
+  0 — no findings, 1 — findings, 2 — errors.
+- Optional `analysis` section (`disabled`, `severity`) in `.tsqlformatter.json`
+  versions 1 and 2, discovered per file like the formatting settings.
+- New editor commands in both the Visual Studio and SSMS packages: **Analyze Document**
+  (Tools/SQL Formatter menu and the editor context menu) underlines the findings with
+  squiggle markers and opens a modeless report window that navigates to a finding on
+  double-click, plus **Clear Analysis Markers**. Analysis runs on a background snapshot
+  and applies markers only when the buffer is unchanged.
+- VSIX command tables of both adapters gained the two commands; package versions are
+  unchanged until the next release build. Installed-host validation is still pending
+  (see `release/VALIDATION.md`).
+
 ## ProfileA syntax and ELSE IF fixes — 2026-10-08
 
 - Visual Studio VSIX 0.2.12 / SSMS VSIX 0.6.11 / CLI 0.1.0-preview.7.
