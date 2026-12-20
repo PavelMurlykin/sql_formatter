@@ -29,6 +29,8 @@ try {
         @{ Host = 'SSMS22'; Assembly = 'TSqlFormatter.Ssms'; Id = 'TSqlFormatter.Ssms'; Target = 'Microsoft.VisualStudio.Ssms'; Range = '[22.0,23.0)'; Architecture = 'amd64' }
     )
     $deliverables = @()
+    [xml]$cliProject = Get-Content -LiteralPath 'src\TSqlFormatter.Cli\TSqlFormatter.Cli.csproj'
+    $version = [string]$cliProject.Project.PropertyGroup.Version
     foreach ($package in $packages) {
         $path = Join-Path $release ("TSqlFormatter." + $package.Host + '.vsix')
         Copy-Item -LiteralPath ("src\" + $package.Assembly + '\bin\Release\net472\' + $package.Assembly + '.vsix') -Destination $path
@@ -38,7 +40,11 @@ try {
         try {
             $reader = [IO.StreamReader]::new($archive.GetEntry('extension.vsixmanifest').Open())
             try { [xml]$manifest = $reader.ReadToEnd() } finally { $reader.Dispose() }
-            $version = [string]$manifest.PackageManifest.Metadata.Identity.Version
+            $extensionVersion = [string]$manifest.PackageManifest.Metadata.Identity.Version
+            $title = [string]$manifest.PackageManifest.Metadata.DisplayName
+            if ($extensionVersion -ne $version -or !$title -or $title -match '\bpreview\b') {
+                throw "Unexpected version or title in $($package.Host) package: $extensionVersion, $title"
+            }
         } finally { $archive.Dispose() }
         $deliverables += [ordered]@{ file = [IO.Path]::GetFileName($path); host = $package.Host; version = $version }
     }
@@ -57,14 +63,13 @@ try {
     if ($cliPackages.Count -ne 1) { throw 'Expected exactly one CLI package.' }
     $cliPackage = $cliPackages[0]
     Copy-Item -LiteralPath $cliPackage.FullName -Destination $release
-    $deliverables += [ordered]@{ file = $cliPackage.Name; kind = 'CLI-preview' }
+    $deliverables += [ordered]@{ file = $cliPackage.Name; kind = 'CLI'; version = $version }
     $unpacked = Join-Path $cliOutput 'unpacked'
     [IO.Compression.ZipFile]::ExtractToDirectory((Join-Path $release $cliPackage.Name), $unpacked)
     $packagedCli = Join-Path $unpacked 'tools/net10.0/any/TSqlFormatter.Cli.dll'
     & (Join-Path $PSScriptRoot 'Verify-ReleaseProfiles.ps1') -ReleaseDirectory $release -Cli $packagedCli
     $toolDirectory = Join-Path $cliOutput 'tool'
-    [xml]$cliProject = Get-Content -LiteralPath 'src\TSqlFormatter.Cli\TSqlFormatter.Cli.csproj'
-    Invoke-Dotnet @('tool', 'install', 'TSqlFormatter.Tool', '--tool-path', $toolDirectory, '--source', $cliOutput, '--version', [string]$cliProject.Project.PropertyGroup.Version)
+    Invoke-Dotnet @('tool', 'install', 'TSqlFormatter.Tool', '--tool-path', $toolDirectory, '--source', $cliOutput, '--version', $version)
     $text = 'select 1;' | & (Join-Path $toolDirectory 'tsqlformat.exe') -
     if ($LASTEXITCODE -ne 0 -or ($text | Out-String).Trim() -ne 'SELECT 1;') { throw 'Packaged CLI smoke failed.' }
     $analysis = 'SELECT * FROM dbo.ReleaseSmoke;' | & (Join-Path $toolDirectory 'tsqlformat.exe') --analyze -

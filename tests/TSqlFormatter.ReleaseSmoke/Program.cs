@@ -99,7 +99,13 @@ internal static class Program
                     && restored.Rules.Get("layout.concatSingleLine").Choice == "errorLogging"
                     && restored.Rules.Get("layout.windowFunctionSingleLine").Boolean
                     && restored.Rules.Get("layout.respectFormattingDirectives").Boolean
-                    && restored.Rules.Get("layout.functionArguments").Choice == "ifLong", name + ": ADIR policies missing");
+                    && restored.Rules.Get("layout.functionArguments").Choice == "ifLong"
+                    && restored.Rules.Get("layout.mergeConditionComments").Choice == "inlineBlock"
+                    && restored.Rules.Get("layout.combineCommentGroups").Boolean
+                    && restored.Rules.Get("layout.quoteCommentedStarProjection").Boolean
+                    && restored.Rules.Get("layout.normalizeCommentDecorations").Boolean
+                    && restored.Rules.Get("layout.nestedReplace").Choice == "fitWidth", name + ": ADIR policies missing");
+                if (name == "ADIR_SQL_Main") VerifyAdirRules(formatter, restored);
                 var input = Directory.CreateDirectory(Path.Combine(output, "input", name)).FullName;
                 var expected = Directory.CreateDirectory(Path.Combine(output, "files", name)).FullName;
                 var sources = name == "ADIR_SQL_Main" ? Sources.Concat(fixtures.Select(File.ReadAllText)).ToArray() : Sources;
@@ -147,6 +153,65 @@ internal static class Program
 
     private static void Require(bool condition, string message)
     { if (!condition) throw new InvalidOperationException(message); }
+
+    private static void VerifyAdirRules(ScriptDomSqlFormatter formatter, FormattingOptions profile)
+    {
+        var request = new FormatRequest(dialect: SqlDialectVersion.Sql2019);
+        const string merge = "MERGE dbo.items AS t USING dbo.changes AS s ON t.id = s.id\r\n"
+            + "WHEN MATCHED -- Existing row\r\nAND t.price <> s.price THEN UPDATE SET price = s.price;";
+        const string group = "-- First line\r\n-- Second line\r\n-- Third line\r\nSELECT 1;";
+        const string projection = "SELECT p.id\r\n/* Existing description */\r\n-- , p.price, p.*\r\nFROM dbo.prices AS p;";
+        const string divider = "-- -------\r\nSELECT 1;";
+        var controls = new[]
+        {
+            (Key: "layout.mergeConditionComments", Disabled: RuleValue.FromChoice("preserve"), Source: merge, Output: "MATCHED /* Existing row */ AND"),
+            (Key: "layout.combineCommentGroups", Disabled: RuleValue.FromBoolean(false), Source: group, Output: "    Third line"),
+            (Key: "layout.quoteCommentedStarProjection", Disabled: RuleValue.FromBoolean(false), Source: projection, Output: "/* `, p.price, p.*` */"),
+            (Key: "layout.normalizeCommentDecorations", Disabled: RuleValue.FromBoolean(false), Source: divider, Output: "-- ======="),
+        };
+        var disabledRules = profile.Rules;
+        foreach (var control in controls)
+        {
+            var result = Format(control.Source, profile);
+            Require(result.Contains(control.Output), "Packaged rule did not apply: " + control.Key);
+            Require(!Format(control.Source, profile.With(rules: profile.Rules.With(control.Key, control.Disabled)))
+                .Contains(control.Output), "Packaged rule did not switch off: " + control.Key);
+            disabledRules = disabledRules.With(control.Key, control.Disabled);
+        }
+        foreach (var control in controls)
+            Require(!Format(control.Source, profile.With(rules: disabledRules)).Contains(control.Output),
+                "Packaged rules did not switch off together: " + control.Key);
+
+        const string off = "-- SQL Prompt formatting off";
+        const string on = "-- SQL Prompt formatting on";
+        var chain = string.Concat(Enumerable.Repeat("REPLACE(", 66)) + "@value"
+            + string.Concat(Enumerable.Repeat(" COLLATE Cyrillic_General_CS_AS, N'а', N'a')", 66));
+        var sql = "RETURN\r\n    " + off + "\r\n    " + chain + "\r\n    " + on;
+        int start = sql.IndexOf(off, StringComparison.Ordinal);
+        var span = new SqlTextSpan(start, sql.Length - start);
+        var protectedPreview = ProtectedReplaceFormatter.Preview(sql, span, profile, SqlDialectVersion.Sql2019);
+        Require(protectedPreview.Changed && protectedPreview.Diagnostics.Count == 0
+            && protectedPreview.Text.Contains(");\r\n    " + on), "Packaged explicit protected preview did not apply.");
+        Require(Format(protectedPreview.Text, profile).Contains(protectedPreview.Text.Substring(start)),
+            "Packaged ordinary layout changed the protected result.");
+        var released = protectedPreview.Text.Replace("    " + off + "\r\n", "").Replace("\r\n    " + on, "");
+        var fitted = Format(released, profile);
+        Require(fitted.Split('\n').All(line => line.TrimEnd('\r').Length <= 160), "Packaged REPLACE width limit failed.");
+        var noFit = profile.With(rules: profile.Rules.With("layout.nestedReplace", RuleValue.FromChoice("inherit")));
+        Require(ProtectedReplaceFormatter.Preview(sql, span, noFit, SqlDialectVersion.Sql2019).Diagnostics
+            .Any(d => d.Code == "TSF3131"), "Packaged protected preview ignored the disabled profile rule.");
+        Require(!Format(released, noFit).Equals(fitted, StringComparison.Ordinal), "Packaged REPLACE width rule did not switch off.");
+        Console.WriteLine("ADIR release: comment rules individually enabled/disabled, protected REPLACE preview, retained directives and width limit passed.");
+
+        string Format(string source, FormattingOptions selected)
+        {
+            var formatted = formatter.Format(source, selected, request);
+            Require(formatted.ParseSucceeded && formatted.Diagnostics.Count == 0
+                && formatter.Format(formatted.Text, selected, request).Text == formatted.Text,
+                "Packaged rule scenario failed format or idempotence.");
+            return formatted.Text;
+        }
+    }
 
     private static void VerifyEditorFeatures(string output)
     {

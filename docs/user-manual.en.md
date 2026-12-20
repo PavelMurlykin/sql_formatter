@@ -2,7 +2,7 @@
 
 ## Current status
 
-This is an early prototype. T-SQL parsing, token navigation, comment classification, offset-to-line mapping, layout document construction and rendering, keyword casing, and formatting for supported `SELECT`, `INSERT`, `UPDATE`, `DELETE`, and `MERGE` forms are available through `TSqlFormatter.Core`, including CTEs, subqueries, `CASE`, window functions, `FROM`, `JOIN`, `APPLY`, and simple control-flow and stored-code forms. JSON settings, named profiles, and a limited `.editorconfig` subset are available through `TSqlFormatter.Configuration`. The CLI formats SQL from stdin or one file to stdout; multiple files and directories support `--write` and `--check` with configuration discovery for each file. The CLI can be built and installed as a local preview `dotnet tool`; no stable package has been published. An experimental VSIX formats selected text or the entire active `.sql` document and loads file configuration. Separate SSMS 20 and 22 VSIX packages can format the active `.sql` document experimentally.
+T-SQL parsing, token navigation, comment classification, offset-to-line mapping, layout document construction and rendering, keyword casing, and formatting for supported `SELECT`, `INSERT`, `UPDATE`, `DELETE`, and `MERGE` forms are available through `TSqlFormatter.Core`, including CTEs, subqueries, `CASE`, window functions, `FROM`, `JOIN`, `APPLY`, and simple control-flow and stored-code forms. JSON settings, named profiles, and a limited `.editorconfig` subset are available through `TSqlFormatter.Configuration`. The CLI formats SQL from stdin or one file to stdout; multiple files and directories support `--write` and `--check` with configuration discovery for each file. The CLI can be built and installed as a local `dotnet tool`. The VSIX formats selected text or the entire active `.sql` document and loads file configuration. Separate SSMS 20 and 22 VSIX packages format the active `.sql` document.
 
 The repository now includes a verifiable requirements inventory for two user-supplied SQL Complete profiles and T-SQL examples for 20 categories. All 969 applicable ledger paths have native settings; 8 OptionHints paths were declared not applicable. This is capability coverage with documented safe-layout limitations, not byte-for-byte SQL Complete output. XML profiles are not imported. The available user settings are listed below under “JSON configuration.”
 
@@ -28,11 +28,11 @@ To use the parser in your C# project, add a reference to `src/TSqlFormatter.Core
 
 ## Local dotnet tool and CI examples
 
-The CLI packs as `TSqlFormatter.Tool` version `0.1.0-preview.11` with the `tsqlformat` command. Building needs a .NET 10 SDK and running needs a .NET 10 Runtime; a .NET 8 Runtime alone is insufficient. From the repository root, build and install into a Git-ignored directory (PowerShell):
+The CLI packs as `TSqlFormatter.Tool` version `1.0.0` with the `tsqlformat` command. Building needs a .NET 10 SDK and running needs a .NET 10 Runtime; a .NET 8 Runtime alone is insufficient. From the repository root, build and install into a Git-ignored directory (PowerShell):
 
 ```powershell
 dotnet pack src/TSqlFormatter.Cli/TSqlFormatter.Cli.csproj -c Release -o release
-dotnet tool install TSqlFormatter.Tool --tool-path artifacts/tool-bin --source release --version 0.1.0-preview.11
+dotnet tool install TSqlFormatter.Tool --tool-path artifacts/tool-bin --source release --version 1.0.0
 .\artifacts\tool-bin\tsqlformat.exe query.sql --check
 ```
 
@@ -44,7 +44,7 @@ The repository also has an active [GitHub Actions workflow](../.github/workflows
 
 ## Installers and local release
 
-Ready-made packages and profiles are in the repository-root `release/` directory: `TSqlFormatter.VS2022.vsix` and `TSqlFormatter.VS2026.vsix` version **0.2.18**, `TSqlFormatter.SSMS20.vsix` and `TSqlFormatter.SSMS22.vsix` version **0.6.17**, plus CLI `0.1.0-preview.11`. VS 2022 requires the 17.14 branch (x64); VS 2026 requires 18.x (x64); SSMS 20 is x86; SSMS 22 is x64. Running the extensions does not require the .NET 10 SDK.
+Ready-made packages and profiles are in the repository-root `release/` directory: `TSqlFormatter.VS2022.vsix` and `TSqlFormatter.VS2026.vsix` version **1.0.0**, `TSqlFormatter.SSMS20.vsix` and `TSqlFormatter.SSMS22.vsix` version **1.0.0**, plus CLI `1.0.0`. VS 2022 requires the 17.14 branch (x64); VS 2026 requires 18.x (x64); SSMS 20 is x86; SSMS 22 is x64. Running the extensions does not require the .NET 10 SDK.
 
 Close the IDE before installation. For Visual Studio, open the corresponding VSIX. For SSMS 22, use the VSIX Installer from its installation directory. For SSMS 20, keep the VSIX beside `Install-SSMS20.ps1` and run `powershell -NoProfile -ExecutionPolicy Bypass -File .\Install-SSMS20.ps1` from that folder in an Administrator PowerShell. The script checks the generation and backs up an earlier installation when updating; the standard VSIX Installer does not work for this legacy shell. See the [installation guide](../release/README.en.md) for details and custom paths.
 
@@ -157,7 +157,7 @@ SSMS integration remains experimental. Tested generations, close scenarios and c
 ## VS and SSMS: environments and dangerous commands
 
 Stage 10 is included in the ready-made `release/` packages dated 2026-12-17:
-VS VSIX 0.2.18 / SSMS 0.6.17. Install the package matching your IDE generation
+VS VSIX 1.0.0 / SSMS 1.0.0. Install the package matching your IDE generation
 and restart the IDE; these features do not require a source build. Package
 contents and actual checks are recorded in [release validation](../release/VALIDATION.md).
 
@@ -209,7 +209,7 @@ appears in the dialog. Actual evidence and limits are in
 ## VS and SSMS: query results through the clipboard
 
 Stage 11 is included in the ready-made `release/` packages dated 2026-12-17:
-**VS 0.2.18 / SSMS 0.6.17**, stages 1–11. Install the VSIX for your IDE generation
+**VS 1.0.0 / SSMS 1.0.0**, stages 1–11. Install the VSIX for your IDE generation
 and restart the IDE; use the bundled installer script for SSMS20. A source build
 is unnecessary. [Package validation](../release/VALIDATION.md) is separate from
 [the VS2022 implementation check](development/stage-11-validation.md).
@@ -355,7 +355,7 @@ Both selectors list built-in styles and user profiles. Selecting one loads it in
 
 **Import profile…** accepts native JSON v1/v2 up to 1 MiB, including all rules/alignment, and suggests the file name as the profile name. Click **Save** after each import. **Export profile…** writes the current JSON snapshot immediately, prompting before overwriting; closing the window does not undo that file. SQL Complete/SQL Prompt XML/style files are not imported directly. User profiles are stored in per-user IDE settings; export `.tsqlformatter.json` beside SQL for the CLI. User profile names are not `--profile` IDs.
 
-This interface ships in VS **0.2.18** and SSMS **0.6.17** packages. Shared WinForms editor scenarios cover Russian/English and light/dark themes; this is separate from installed Visual Studio validation. See [UI validation](settings-ui-validation.md).
+This interface ships in VS **1.0.0** and SSMS **1.0.0** packages. Shared WinForms editor scenarios cover Russian/English and light/dark themes; this is separate from installed Visual Studio validation. See [UI validation](settings-ui-validation.md).
 
 ## AV and EPM working profiles from SQL Complete
 
@@ -1576,7 +1576,7 @@ meets both conditions. Selection and current-statement formatting leave document
 containing such literals unchanged. A multiline quoted identifier still prevents
 formatting of the whole document.
 
-In VS 0.2.18 / SSMS 0.6.17 the profile also enables
+In VS 1.0.0 / SSMS 1.0.0 the profile also enables
 `syntax.removeOptionalBrackets=true` and `syntax.addSemicolons=true`. On
 **Formatting → Global → Basics → SQL syntax**, use **Remove optional square brackets**
 and **Terminate statements with semicolons**. For example, `USE [WorkDb]` becomes
@@ -1612,15 +1612,13 @@ are enabled in `release/ADIR_SQL_Main.json`.
 
 #### Comment between MATCHED and AND
 
-In a source build after CLI `0.1.0-preview.11`, open
+In version 1.0.0, open
 **Formatting → Data changes → MERGE → WHEN branches**.
 The [working ADIR_SQL_Main profile](../examples/profiles/ADIR_SQL_Main.json)
 selects **Inline as /* … */**. In the JSON `rules` object this is
 `"layout.mergeConditionComments": "inlineBlock"`.
 Select **Keep as written** (`preserve`, the default) to disable the conversion.
-This setting is independent of comment whitespace normalization. The VS 0.2.18,
-SSMS 0.6.17 and CLI `0.1.0-preview.11` packages in `release/` do not yet
-support this key. Use the profile from that directory with those builds.
+This setting is independent of comment whitespace normalization. Version 1.0.0 includes this rule. Reimport the ADIR_SQL_Main profile from `release/`.
 
 Before formatting
 
@@ -1646,9 +1644,9 @@ protected regions remain intact.
 
 #### Consecutive comments
 
-In a build from source, open **Global → Basics** and find
+In version 1.0.0, open **Global → Basics** and find
 `layout.combineCommentGroups` and `layout.quoteCommentedStarProjection`.
-The development ADIR_SQL_Main profile enables both. Profiles without these
+The ADIR_SQL_Main profile enables both. Profiles without these
 keys retain their previous behavior.
 
 The first setting combines three or more consecutive `--` comments into
@@ -1661,13 +1659,12 @@ The second setting works with the first. It wraps a recognized commented
 projection ending with an asterisk in backticks, for example
 ``/* `, p.price, p.*` */``. TeamTools accepts this spelling and the
 asterisk stays in the text. The preview explains skips due to directives,
-embedded delimiters and unsuitable content. The packages under `release/`
-will get these settings in the next delivery.
+embedded delimiters and unsuitable content. Version 1.0.0 includes both settings.
 
 #### Comment dividers and decoration
 
-In a build from source, open **Global → Basics** and find
-**Normalize comment dividers and decoration**. The development ADIR_SQL_Main
+In version 1.0.0, open **Global → Basics** and find
+**Normalize comment dividers and decoration**. The ADIR_SQL_Main
 profile enables this setting (`layout.normalizeCommentDecorations` in
 `rules`). It defaults to off.
 
@@ -1683,12 +1680,11 @@ variable.
 Directives, documentation blocks, nested delimiters and ambiguous text
 stay as written. The preview shows the result and explains unrecognized
 decoration. Include the whole comment when formatting a selection.
-The installed packages will get this setting in the next delivery.
 
 #### Nested REPLACE and protected regions
 
-In a build from source, open **Global → Basics** and find
-**Nested REPLACE width**. The development ADIR_SQL_Main profile uses
+In version 1.0.0, open **Global → Basics** and find
+**Nested REPLACE width**. The ADIR_SQL_Main profile uses
 **Fit the configured width** (`"layout.nestedReplace": "fitWidth"` in
 `rules`). Profiles without this key use `inherit`.
 
@@ -1707,7 +1703,6 @@ Review the comparison and click **Apply**. The command keeps both
 directives and adds a single RETURN terminator if `syntax.addSemicolons`
 is enabled. The editor records one undoable edit. Partial, nested or
 unclosed regions require correcting the selection or the directive pair.
-The installed packages will get this command in the next delivery.
 
 #### ADIR_SQL_Main settings
 
@@ -1797,7 +1792,7 @@ Find this setting in the IF section of the Blocks and variables page; `inherit` 
 `code.if.breakAfterElse`, while `always` wraps IF. Formatting an expression or WHERE
 selection does not terminate its enclosing statement outside the selection.
 
-Use **release/ADIR_SQL_Main.json** with VS 0.2.18, SSMS 0.6.17 and CLI 0.1.0-preview.11.
+Use **release/ADIR_SQL_Main.json** with VS 1.0.0, SSMS 1.0.0 and CLI 1.0.0.
 Upgrade the extension or CLI before importing. Reimport the JSON,
 replace the saved profile with the same name, select it as active and click
 **Save**. Update any project `.tsqlformatter.json` as well. Its settings take

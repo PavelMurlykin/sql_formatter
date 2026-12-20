@@ -1,13 +1,13 @@
 # Установка T-SQL Formatter
 
-Локальная сборка от 2026-12-17. Выберите пакет для своей IDE:
+Поставка 1.0.0, проверка 2026-12-18. Выберите пакет для своей IDE:
 
 | IDE | Файл | Версия расширения |
 | --- | --- | --- |
-| Visual Studio 2022 17.14.x, x64 | `TSqlFormatter.VS2022.vsix` | 0.2.18 |
-| Visual Studio 2026 18.x, x64 | `TSqlFormatter.VS2026.vsix` | 0.2.18 |
-| SSMS 20.x, x86 | `TSqlFormatter.SSMS20.vsix` + `Install-SSMS20.ps1` | 0.6.17 |
-| SSMS 22.x, x64 | `TSqlFormatter.SSMS22.vsix` | 0.6.17 |
+| Visual Studio 2022 17.14.x, x64 | `TSqlFormatter.VS2022.vsix` | 1.0.0 |
+| Visual Studio 2026 18.x, x64 | `TSqlFormatter.VS2026.vsix` | 1.0.0 |
+| SSMS 20.x, x86 | `TSqlFormatter.SSMS20.vsix` + `Install-SSMS20.ps1` | 1.0.0 |
+| SSMS 22.x, x64 | `TSqlFormatter.SSMS22.vsix` | 1.0.0 |
 
 Для готовых расширений .NET 10 SDK не нужен. Их целевая платформа — .NET Framework 4.7.2; зависимости форматирования включены в VSIX. VS 2022 старше 17.14 нужно обновить до ветки 17.14.
 
@@ -16,8 +16,8 @@
 Из корня репозитория установите локальную версию и проверьте файл без записи.
 
 ```powershell
-dotnet tool install TSqlFormatter.Tool --tool-path artifacts/tool-11 --source release --version 0.1.0-preview.11
-.\artifacts\tool-11\tsqlformat.exe .\query.sql --check
+dotnet tool install TSqlFormatter.Tool --tool-path artifacts/tool-1.0.0 --source release --version 1.0.0
+.\artifacts\tool-1.0.0\tsqlformat.exe .\query.sql --check
 ```
 
 ## Visual Studio 2022 и 2026
@@ -187,7 +187,7 @@ COM ResultsGrid, HTML/CSV и новые CLI-команды не использу
 160 символов. При прямом присваивании `SET @message =` остаётся отдельной строкой.
 Директивы `SQL Prompt formatting off/on` продолжают защищать текст.
 В этой поставке ADIR_SQL_Main также включает 19 настроек синтаксиса,
-нормализацию пробелов в комментариях и удаление пробелов вокруг точки.
+нормализацию пробелов в комментариях и удаление пробелов вокруг точки. Версия 1.0.0 добавляет обработку групп комментариев, разделителей, обрамления и ширины вложенных REPLACE. Выделите обе директивы области с поддерживаемым RETURN и выберите **Форматировать выбранную защищённую область** для сравнения до и после.
 [Руководство](../docs/user-manual.ru.md) описывает ограничения и отключение отдельных правил.
 
 Сохранённые профили автоматически не обновляются. Проверьте свои изменения,
@@ -199,4 +199,4 @@ UTF-8 с BOM, проверьте `charset = utf-8-bom` и `end_of_line = crlf` �
 
 Ближайший `.tsqlformatter.json` имеет приоритет над выбранным профилем IDE. Для настроек проекта можно сохранить копию одного JSON под этим именем рядом с SQL-файлами, предварительно сохранив существующую конфигурацию. Исходные XML/style-файлы сторонних продуктов напрямую не импортируются. Конвертированные настройки имеют описанные в руководстве приближения и не обещают идентичный вывод SQL Prompt/SQL Complete.
 
-[Результаты проверок](VALIDATION.md), [русское руководство](../docs/user-manual.ru.md), [English installation guide](README.en.md). `release-manifest.json` содержит SHA-256 установочных файлов и профилей; `profile-verification.json` — автоматическую проверку профилей. Пакет CLI `TSqlFormatter.Tool.0.1.0-preview.11.nupkg` требует .NET 10 Runtime.
+[Результаты проверок](VALIDATION.md), [русское руководство](../docs/user-manual.ru.md), [English installation guide](README.en.md). `release-manifest.json` содержит SHA-256 установочных файлов и профилей; `profile-verification.json` — автоматическую проверку профилей. Пакет CLI `TSqlFormatter.Tool.1.0.0.nupkg` требует .NET 10 Runtime.
