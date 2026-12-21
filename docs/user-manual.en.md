@@ -71,6 +71,20 @@ The active profile supplies IDE defaults. `.editorconfig` and the nearest `.tsql
 
 Experimental VS save formatting remains under **Tools → Options → T-SQL Formatter → General**: `Format on save` defaults to Off, supports ActiveSqlDocument and RequireProjectConfig, and `Save exclusions` takes `;`-separated patterns. Automatic save formatting is limited to 8192 characters with a nominal two-second cooperative timeout. Ordinary Ctrl+V does not trigger formatting.
 
+## VS and SSMS: formatting from Solution Explorer
+
+Right-click a single node in Solution Explorer. The context menu has a separate formatting group:
+
+- **Format this file** — format the selected `.sql` file in full, even if a different document is active.
+- **Format all files in this folder** — recursively format `.sql` files in the selected folder and its subfolders. Physical folders also include SQL files on disk within them. Logical solution folders include their nested projects.
+- **Format all files in this project** — recursively format SQL files in the selected project's item hierarchy, including linked files and nested project items.
+
+File extensions are matched case-insensitively. Each distinct full path is processed once; non-SQL files are ignored. Directory links are skipped. The active IDE profile, applicable `.editorconfig` and nearest `.tsqlformatter.json` are resolved separately for each file. SQL is formatted as a complete document, without execution or a database connection.
+
+Closed files are updated on disk and retain their original UTF-8 encoding (with or without BOM), or BOM-marked UTF-16/UTF-32 encoding. Unsupported encodings, read-only files, invalid SQL, configuration errors and concurrent changes are reported without overwriting the affected file. Open files use their current editor buffers, including unsaved edits; each change has one Undo operation and must be saved in the IDE. The limit per file is 16 Mi UTF-16 characters (and 64 MiB on disk for closed files). Errors in individual files do not prevent formatting the remaining files. The completion report includes saved, edited, unchanged and failed counts.
+
+The commands use the standard project-system context menus in Visual Studio and SSMS. See [release validation](../release/VALIDATION.md) for the installed-host verification status.
+
 ## VS and SSMS: static SQL analysis
 
 **Analyze Document** is available for the active `.sql` tab, including its editor context menu. It analyzes a background snapshot, underlines findings and opens a modeless report with code, severity and location; double-click or Enter navigates to a finding. **Clear Analysis Markers** removes the markers and closes the report. Analysis runs only on command, does not modify SQL or files, and does not connect to a server.
@@ -156,7 +170,7 @@ SSMS integration remains experimental. Tested generations, close scenarios and c
 
 ## VS and SSMS: environments and dangerous commands
 
-Stage 10 is included in the ready-made `release/` packages dated 2026-12-20:
+Stage 10 is included in the ready-made `release/` packages dated 2026-12-21:
 VS VSIX 1.0.0 / SSMS 1.0.0. Install the package matching your IDE generation
 and restart the IDE; these features do not require a source build. Package
 contents and actual checks are recorded in [release validation](../release/VALIDATION.md).
@@ -208,7 +222,7 @@ appears in the dialog. Actual evidence and limits are in
 
 ## VS and SSMS: query results through the clipboard
 
-Stage 11 is included in the ready-made `release/` packages dated 2026-12-20:
+Stage 11 is included in the ready-made `release/` packages dated 2026-12-21:
 **VS 1.0.0 / SSMS 1.0.0**, stages 1–11. Install the VSIX for your IDE generation
 and restart the IDE; use the bundled installer script for SSMS20. A source build
 is unnecessary. [Package validation](../release/VALIDATION.md) is separate from

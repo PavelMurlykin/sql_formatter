@@ -27,7 +27,7 @@ namespace TSqlFormatter.VisualStudio;
 [PackageRegistration(UseManagedResourcesOnly = true, AllowsBackgroundLoading = true)]
 [ProvideAutoLoad(UIContextGuids80.NoSolution, PackageAutoLoadFlags.BackgroundLoad)]
 [ProvideAutoLoad(UIContextGuids80.SolutionExists, PackageAutoLoadFlags.BackgroundLoad)]
-[ProvideMenuResource("Menus.ctmenu", 5)]
+[ProvideMenuResource("Menus.ctmenu", 6)]
 [ProvideOptionPage(typeof(GeneralOptionsPage), "T-SQL Formatter", "General", 0, 0, true)]
 [ProvideOptionPage(typeof(FullSettingsOptionsPage), "T-SQL Formatter", "All settings", 0, 0, true)]
 [ProvideOptionPage(typeof(PreviewOptionsPage), "T-SQL Formatter", "SQL Preview", 0, 0, true)]
@@ -91,6 +91,8 @@ public sealed class SqlFormatterPackage : AsyncPackage
                 format.Visible = format.Enabled = ActiveSqlEditor.TryRead(textManager, out _, monitorSelection);
             };
             commands.AddCommand(format);
+            _ = new ExplorerFormattingCommand(commands, CommandSet, dte, runningDocumentTable, editorAdapters, undoRegistry,
+                JoinableTaskFactory, DisposalToken, CreateIdeOptions, NotifyFormat, message => NotifyFormat(message));
             var protectedRegion = new OleMenuCommand(ExecuteFormatProtectedRegion, new CommandID(CommandSet, 0x0201));
             protectedRegion.BeforeQueryStatus += (_, _) =>
             {

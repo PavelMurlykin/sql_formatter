@@ -44,6 +44,7 @@ automated verification and installed-host evidence are recorded in the
    when no text is selected. Formatting can be undone with one Undo.
 
 Formatting is also available in the SQL editor context menu.
+In Solution Explorer, right-click a SQL file, folder or project to format the selected file or recursively format SQL files in its hierarchy. Closed files are saved in their original Unicode encoding and open editor buffers are updated with Undo support.
 
 ### Features
 

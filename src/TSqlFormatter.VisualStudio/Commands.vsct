@@ -12,8 +12,27 @@
     <Groups>
       <Group guid="guidCommandSet" id="grpSqlFormatter" priority="0x0600"><Parent guid="guidCommandSet" id="menuSqlFormatter" /></Group>
       <Group guid="guidCommandSet" id="grpContext" priority="0x0700"><Parent guid="guidSHLMainMenu" id="IDM_VS_CTXT_CODEWIN" /></Group>
+      <Group guid="guidCommandSet" id="grpExplorerFile" priority="0x0600"><Parent guid="guidSHLMainMenu" id="IDM_VS_CTXT_ITEMNODE" /></Group>
+      <Group guid="guidCommandSet" id="grpExplorerFolder" priority="0x0600"><Parent guid="guidSHLMainMenu" id="IDM_VS_CTXT_FOLDERNODE" /></Group>
+      <Group guid="guidCommandSet" id="grpExplorerProject" priority="0x0600"><Parent guid="guidSHLMainMenu" id="IDM_VS_CTXT_PROJNODE" /></Group>
+      <Group guid="guidCommandSet" id="grpExplorerSolutionFolder" priority="0x0600"><Parent guid="guidSHLMainMenu" id="IDM_VS_CTXT_SOLNFOLDER" /></Group>
     </Groups>
     <Buttons>
+      <Button guid="guidCommandSet" id="cmdFormatExplorerFile" priority="0x0100" type="Button">
+        <Parent guid="guidCommandSet" id="grpExplorerFile" />
+        <CommandFlag>TextChanges</CommandFlag><CommandFlag>DynamicVisibility</CommandFlag><CommandFlag>DefaultInvisible</CommandFlag>
+        <Strings><ButtonText>Format this file</ButtonText><CanonicalName>SQLFormatter.FormatExplorerFile</CanonicalName><LocCanonicalName>SQLFormatter.FormatExplorerFile</LocCanonicalName></Strings>
+      </Button>
+      <Button guid="guidCommandSet" id="cmdFormatExplorerFolder" priority="0x0100" type="Button">
+        <Parent guid="guidCommandSet" id="grpExplorerFolder" />
+        <CommandFlag>TextChanges</CommandFlag><CommandFlag>DynamicVisibility</CommandFlag><CommandFlag>DefaultInvisible</CommandFlag>
+        <Strings><ButtonText>Format all files in this folder</ButtonText><CanonicalName>SQLFormatter.FormatExplorerFolder</CanonicalName><LocCanonicalName>SQLFormatter.FormatExplorerFolder</LocCanonicalName></Strings>
+      </Button>
+      <Button guid="guidCommandSet" id="cmdFormatExplorerProject" priority="0x0100" type="Button">
+        <Parent guid="guidCommandSet" id="grpExplorerProject" />
+        <CommandFlag>TextChanges</CommandFlag><CommandFlag>DynamicVisibility</CommandFlag><CommandFlag>DefaultInvisible</CommandFlag>
+        <Strings><ButtonText>Format all files in this project</ButtonText><CanonicalName>SQLFormatter.FormatExplorerProject</CanonicalName><LocCanonicalName>SQLFormatter.FormatExplorerProject</LocCanonicalName></Strings>
+      </Button>
       <Button guid="guidCommandSet" id="cmdFormatDocument" priority="0x0100" type="Button">
         <Parent guid="guidCommandSet" id="grpSqlFormatter" />
         <CommandFlag>TextChanges</CommandFlag><CommandFlag>DynamicVisibility</CommandFlag><CommandFlag>DefaultInvisible</CommandFlag>
@@ -107,6 +126,7 @@
     </Buttons>
   </Commands>
   <CommandPlacements>
+    <CommandPlacement guid="guidCommandSet" id="cmdFormatExplorerFolder" priority="0x0100"><Parent guid="guidCommandSet" id="grpExplorerSolutionFolder" /></CommandPlacement>
     <CommandPlacement guid="guidCommandSet" id="cmdFormatDocument" priority="0x0100"><Parent guid="guidCommandSet" id="grpContext" /></CommandPlacement>
     <CommandPlacement guid="guidCommandSet" id="cmdAnalyzeDocument" priority="0x0110"><Parent guid="guidCommandSet" id="grpContext" /></CommandPlacement>
     <CommandPlacement guid="guidCommandSet" id="cmdInsertSnippet" priority="0x0120"><Parent guid="guidCommandSet" id="grpContext" /></CommandPlacement>
@@ -122,6 +142,8 @@
     <GuidSymbol name="guidCommandSet" value="{164528C8-0EC5-4EEC-8380-7C17745D9701}">
       <IDSymbol name="menuSqlFormatter" value="0x1000" /><IDSymbol name="grpSqlFormatter" value="0x1020" /><IDSymbol name="grpContext" value="0x1040" />
       <IDSymbol name="cmdFormatProtectedRegion" value="0x0201" />
+      <IDSymbol name="grpExplorerFile" value="0x1050" /><IDSymbol name="grpExplorerFolder" value="0x1051" /><IDSymbol name="grpExplorerProject" value="0x1052" /><IDSymbol name="grpExplorerSolutionFolder" value="0x1053" />
+      <IDSymbol name="cmdFormatExplorerFile" value="0x02A0" /><IDSymbol name="cmdFormatExplorerFolder" value="0x02A1" /><IDSymbol name="cmdFormatExplorerProject" value="0x02A2" />
       <IDSymbol name="cmdFormatDocument" value="0x0200" /><IDSymbol name="cmdAnalyzeDocument" value="0x0210" /><IDSymbol name="cmdClearAnalysisMarkers" value="0x0211" /><IDSymbol name="cmdInsertSnippet" value="0x0220" /><IDSymbol name="cmdRenameSymbol" value="0x0230" /><IDSymbol name="cmdShowOutline" value="0x0240" /><IDSymbol name="cmdGoToDeclaration" value="0x0241" /><IDSymbol name="cmdConvertInsertToUpdate" value="0x0250" /><IDSymbol name="cmdConvertValuesToUnion" value="0x0251" /><IDSymbol name="cmdConvertExecReturnCode" value="0x0252" /><IDSymbol name="cmdGenerateCrud" value="0x0260" /><IDSymbol name="cmdRestoreFromHistory" value="0x0270" /><IDSymbol name="cmdCheckDangerousCommands" value="0x0280" /><IDSymbol name="cmdPasteResultsAsIn" value="0x0290" /><IDSymbol name="cmdGenerateResultsInsert" value="0x0291" /><IDSymbol name="cmdClipboardStatistics" value="0x0292" /><IDSymbol name="cmdSettings" value="0x0400" />
     </GuidSymbol>
   </Symbols>

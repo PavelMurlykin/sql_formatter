@@ -1,6 +1,6 @@
 # Installing T-SQL Formatter
 
-Version 1.0.0, settings interface rebuild on 2026-12-20. Choose the package for your IDE:
+Version 1.0.0, Solution Explorer formatting rebuild on 2026-12-21. Choose the package for your IDE:
 
 | IDE | File | Extension version |
 | --- | --- | --- |
@@ -53,6 +53,8 @@ Close SSMS 22. Run the VSIX Installer supplied with your SSMS 22 installation, p
 Select the SSMS 22 instance in the installer, then restart it. Find the **SQL Formatter** menu; formatting and analysis are also available in the SQL editor context menu.
 
 ## New features and post-upgrade checks
+
+In Solution Explorer, right-click a single SQL file, folder or project. Select **Format this file**, **Format all files in this folder** or **Format all files in this project**. Folder and project commands format SQL recursively. Closed files are saved with their original Unicode encoding; open documents are edited with Undo support and require saving. The completion report lists successes and errors. See the [user manual](../docs/user-manual.en.md#vs-and-ssms-formatting-from-solution-explorer) for details.
 
 The packages include completed stages 1–11: TSQL001–TSQL005 analysis, snippets,
 rename, outline/navigation, SQL transformations, CRUD from CREATE TABLE and local

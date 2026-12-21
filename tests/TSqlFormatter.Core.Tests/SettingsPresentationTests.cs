@@ -20,7 +20,7 @@ public sealed class SettingsPresentationTests
         Assert.Equal("SQL Formatter", menu.Element(ns + "Strings")!.Element(ns + "ButtonText")!.Value);
         Assert.Contains(document.Descendants(ns + "Group"), g => (string?)g.Element(ns + "Parent")!.Attribute("id") == "IDM_VS_CTXT_CODEWIN");
         var buttons = document.Descendants(ns + "Button").ToArray();
-        Assert.Equal(18, buttons.Length);
+        Assert.Equal(21, buttons.Length);
         Assert.Contains(buttons, b => (string?)b.Attribute("id") == "cmdCheckDangerousCommands");
         Assert.Contains(buttons, b => (string?)b.Attribute("id") == "cmdSettings");
         Assert.Contains(buttons, b => (string?)b.Attribute("id") == "cmdFormatDocument");
@@ -38,7 +38,7 @@ public sealed class SettingsPresentationTests
         Assert.Contains(buttons, b => (string?)b.Attribute("id") == "cmdGenerateCrud");
         Assert.Contains(buttons, b => (string?)b.Attribute("id") == "cmdRestoreFromHistory");
         var placements = document.Descendants(ns + "CommandPlacement").ToArray();
-        Assert.Equal(9, placements.Length);
+        Assert.Equal(10, placements.Length);
         foreach (string name in new[] { "cmdPasteResultsAsIn", "cmdGenerateResultsInsert", "cmdClipboardStatistics" })
         {
             Assert.Contains(buttons, b => (string?)b.Attribute("id") == name);
@@ -57,6 +57,22 @@ public sealed class SettingsPresentationTests
             && (string?)p.Element(ns + "Parent")!.Attribute("id") == "grpContext");
         Assert.Contains(placements, p => (string?)p.Attribute("id") == "cmdGoToDeclaration"
             && (string?)p.Element(ns + "Parent")!.Attribute("id") == "grpContext");
+        foreach (var (id, groupId, parentId, label) in new[] {
+            ("cmdFormatExplorerFile", "grpExplorerFile", "IDM_VS_CTXT_ITEMNODE", "Format this file"),
+            ("cmdFormatExplorerFolder", "grpExplorerFolder", "IDM_VS_CTXT_FOLDERNODE", "Format all files in this folder"),
+            ("cmdFormatExplorerProject", "grpExplorerProject", "IDM_VS_CTXT_PROJNODE", "Format all files in this project") })
+        {
+            var group = Assert.Single(document.Descendants(ns + "Group"), g => (string?)g.Attribute("id") == groupId);
+            Assert.Equal(parentId, (string?)group.Element(ns + "Parent")!.Attribute("id"));
+            var button = Assert.Single(buttons, b => (string?)b.Element(ns + "Parent")!.Attribute("id") == groupId);
+            Assert.Equal(id, (string?)button.Attribute("id"));
+            Assert.Equal(label, button.Element(ns + "Strings")!.Element(ns + "ButtonText")!.Value);
+            Assert.Contains(button.Elements(ns + "CommandFlag"), flag => flag.Value == "DynamicVisibility");
+        }
+        Assert.Contains(document.Descendants(ns + "Group"), g => (string?)g.Attribute("id") == "grpExplorerSolutionFolder" &&
+            (string?)g.Element(ns + "Parent")!.Attribute("id") == "IDM_VS_CTXT_SOLNFOLDER");
+        Assert.Contains(placements, p => (string?)p.Attribute("id") == "cmdFormatExplorerFolder" &&
+            (string?)p.Element(ns + "Parent")!.Attribute("id") == "grpExplorerSolutionFolder");
     }
 
     [Theory]

@@ -3,6 +3,11 @@
 The current local release is 1.0.0. The entries below describe locally built
 packages and earlier previews.
 
+## Solution Explorer formatting — 2026-12-21
+
+- Added separate context menu groups for formatting a selected SQL file or all SQL files recursively within a folder or project.
+- Resolved configuration for each target, preserved closed-file encoding and applied open-document edits with Undo support.
+
 ## Settings layout, analysis and environments — 2026-12-20
 
 - Unified the settings buttons and corrected the scrollable layouts and long option labels at normal and minimum window sizes.

@@ -26,7 +26,7 @@ namespace TSqlFormatter.Ssms;
 [PackageRegistration(UseManagedResourcesOnly = true, AllowsBackgroundLoading = true)]
 [ProvideAutoLoad(UIContextGuids80.NoSolution, PackageAutoLoadFlags.BackgroundLoad)]
 [ProvideAutoLoad(UIContextGuids80.SolutionExists, PackageAutoLoadFlags.BackgroundLoad)]
-[ProvideMenuResource("Menus.ctmenu", 5)]
+[ProvideMenuResource("Menus.ctmenu", 6)]
 [ProvideOptionPage(typeof(SsmsOptionsPage), "T-SQL Formatter (SSMS)", "General", 0, 0, true)]
 [ProvideOptionPage(typeof(FullSettingsOptionsPage), "T-SQL Formatter (SSMS)", "All settings", 0, 0, true)]
 [Guid(PackageGuid)]
@@ -79,6 +79,9 @@ public sealed class SsmsPackage : AsyncPackage
                 format.Visible = format.Enabled = ActiveQueryEditor.TryRead(textManager, out _, monitorSelection);
             };
             commands.AddCommand(format);
+            _ = new ExplorerFormattingCommand(commands, CommandSet, dte, runningDocumentTable, editorAdapters, undoRegistry,
+                JoinableTaskFactory, DisposalToken, () => fullSettings.ResolveOptions(((SsmsOptionsPage)GetDialogPage(typeof(SsmsOptionsPage))).CreateOptions()),
+                ShowMessage, message => ActivityLog.LogInformation("T-SQL Formatter SSMS", message));
             var protectedRegion = new OleMenuCommand(ExecuteFormatProtectedRegion, new CommandID(CommandSet, 0x0201));
             protectedRegion.BeforeQueryStatus += (_, _) =>
             {
