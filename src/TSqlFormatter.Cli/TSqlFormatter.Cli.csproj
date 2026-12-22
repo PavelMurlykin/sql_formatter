@@ -6,7 +6,6 @@
     <PackAsTool>true</PackAsTool>
     <ToolCommandName>tsqlformat</ToolCommandName>
     <PackageId>TSqlFormatter.Tool</PackageId>
-    <Version>1.0.0</Version>
     <Authors>TSqlFormatter</Authors>
     <Description>Offline T-SQL formatter command-line tool.</Description>
     <PackageReadmeFile>README.md</PackageReadmeFile>

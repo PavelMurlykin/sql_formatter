@@ -1,13 +1,13 @@
 # Installing T-SQL Formatter
 
-Version 1.0.0, Solution Explorer formatting rebuild on 2026-12-21. Choose the package for your IDE:
+Version 1.0.1, formatting-only IDE interface. Choose the package for your IDE:
 
 | IDE | File | Extension version |
 | --- | --- | --- |
-| Visual Studio 2022 17.14.x, x64 | `TSqlFormatter.VS2022.vsix` | 1.0.0 |
-| Visual Studio 2026 18.x, x64 | `TSqlFormatter.VS2026.vsix` | 1.0.0 |
-| SSMS 20.x, x86 | `TSqlFormatter.SSMS20.vsix` + `Install-SSMS20.ps1` | 1.0.0 |
-| SSMS 22.x, x64 | `TSqlFormatter.SSMS22.vsix` | 1.0.0 |
+| Visual Studio 2022 17.14.x, x64 | `TSqlFormatter.VS2022.vsix` | 1.0.1 |
+| Visual Studio 2026 18.x, x64 | `TSqlFormatter.VS2026.vsix` | 1.0.1 |
+| SSMS 20.x, x86 | `TSqlFormatter.SSMS20.vsix` + `Install-SSMS20.ps1` | 1.0.1 |
+| SSMS 22.x, x64 | `TSqlFormatter.SSMS22.vsix` | 1.0.1 |
 
 The ready-made extensions do not require the .NET 10 SDK. They target .NET Framework 4.7.2 and bundle the formatting dependencies. Update a VS 2022 version earlier than 17.14 to the 17.14 branch.
 
@@ -16,8 +16,8 @@ The ready-made extensions do not require the .NET 10 SDK. They target .NET Frame
 From the repository root, install the local build and check a file without writing it.
 
 ```powershell
-dotnet tool install TSqlFormatter.Tool --tool-path artifacts/tool-1.0.0 --source release --version 1.0.0
-.\artifacts\tool-1.0.0\tsqlformat.exe .\query.sql --check
+dotnet tool install TSqlFormatter.Tool --tool-path artifacts/tool-1.0.1 --source release --version 1.0.1
+.\artifacts\tool-1.0.1\tsqlformat.exe .\query.sql --check
 ```
 
 ## Visual Studio 2022 and 2026
@@ -50,118 +50,15 @@ Close SSMS 22. Run the VSIX Installer supplied with your SSMS 22 installation, p
 & "C:\Program Files\Microsoft SQL Server Management Studio 22\Release\Common7\IDE\VSIXInstaller.exe" (Join-Path $PWD 'TSqlFormatter.SSMS22.vsix')
 ```
 
-Select the SSMS 22 instance in the installer, then restart it. Find the **SQL Formatter** menu; formatting and analysis are also available in the SQL editor context menu.
+Select the SSMS 22 instance in the installer, then restart it. Find the **SQL Formatter** menu; Format Document is also available in the SQL editor context menu.
 
 ## New features and post-upgrade checks
 
 In Solution Explorer, right-click a single SQL file, folder or project. Select **Format this file**, **Format all files in this folder** or **Format all files in this project**. Folder and project commands format SQL recursively. Closed files are saved with their original Unicode encoding; open documents are edited with Undo support and require saving. The completion report lists successes and errors. See the [user manual](../docs/user-manual.en.md#vs-and-ssms-formatting-from-solution-explorer) for details.
 
-The packages include completed stages 1–11: TSQL001–TSQL005 analysis, snippets,
-rename, outline/navigation, SQL transformations, CRUD from CREATE TABLE and local
-history, DEV/TEST/INT/PREPROD/PROD environments and dangerous-command checks.
-Stage 11 adds clipboard TSV to IN, INSERT and numeric-cell statistics.
-Analysis settings are under **Settings… → Analysis**. History and environment settings are on **General**.
+In the extension menu, use **Format Document** and **Settings…**. The SQL editor context menu contains **Format Document**. The settings window has two tabs, **General** (profile settings) and **Formatting**. Open a test SQL file, format it, and verify that Undo restores the original text.
 
-- Enable/disable analysis and individual rules, and choose their severities.
-  Run **Analyze Document** explicitly. Supplied `analysis` fields in the nearest
-  `.tsqlformatter.json` override per-user IDE defaults.
-- History captures save and normal close, including untitled SQL and discarded
-  edits. Defaults: enabled, 100 snapshots, 1000000 characters, no age limit.
-  Limits: 1–10000 snapshots, 1–16777216 characters and 0–36500 days (0 means no age limit).
-- Use **Save** (fixed below the scrollable General and Analysis settings) or **Save and close**. Closing without saving discards the settings
-  draft. Formatting profiles do not change these settings. History is independent
-  of format-on-save; disabling collection keeps existing files under
-  `%USERPROFILE%\.tsqlformatter\history`.
-- In the environments grid, add DEV/TEST/INT/PREPROD/PROD, substrings of available server/
-  database names or the explicit document path/moniker. Click the color cell to select a color from the palette.
-  Filled fields use AND and case-insensitive matching; at least one is required.
-  Overlaps resolve as PROD > PREPROD > INT > TEST > DEV; the first row wins within the same kind.
-  Without a match the label is UNKNOWN; paths are never substituted for servers.
-- **Check Dangerous Commands** in the menu and editor context menu checks the
-  whole document for DROP (TSQL006), TRUNCATE TABLE (TSQL007), UPDATE/DELETE without
-  WHERE (TSQL004/TSQL005), independently of disabled normal analysis. The dialog
-  shows a colored label, a separate PROD warning and navigation to a selected row.
-  Parse errors mean an incomplete check. Tabs are not recolored and execution is
-  not intercepted; dynamic SQL and WHERE truth are not evaluated. USE, three-part
-  names and procedure calls do not change the captured context label.
-
-Use a separate `.sql` file in a directory without project configuration. Analyze
-`SELECT * FROM dbo.ReleaseSmoke;` and expect TSQL001. Save a unique comment, add
-more text, then close without saving. Find both states with **Restore Closed Script**;
-also check closing a new untitled SQL document. Restore opens text in a new document.
-No SQL execution is needed. Server/database fields are optional; live connected
-context capture was not tested. See the [validation report](VALIDATION.md)
-for results by IDE.
-
-To check stage 10, create a separate `stage10-prod.sql` with the following text;
-**do not execute it**:
-
-```sql
-DROP TABLE dbo.Stage10Smoke;
-TRUNCATE TABLE dbo.Stage10Smoke;
-UPDATE dbo.Stage10Smoke SET A = 1;
-DELETE FROM dbo.Stage10Smoke;
-```
-
-Add a temporary PROD rule with **Path / moniker contains** `stage10-prod.sql`
-and color `#B71C1C`, then save settings. Invoke the check: expect PROD, its separate
-warning and four findings on lines 1–4. Select DROP and **Go to**: the cursor should
-move to line 1 and the source text should stay unchanged. Remove the temporary
-rule and save afterwards. Normal CLI `--analyze` retains TSQL001–TSQL005; the new
-command is available in the IDE.
-
-### Stage 11: IN, INSERT and clipboard statistics
-
-Copy cells as TSV (tabs between columns, newlines between records). Return to the
-SQL editor. Commands are under **SQL Formatter** and in the editor context menu;
-in Visual Studio open **Extensions** first. All rows are data by default;
-headers must be enabled explicitly in each command's dialog.
-
-- **Paste as IN (…)**: copy one column with rows `1`, `2`, `NULL`. In separate
-  test SQL, place the caret after `SELECT 1 WHERE 1` and a space, then invoke the command.
-  Expect `IN (1, 2, NULL)` in the preview. **Apply**, then one Undo should restore
-  the original text. **Cancel** makes no SQL edit.
-- **Generate INSERT**: copy the TSV below, enable **First row contains headers**
-  and enter `dbo.Stage11_TestOnly`. Column names and `O'Brien` must be preserved
-  with escaping, and NULL must remain SQL NULL. Without headers, INSERT omits
-  the column list. Output replaces the selection or inserts at the caret, with one Undo.
-
-```text
-Id	Name
-1	O'Brien
-2	NULL
-```
-
-- **Selection Statistics (Clipboard)**: copy the TSV below, leave headers off
-  and invoke the command. Expect 4 cells, 2 numeric, sum 3.5 and average 1.75.
-  The source is the clipboard, not selected SQL; an open SQL document is not required.
-
-```text
-1	2.5
-NULL	text
-```
-
-**Do not execute** this synthetic SQL; no table is needed for these checks.
-Commands open no connection and leave the clipboard unchanged. Output uses
-the active profile with project settings. The preview shows its first line and
-accessible action buttons at minimum window size too. Changed text, document
-or caret/selection rejects insertion.
-
-Auto mode infers each column; mixed data and leading zeros stay text. Empty
-cells become `N''`, unquoted NULL becomes SQL NULL, and `"NULL"` stays a string;
-ISO dates use CONVERT. **All values as text, including NULL** disables inference.
-Table names have 1–3 parts and support [brackets]. INSERT splits at 1000 rows.
-Review target types, IDENTITY and constraints before using the SQL: schema
-metadata is not read.
-
-TSV limits: 1 Mi characters, 10000 rows including headers, 256 columns, 100000 cells.
-Quoted tabs/newlines are supported; unequal rows, NUL and invalid quotes are
-rejected. Statistics skips text, sums decimal values exactly and rounds the
-average; unrepresentable values/sums are rejected. No COM ResultsGrid, HTML/CSV
-or new CLI commands are used. Full typing rules and limits are in the
-[manual](../docs/user-manual.en.md#vs-and-ssms-query-results-through-the-clipboard).
-Package tests and installed IDE scenarios are listed separately in
-[release validation](VALIDATION.md).
+The implementation and stored settings of the other editor tools are retained; their commands and controls are hidden in version 1.0.1. Local history continues according to its stored preference.
 
 ## Profiles
 
@@ -179,8 +76,7 @@ normalization rules such as final `GO` for complete files and removal of support
 redundant parentheses. **Single-line functions** contains independent options
 for `CONCAT` and window functions. Optional comment rules control whitespace,
 groups, dividers and decoration. Nested REPLACE can be fitted to the configured
-line width. Select both directive lines of a supported protected RETURN and use
-**Format Selected Protected Region** for a before/after comparison. The
+line width. Ordinary formatting preserves protected regions. The
 [manual](../docs/user-manual.en.md) explains the individual rules and limits.
 
 When importing settings created with a newer version, update the extension or
@@ -191,4 +87,4 @@ with a BOM, check for `charset = utf-8-bom` and `end_of_line = crlf` in the
 
 The nearest `.tsqlformatter.json` overrides the selected IDE profile. For project settings, export your settings as native JSON under that name beside your SQL files, backing up existing configuration first.
 
-[Validation results](VALIDATION.md), [English manual](../docs/user-manual.en.md), [русская инструкция установки](README.ru.md). `release-manifest.json` records package and configuration SHA-256 values. The CLI package `TSqlFormatter.Tool.1.0.0.nupkg` requires the .NET 10 Runtime.
+[Validation results](VALIDATION.md), [English manual](../docs/user-manual.en.md), [русская инструкция установки](README.ru.md). `release-manifest.json` records package and configuration SHA-256 values. The CLI package `TSqlFormatter.Tool.1.0.1.nupkg` requires the .NET 10 Runtime.

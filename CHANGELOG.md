@@ -1,7 +1,13 @@
 ﻿# Changelog
 
-The current local release is 1.0.0. The entries below describe locally built
+The current local release is 1.0.1. The entries below describe locally built
 packages and earlier previews.
+
+## Formatting interface — 1.0.1, 2026-12-21
+
+- The IDE extension menu contains Format Document and Settings; the editor context menu contains Format Document.
+- Settings contains General profile settings and Formatting. Solution Explorer formatting remains available.
+- Other editor command definitions, implementations and settings are retained internally. Saving a formatting profile preserves hidden editor settings.
 
 ## Solution Explorer formatting — 2026-12-21
 

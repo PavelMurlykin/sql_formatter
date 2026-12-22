@@ -47,10 +47,15 @@ internal static class Program
         var code = controls.OfType<RichTextBox>().Single(c => !c.ReadOnly); var result = controls.OfType<RichTextBox>().Single(c => c.ReadOnly);
         Button FormatButton() => Descendants(editor).OfType<Button>().Single(c => c.Text == (english ? "Format example" : "Форматировать пример"));
         Require(tabs.TabPages.Cast<TabPage>().Select(tab => tab.Text).SequenceEqual(english
-            ? new[] { "General", "Formatting", "Analysis" } : new[] { "Общие", "Форматирование", "Анализ" }), "Settings tabs must be ordered and localized");
-        Require(!Descendants(tabs.TabPages[0]).Any(c => c.AccessibleName == "analysis.enabled") &&
-            Descendants(tabs.TabPages[2]).Any(c => c.AccessibleName == "analysis.enabled"), "Analysis must have its own tab");
-        VerifyGeneralLayout(window, tabs.TabPages[0], english, dark);
+            ? new[] { "General", "Formatting" } : new[] { "Общие", "Форматирование" }), "Public settings must contain exactly two localized tabs");
+        Require(!editor.IncludesEditorFeatures && !controls.Any(c => c.AccessibleName is "EditorFeatures" or "EnvironmentRules" ||
+            c.AccessibleName?.StartsWith("analysis.", StringComparison.Ordinal) == true ||
+            c.AccessibleName?.StartsWith("history.", StringComparison.Ordinal) == true), "Retained editor features leaked into public settings");
+        Require(Descendants(tabs.TabPages[0]).OfType<TextBox>().Select(c => c.AccessibleName)
+            .OrderBy(n => n).SequenceEqual(new[] { "ActiveProfileName", "FormatShortcut" }), "General tab must contain only profile settings");
+        Require(Descendants(tabs.TabPages[0]).OfType<Button>().Count() == 3 &&
+            Descendants(tabs.TabPages[0]).OfType<ComboBox>().Single().AccessibleName == "GeneralActiveProfile", "General profile controls are missing or additional actions are visible");
+        VerifyGeneralLayout(window, tabs.TabPages[0], english, dark, false);
         if (english) Require(!controls.Any(c => c.Text.Any(ch => ch >= 'А' && ch <= 'я')), "Russian text leaked into English settings");
         Require(code.BackColor.GetBrightness() < 0.5f == dark, "SQL preview theme mismatch");
         tabs.SelectedIndex = 1;
@@ -167,6 +172,50 @@ internal static class Program
         var hotkey = controls.OfType<TextBox>().Single(c => c.AccessibleName == "FormatShortcut");
         typeof(Control).GetMethod("OnKeyDown", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.Invoke(hotkey, new object[] { new KeyEventArgs(Keys.Control | Keys.Alt | Keys.F) });
         Require(editor.Shortcut == "Ctrl+Alt+F", "Shortcut field did not capture the requested keys");
+        int saves = 0; string? savedJson = null;
+        editor.SaveRequested += () => { saves++; savedJson = editor.Model.Export(); };
+        Descendants(tabs.TabPages[0]).OfType<Button>().Single(c => c.Text == (english ? "Save" : "Сохранить")).PerformClick();
+        Require(saves == 1 && window.Visible, "Save must persist without closing");
+        Require(editor.Profiles.Contains("UI smoke") && editor.Profiles.DefaultProfileId == "user:UI smoke", "Save must update the active named profile");
+        Require(UserProfileStore.Deserialize(editor.Profiles.Serialize()).DefaultProfileId == "user:UI smoke", "Active profile not persisted");
+        var selector = controls.OfType<ComboBox>().Single(c => c.AccessibleName == "GeneralActiveProfile"); selector.SelectedIndex = 2;
+        var secondSelector = controls.OfType<ComboBox>().Single(c => c.AccessibleName == "FormattingActiveProfile");
+        Require(selector.SelectedIndex == secondSelector.SelectedIndex && editor.Profiles.DefaultProfileId == "builtin:Compact", "Active profile selectors are not synchronized");
+        selector.SelectedIndex = selector.Items.Count - 1; Require(editor.Profiles.DefaultProfileId == "user:UI smoke", "Named profile cannot be reselected");
+        Require((string)editor.Model.Get(concatId) == "always" && (bool)editor.Model.Get(windowId), "Named profile lost single-line preferences");
+        tabs.SelectedIndex = 1; search.Clear(); tree.SelectedNode = tree.Nodes[0].Nodes[0]; tree.TopNode = tree.Nodes[0];
+        code.Text = "select Id, Name from dbo.Items where Id=1;"; FormatButton().PerformClick(); await Task.Delay(800);
+        Capture(window, english, dark, "formatting");
+        tree.SelectedNode = tree.Nodes.Cast<TreeNode>().SelectMany(n => n.Nodes.Cast<TreeNode>()).Single(n => n.Name == "schema.routinesTriggers");
+        Require(((SettingsField[])tree.SelectedNode.Tag).All(f => Descendants(editor).Any(c => c.AccessibleName == f.Id)), "Every detail on a combined page must remain editable");
+        await Task.Delay(800); Require(result.Text.Contains("SELECT"), "Changing a combined page must refresh the retained custom example");
+        Capture(window, english, dark, "details");
+        tree.SelectedNode = tree.Nodes[0].Nodes[0];
+        window.Size = window.MinimumSize;
+        Require(search.Visible && code.Visible && tree.Visible, "Controls missing at minimum window size");
+        window.Size = new Size(1280, 860); tabs.SelectedIndex = 0; Capture(window, english, dark, "general");
+        tabs.SelectedIndex = 1; code.Text = "SELECT FROM;"; FormatButton().PerformClick(); await Task.Delay(800); Require(result.Text == "", "Invalid SQL produced formatted output");
+        search.Text = "indent.size"; indent = Descendants(editor).OfType<NumericUpDown>().Single(c => c.AccessibleName == "indent.size"); indent.Value = 3;
+        Require(saves == 1 && savedJson != editor.Model.Export(), "Unsaved changes must not update the saved baseline");
+        VerifyRetainedFeatures(window, english, dark);
+        VerifySafetyWindow(window, english, dark);
+        VerifyQueryResultsWindows(window, english, dark);
+        window.DialogResult = DialogResult.Cancel;
+    }
+    private static void VerifyRetainedFeatures(Form owner, bool english, bool dark)
+    {
+        using var editor = new FullSettingsControl(() => null, includeEditorFeatures: true);
+        editor.LoadDraft(FormattingOptions.Default, new UserProfileStore(), true);
+        var theme = dark ? new SettingsAppearance(Color.FromArgb(30, 30, 30), Color.FromArgb(220, 220, 220),
+            Color.FromArgb(45, 45, 48), Color.FromArgb(0, 122, 204)) : SettingsAppearance.Light;
+        using var window = new FormattingSettingsWindow(editor) { StartPosition = FormStartPosition.Manual, Location = new Point(-2500, -2000) };
+        theme.Apply(window); editor.ApplyAppearance(theme);
+        window.Show(owner); Application.DoEvents();
+        var controls = Descendants(editor).ToArray();
+        var tabs = controls.OfType<TabControl>().Single();
+        Require(editor.IncludesEditorFeatures && tabs.TabPages.Cast<TabPage>().Select(tab => tab.Text).SequenceEqual(english
+            ? new[] { "General", "Formatting", "Analysis" } : new[] { "Общие", "Форматирование", "Анализ" }), "Retained settings editor lost its tabs");
+        VerifyGeneralLayout(window, tabs.TabPages[0], english, dark, true);
         var analysisEnabled = controls.OfType<CheckBox>().Single(c => c.AccessibleName == "analysis.enabled");
         var ruleEnabled = controls.OfType<CheckBox>().Single(c => c.AccessibleName == "analysis.TSQL001.enabled");
         var ruleSeverity = controls.OfType<ComboBox>().Single(c => c.AccessibleName == "analysis.TSQL004.severity");
@@ -206,16 +255,14 @@ internal static class Program
         tabs.SelectedIndex = 2;
         Application.DoEvents();
         Require(FullyVisible(analysisEnabled) && FullyVisible(ruleSeverity), "Analysis settings are clipped");
-        Capture(window, english, dark, "analysis");
+        Capture(window, english, dark, "retained-analysis");
         analysisEnabled.Checked = false; ruleEnabled.Checked = false; ruleSeverity.SelectedIndex = 2; historyAge.Value = 14;
         Require(analysisEnabled.Text == (english ? "Enable analysis on command" : "Включить анализ по команде"), "Analysis controls not localized");
-        int saves = 0; string? savedJson = null, savedFeatures = null;
-        editor.SaveRequested += () => { saves++; savedJson = editor.Model.Export(); savedFeatures = editor.Features.Serialize(); };
+        int saves = 0; string? savedFeatures = null;
+        editor.SaveRequested += () => { saves++; savedFeatures = editor.Features.Serialize(); };
         Descendants(tabs.TabPages[2]).OfType<Button>().Single(c => c.Text == (english ? "Save" : "Сохранить")).PerformClick();
         tabs.SelectedIndex = 0;
         Require(saves == 1 && window.Visible, "Save must persist without closing");
-        Require(editor.Profiles.Contains("UI smoke") && editor.Profiles.DefaultProfileId == "user:UI smoke", "Save must update the active named profile");
-        Require(UserProfileStore.Deserialize(editor.Profiles.Serialize()).DefaultProfileId == "user:UI smoke", "Active profile not persisted");
         var restoredFeatures = EditorFeaturesSettings.Deserialize(savedFeatures);
         Require(!restoredFeatures.Analysis.Enabled && restoredFeatures.Analysis.DisabledRules.Contains("TSQL001") &&
             restoredFeatures.Analysis.SeverityOverrides["TSQL004"] == TSqlFormatter.Core.Analysis.AnalysisSeverity.Warning &&
@@ -237,35 +284,14 @@ internal static class Program
         controls.OfType<Button>().Single(c => c.AccessibleName == "RemoveEnvironmentRule").PerformClick();
         Require(environmentRules.Rows.Count == 0 && editor.Features.Environments.Rules.Count == 0, "Remove environment rule failed");
         editor.Features = restoredFeatures;
-        var selector = controls.OfType<ComboBox>().Single(c => c.AccessibleName == "GeneralActiveProfile"); selector.SelectedIndex = 2;
-        var secondSelector = controls.OfType<ComboBox>().Single(c => c.AccessibleName == "FormattingActiveProfile");
-        Require(selector.SelectedIndex == secondSelector.SelectedIndex && editor.Profiles.DefaultProfileId == "builtin:Compact", "Active profile selectors are not synchronized");
-        selector.SelectedIndex = selector.Items.Count - 1; Require(editor.Profiles.DefaultProfileId == "user:UI smoke", "Named profile cannot be reselected");
-        Require((string)editor.Model.Get(concatId) == "always" && (bool)editor.Model.Get(windowId), "Named profile lost single-line preferences");
-        tabs.SelectedIndex = 1; search.Clear(); tree.SelectedNode = tree.Nodes[0].Nodes[0]; tree.TopNode = tree.Nodes[0];
-        code.Text = "select Id, Name from dbo.Items where Id=1;"; FormatButton().PerformClick(); await Task.Delay(800);
-        Capture(window, english, dark, "formatting");
-        tree.SelectedNode = tree.Nodes.Cast<TreeNode>().SelectMany(n => n.Nodes.Cast<TreeNode>()).Single(n => n.Name == "schema.routinesTriggers");
-        Require(((SettingsField[])tree.SelectedNode.Tag).All(f => Descendants(editor).Any(c => c.AccessibleName == f.Id)), "Every detail on a combined page must remain editable");
-        await Task.Delay(800); Require(result.Text.Contains("SELECT"), "Changing a combined page must refresh the retained custom example");
-        Capture(window, english, dark, "details");
-        tree.SelectedNode = tree.Nodes[0].Nodes[0];
-        window.Size = window.MinimumSize;
-        Require(search.Visible && code.Visible && tree.Visible, "Controls missing at minimum window size");
-        window.Size = new Size(1280, 860); tabs.SelectedIndex = 0; Capture(window, english, dark, "general");
-        tabs.SelectedIndex = 1; code.Text = "SELECT FROM;"; FormatButton().PerformClick(); await Task.Delay(800); Require(result.Text == "", "Invalid SQL produced formatted output");
-        search.Text = "indent.size"; indent = Descendants(editor).OfType<NumericUpDown>().Single(c => c.AccessibleName == "indent.size"); indent.Value = 3;
-        Require(saves == 1 && savedJson != editor.Model.Export(), "Unsaved changes must not update the saved baseline");
-        VerifySafetyWindow(window, english, dark);
-        VerifyQueryResultsWindows(window, english, dark);
-        window.DialogResult = DialogResult.Cancel;
+        window.Close();
     }
-    private static void VerifyGeneralLayout(Form window, TabPage generalTab, bool english, bool dark)
+    private static void VerifyGeneralLayout(Form window, TabPage generalTab, bool english, bool dark, bool extended)
     {
         var scroll = Descendants(generalTab).OfType<Panel>().Single(c => c.AutoScroll);
         var save = Descendants(generalTab).OfType<Button>().Single(c => c.Text == (english ? "Save" : "Сохранить"));
-        var add = Descendants(generalTab).OfType<Button>().Single(c => c.AccessibleName == "AddEnvironmentRule");
-        var remove = Descendants(generalTab).OfType<Button>().Single(c => c.AccessibleName == "RemoveEnvironmentRule");
+        var add = Descendants(generalTab).OfType<Button>().SingleOrDefault(c => c.AccessibleName == "AddEnvironmentRule");
+        var remove = Descendants(generalTab).OfType<Button>().SingleOrDefault(c => c.AccessibleName == "RemoveEnvironmentRule");
         var dialogButtons = Descendants(window).OfType<Button>().Where(c => c.AccessibleName is "CloseSettings" or "SaveAndCloseSettings").ToArray();
         var buttons = Descendants(window).OfType<Button>().ToArray();
         Require(buttons.All(button => button is SettingsButton && button.Font.Equals(save.Font) && button.MinimumSize == save.MinimumSize &&
@@ -278,11 +304,12 @@ internal static class Program
             Require(FullyVisible(save), "General Save is clipped at the top of the scroll area");
             var savePosition = save.PointToScreen(Point.Empty);
             scroll.AutoScrollPosition = new Point(0, scroll.VerticalScroll.Maximum); Application.DoEvents();
-            Capture(window, english, dark, size == originalSize ? "general-bottom" : "general-bottom-minimum");
+            Capture(window, english, dark, (extended ? "retained-" : "") + (size == originalSize ? "general-bottom" : "general-bottom-minimum"));
             Require(FullyVisible(save) && save.PointToScreen(Point.Empty) == savePosition, "General Save moved or was clipped while scrolling");
             Require(scroll.RectangleToScreen(scroll.ClientRectangle).Bottom <= save.RectangleToScreen(save.ClientRectangle).Top,
                 "General scroll area overlaps its Save button");
-            Require(FullyVisible(add) && FullyVisible(remove), "Environment actions cannot be fully reached by scrolling");
+            if (extended) Require(add != null && remove != null && FullyVisible(add) && FullyVisible(remove), "Environment actions cannot be fully reached by scrolling");
+            else Require(add == null && remove == null && !scroll.VerticalScroll.Visible, "Unexpected additional settings in General");
             Require(dialogButtons.Length == 2 && dialogButtons.All(FullyVisible), "Settings dialog actions are clipped");
         }
         window.Size = originalSize; scroll.AutoScrollPosition = Point.Empty; Application.DoEvents();

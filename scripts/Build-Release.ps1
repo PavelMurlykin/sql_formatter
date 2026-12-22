@@ -30,8 +30,8 @@ try {
         @{ Host = 'SSMS22'; Assembly = 'TSqlFormatter.Ssms'; Id = 'TSqlFormatter.Ssms'; Target = 'Microsoft.VisualStudio.Ssms'; Range = '[22.0,23.0)'; Architecture = 'amd64' }
     )
     $deliverables = @()
-    [xml]$cliProject = Get-Content -LiteralPath 'src\TSqlFormatter.Cli\TSqlFormatter.Cli.csproj'
-    $version = [string]$cliProject.Project.PropertyGroup.Version
+    [xml]$buildProperties = Get-Content -LiteralPath 'Directory.Build.props'
+    $version = [string]$buildProperties.Project.PropertyGroup.Version
     foreach ($package in $packages) {
         $path = Join-Path $release ("TSqlFormatter." + $package.Host + '.vsix')
         Copy-Item -LiteralPath ("src\" + $package.Assembly + '\bin\Release\net472\' + $package.Assembly + '.vsix') -Destination $path

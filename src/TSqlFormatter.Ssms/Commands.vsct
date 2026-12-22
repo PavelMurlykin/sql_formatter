@@ -39,83 +39,83 @@
         <Strings><ButtonText>Format Document</ButtonText><CanonicalName>SQLFormatter.FormatDocument</CanonicalName><LocCanonicalName>SQLFormatter.FormatDocument</LocCanonicalName></Strings>
       </Button>
       <Button guid="guidCommandSet" id="cmdFormatProtectedRegion" priority="0x0105" type="Button">
-        <Parent guid="guidCommandSet" id="grpSqlFormatter" />
-        <CommandFlag>TextChanges</CommandFlag><CommandFlag>DynamicVisibility</CommandFlag><CommandFlag>DefaultInvisible</CommandFlag>
+        <CommandFlag>TextChanges</CommandFlag><CommandFlag>DynamicVisibility</CommandFlag><CommandFlag>DefaultInvisible</CommandFlag><CommandFlag>DefaultDisabled</CommandFlag>
+        <CommandFlag>NoButtonCustomize</CommandFlag><CommandFlag>NoKeyCustomize</CommandFlag>
         <Strings><ButtonText>Format Selected Protected Region</ButtonText><CanonicalName>SQLFormatter.FormatProtectedRegion</CanonicalName><LocCanonicalName>SQLFormatter.FormatProtectedRegion</LocCanonicalName></Strings>
       </Button>
       <Button guid="guidCommandSet" id="cmdAnalyzeDocument" priority="0x0110" type="Button">
-        <Parent guid="guidCommandSet" id="grpSqlFormatter" />
-        <CommandFlag>TextChanges</CommandFlag><CommandFlag>DynamicVisibility</CommandFlag><CommandFlag>DefaultInvisible</CommandFlag>
+        <CommandFlag>TextChanges</CommandFlag><CommandFlag>DynamicVisibility</CommandFlag><CommandFlag>DefaultInvisible</CommandFlag><CommandFlag>DefaultDisabled</CommandFlag>
+        <CommandFlag>NoButtonCustomize</CommandFlag><CommandFlag>NoKeyCustomize</CommandFlag>
         <Strings><ButtonText>Analyze Document</ButtonText><CanonicalName>SQLFormatter.AnalyzeDocument</CanonicalName><LocCanonicalName>SQLFormatter.AnalyzeDocument</LocCanonicalName></Strings>
       </Button>
       <Button guid="guidCommandSet" id="cmdClearAnalysisMarkers" priority="0x0120" type="Button">
-        <Parent guid="guidCommandSet" id="grpSqlFormatter" />
-        <CommandFlag>TextChanges</CommandFlag><CommandFlag>DynamicVisibility</CommandFlag><CommandFlag>DefaultInvisible</CommandFlag>
+        <CommandFlag>TextChanges</CommandFlag><CommandFlag>DynamicVisibility</CommandFlag><CommandFlag>DefaultInvisible</CommandFlag><CommandFlag>DefaultDisabled</CommandFlag>
+        <CommandFlag>NoButtonCustomize</CommandFlag><CommandFlag>NoKeyCustomize</CommandFlag>
         <Strings><ButtonText>Clear Analysis Markers</ButtonText><CanonicalName>SQLFormatter.ClearAnalysisMarkers</CanonicalName><LocCanonicalName>SQLFormatter.ClearAnalysisMarkers</LocCanonicalName></Strings>
       </Button>
       <Button guid="guidCommandSet" id="cmdInsertSnippet" priority="0x0130" type="Button">
-        <Parent guid="guidCommandSet" id="grpSqlFormatter" />
-        <CommandFlag>TextChanges</CommandFlag><CommandFlag>DynamicVisibility</CommandFlag><CommandFlag>DefaultInvisible</CommandFlag>
+        <CommandFlag>TextChanges</CommandFlag><CommandFlag>DynamicVisibility</CommandFlag><CommandFlag>DefaultInvisible</CommandFlag><CommandFlag>DefaultDisabled</CommandFlag>
+        <CommandFlag>NoButtonCustomize</CommandFlag><CommandFlag>NoKeyCustomize</CommandFlag>
         <Strings><ButtonText>Insert Snippet</ButtonText><CanonicalName>SQLFormatter.InsertSnippet</CanonicalName><LocCanonicalName>SQLFormatter.InsertSnippet</LocCanonicalName></Strings>
       </Button>
       <Button guid="guidCommandSet" id="cmdRenameSymbol" priority="0x0140" type="Button">
-        <Parent guid="guidCommandSet" id="grpSqlFormatter" />
-        <CommandFlag>TextChanges</CommandFlag><CommandFlag>DynamicVisibility</CommandFlag><CommandFlag>DefaultInvisible</CommandFlag>
+        <CommandFlag>TextChanges</CommandFlag><CommandFlag>DynamicVisibility</CommandFlag><CommandFlag>DefaultInvisible</CommandFlag><CommandFlag>DefaultDisabled</CommandFlag>
+        <CommandFlag>NoButtonCustomize</CommandFlag><CommandFlag>NoKeyCustomize</CommandFlag>
         <Strings><ButtonText>Rename Symbol</ButtonText><CanonicalName>SQLFormatter.RenameSymbol</CanonicalName><LocCanonicalName>SQLFormatter.RenameSymbol</LocCanonicalName></Strings>
       </Button>
       <Button guid="guidCommandSet" id="cmdShowOutline" priority="0x0150" type="Button">
-        <Parent guid="guidCommandSet" id="grpSqlFormatter" />
-        <CommandFlag>TextChanges</CommandFlag><CommandFlag>DynamicVisibility</CommandFlag><CommandFlag>DefaultInvisible</CommandFlag>
+        <CommandFlag>TextChanges</CommandFlag><CommandFlag>DynamicVisibility</CommandFlag><CommandFlag>DefaultInvisible</CommandFlag><CommandFlag>DefaultDisabled</CommandFlag>
+        <CommandFlag>NoButtonCustomize</CommandFlag><CommandFlag>NoKeyCustomize</CommandFlag>
         <Strings><ButtonText>Script Outline</ButtonText><CanonicalName>SQLFormatter.ShowOutline</CanonicalName><LocCanonicalName>SQLFormatter.ShowOutline</LocCanonicalName></Strings>
       </Button>
       <Button guid="guidCommandSet" id="cmdGoToDeclaration" priority="0x0160" type="Button">
-        <Parent guid="guidCommandSet" id="grpSqlFormatter" />
-        <CommandFlag>TextChanges</CommandFlag><CommandFlag>DynamicVisibility</CommandFlag><CommandFlag>DefaultInvisible</CommandFlag>
+        <CommandFlag>TextChanges</CommandFlag><CommandFlag>DynamicVisibility</CommandFlag><CommandFlag>DefaultInvisible</CommandFlag><CommandFlag>DefaultDisabled</CommandFlag>
+        <CommandFlag>NoButtonCustomize</CommandFlag><CommandFlag>NoKeyCustomize</CommandFlag>
         <Strings><ButtonText>Go To Declaration</ButtonText><CanonicalName>SQLFormatter.GoToDeclaration</CanonicalName><LocCanonicalName>SQLFormatter.GoToDeclaration</LocCanonicalName></Strings>
       </Button>
       <Button guid="guidCommandSet" id="cmdConvertInsertToUpdate" priority="0x0170" type="Button">
-        <Parent guid="guidCommandSet" id="grpSqlFormatter" />
-        <CommandFlag>TextChanges</CommandFlag><CommandFlag>DynamicVisibility</CommandFlag><CommandFlag>DefaultInvisible</CommandFlag>
+        <CommandFlag>TextChanges</CommandFlag><CommandFlag>DynamicVisibility</CommandFlag><CommandFlag>DefaultInvisible</CommandFlag><CommandFlag>DefaultDisabled</CommandFlag>
+        <CommandFlag>NoButtonCustomize</CommandFlag><CommandFlag>NoKeyCustomize</CommandFlag>
         <Strings><ButtonText>Convert INSERT to UPDATE</ButtonText><CanonicalName>SQLFormatter.ConvertInsertToUpdate</CanonicalName><LocCanonicalName>SQLFormatter.ConvertInsertToUpdate</LocCanonicalName></Strings>
       </Button>
       <Button guid="guidCommandSet" id="cmdConvertValuesToUnion" priority="0x0171" type="Button">
-        <Parent guid="guidCommandSet" id="grpSqlFormatter" />
-        <CommandFlag>TextChanges</CommandFlag><CommandFlag>DynamicVisibility</CommandFlag><CommandFlag>DefaultInvisible</CommandFlag>
+        <CommandFlag>TextChanges</CommandFlag><CommandFlag>DynamicVisibility</CommandFlag><CommandFlag>DefaultInvisible</CommandFlag><CommandFlag>DefaultDisabled</CommandFlag>
+        <CommandFlag>NoButtonCustomize</CommandFlag><CommandFlag>NoKeyCustomize</CommandFlag>
         <Strings><ButtonText>Convert VALUES to UNION ALL</ButtonText><CanonicalName>SQLFormatter.ConvertValuesToUnion</CanonicalName><LocCanonicalName>SQLFormatter.ConvertValuesToUnion</LocCanonicalName></Strings>
       </Button>
       <Button guid="guidCommandSet" id="cmdConvertExecReturnCode" priority="0x0172" type="Button">
-        <Parent guid="guidCommandSet" id="grpSqlFormatter" />
-        <CommandFlag>TextChanges</CommandFlag><CommandFlag>DynamicVisibility</CommandFlag><CommandFlag>DefaultInvisible</CommandFlag>
+        <CommandFlag>TextChanges</CommandFlag><CommandFlag>DynamicVisibility</CommandFlag><CommandFlag>DefaultInvisible</CommandFlag><CommandFlag>DefaultDisabled</CommandFlag>
+        <CommandFlag>NoButtonCustomize</CommandFlag><CommandFlag>NoKeyCustomize</CommandFlag>
         <Strings><ButtonText>EXEC: Capture Return Code</ButtonText><CanonicalName>SQLFormatter.ConvertExecReturnCode</CanonicalName><LocCanonicalName>SQLFormatter.ConvertExecReturnCode</LocCanonicalName></Strings>
       </Button>
       <Button guid="guidCommandSet" id="cmdGenerateCrud" priority="0x0180" type="Button">
-        <Parent guid="guidCommandSet" id="grpSqlFormatter" />
-        <CommandFlag>TextChanges</CommandFlag><CommandFlag>DynamicVisibility</CommandFlag><CommandFlag>DefaultInvisible</CommandFlag>
+        <CommandFlag>TextChanges</CommandFlag><CommandFlag>DynamicVisibility</CommandFlag><CommandFlag>DefaultInvisible</CommandFlag><CommandFlag>DefaultDisabled</CommandFlag>
+        <CommandFlag>NoButtonCustomize</CommandFlag><CommandFlag>NoKeyCustomize</CommandFlag>
         <Strings><ButtonText>Generate CRUD from CREATE TABLE</ButtonText><CanonicalName>SQLFormatter.GenerateCrud</CanonicalName><LocCanonicalName>SQLFormatter.GenerateCrud</LocCanonicalName></Strings>
       </Button>
       <Button guid="guidCommandSet" id="cmdRestoreFromHistory" priority="0x0190" type="Button">
-        <Parent guid="guidCommandSet" id="grpSqlFormatter" />
-        <CommandFlag>TextChanges</CommandFlag>
+        <CommandFlag>TextChanges</CommandFlag><CommandFlag>DynamicVisibility</CommandFlag><CommandFlag>DefaultInvisible</CommandFlag><CommandFlag>DefaultDisabled</CommandFlag>
+        <CommandFlag>NoButtonCustomize</CommandFlag><CommandFlag>NoKeyCustomize</CommandFlag>
         <Strings><ButtonText>Restore Closed Script</ButtonText><CanonicalName>SQLFormatter.RestoreFromHistory</CanonicalName><LocCanonicalName>SQLFormatter.RestoreFromHistory</LocCanonicalName></Strings>
       </Button>
       <Button guid="guidCommandSet" id="cmdCheckDangerousCommands" priority="0x01A0" type="Button">
-        <Parent guid="guidCommandSet" id="grpSqlFormatter" />
-        <CommandFlag>TextChanges</CommandFlag><CommandFlag>DynamicVisibility</CommandFlag><CommandFlag>DefaultInvisible</CommandFlag>
+        <CommandFlag>TextChanges</CommandFlag><CommandFlag>DynamicVisibility</CommandFlag><CommandFlag>DefaultInvisible</CommandFlag><CommandFlag>DefaultDisabled</CommandFlag>
+        <CommandFlag>NoButtonCustomize</CommandFlag><CommandFlag>NoKeyCustomize</CommandFlag>
         <Strings><ButtonText>Check Dangerous Commands</ButtonText><CanonicalName>SQLFormatter.CheckDangerousCommands</CanonicalName><LocCanonicalName>SQLFormatter.CheckDangerousCommands</LocCanonicalName></Strings>
       </Button>
       <Button guid="guidCommandSet" id="cmdPasteResultsAsIn" priority="0x01B0" type="Button">
-        <Parent guid="guidCommandSet" id="grpSqlFormatter" />
-        <CommandFlag>TextChanges</CommandFlag><CommandFlag>DynamicVisibility</CommandFlag><CommandFlag>DefaultInvisible</CommandFlag>
+        <CommandFlag>TextChanges</CommandFlag><CommandFlag>DynamicVisibility</CommandFlag><CommandFlag>DefaultInvisible</CommandFlag><CommandFlag>DefaultDisabled</CommandFlag>
+        <CommandFlag>NoButtonCustomize</CommandFlag><CommandFlag>NoKeyCustomize</CommandFlag>
         <Strings><ButtonText>Paste as IN (…)</ButtonText><CanonicalName>SQLFormatter.PasteResultsAsIn</CanonicalName><LocCanonicalName>SQLFormatter.PasteResultsAsIn</LocCanonicalName></Strings>
       </Button>
       <Button guid="guidCommandSet" id="cmdGenerateResultsInsert" priority="0x01B1" type="Button">
-        <Parent guid="guidCommandSet" id="grpSqlFormatter" />
-        <CommandFlag>TextChanges</CommandFlag><CommandFlag>DynamicVisibility</CommandFlag><CommandFlag>DefaultInvisible</CommandFlag>
+        <CommandFlag>TextChanges</CommandFlag><CommandFlag>DynamicVisibility</CommandFlag><CommandFlag>DefaultInvisible</CommandFlag><CommandFlag>DefaultDisabled</CommandFlag>
+        <CommandFlag>NoButtonCustomize</CommandFlag><CommandFlag>NoKeyCustomize</CommandFlag>
         <Strings><ButtonText>Generate INSERT</ButtonText><CanonicalName>SQLFormatter.GenerateResultsInsert</CanonicalName><LocCanonicalName>SQLFormatter.GenerateResultsInsert</LocCanonicalName></Strings>
       </Button>
       <Button guid="guidCommandSet" id="cmdClipboardStatistics" priority="0x01B2" type="Button">
-        <Parent guid="guidCommandSet" id="grpSqlFormatter" />
-        <CommandFlag>TextChanges</CommandFlag>
+        <CommandFlag>TextChanges</CommandFlag><CommandFlag>DynamicVisibility</CommandFlag><CommandFlag>DefaultInvisible</CommandFlag><CommandFlag>DefaultDisabled</CommandFlag>
+        <CommandFlag>NoButtonCustomize</CommandFlag><CommandFlag>NoKeyCustomize</CommandFlag>
         <Strings><ButtonText>Selection Statistics (Clipboard)</ButtonText><CanonicalName>SQLFormatter.ClipboardStatistics</CanonicalName><LocCanonicalName>SQLFormatter.ClipboardStatistics</LocCanonicalName></Strings>
       </Button>
       <Button guid="guidCommandSet" id="cmdSettings" priority="0x0200" type="Button">
@@ -128,14 +128,6 @@
   <CommandPlacements>
     <CommandPlacement guid="guidCommandSet" id="cmdFormatExplorerFolder" priority="0x0100"><Parent guid="guidCommandSet" id="grpExplorerSolutionFolder" /></CommandPlacement>
     <CommandPlacement guid="guidCommandSet" id="cmdFormatDocument" priority="0x0100"><Parent guid="guidCommandSet" id="grpContext" /></CommandPlacement>
-    <CommandPlacement guid="guidCommandSet" id="cmdAnalyzeDocument" priority="0x0110"><Parent guid="guidCommandSet" id="grpContext" /></CommandPlacement>
-    <CommandPlacement guid="guidCommandSet" id="cmdInsertSnippet" priority="0x0120"><Parent guid="guidCommandSet" id="grpContext" /></CommandPlacement>
-    <CommandPlacement guid="guidCommandSet" id="cmdRenameSymbol" priority="0x0130"><Parent guid="guidCommandSet" id="grpContext" /></CommandPlacement>
-    <CommandPlacement guid="guidCommandSet" id="cmdGoToDeclaration" priority="0x0140"><Parent guid="guidCommandSet" id="grpContext" /></CommandPlacement>
-    <CommandPlacement guid="guidCommandSet" id="cmdCheckDangerousCommands" priority="0x0150"><Parent guid="guidCommandSet" id="grpContext" /></CommandPlacement>
-    <CommandPlacement guid="guidCommandSet" id="cmdPasteResultsAsIn" priority="0x01B0"><Parent guid="guidCommandSet" id="grpContext" /></CommandPlacement>
-    <CommandPlacement guid="guidCommandSet" id="cmdGenerateResultsInsert" priority="0x01B1"><Parent guid="guidCommandSet" id="grpContext" /></CommandPlacement>
-    <CommandPlacement guid="guidCommandSet" id="cmdClipboardStatistics" priority="0x01B2"><Parent guid="guidCommandSet" id="grpContext" /></CommandPlacement>
   </CommandPlacements>
   <Symbols>
     <GuidSymbol name="guidPackage" value="{908068E6-40D9-4543-AB9F-1B952930F1E3}" />

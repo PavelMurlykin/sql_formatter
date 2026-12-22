@@ -6,8 +6,7 @@ command-line tool for formatting and static analysis. All four IDE adapters and
 the CLI share the same ScriptDom-based engine. Formatting and analysis work
 locally without executing SQL or requiring a database connection.
 
-The current local release is **1.0.0**. The extension roadmap (stages 1–12) is
-complete.
+The current local release is **1.0.1**. The IDE interface exposes formatting and profile settings.
 
 [Русское руководство](docs/user-manual.ru.md) · [English manual](docs/user-manual.en.md) ·
 [Changelog](CHANGELOG.md)
@@ -23,7 +22,7 @@ and include the formatter dependencies.
 | Visual Studio 2026 | 18.x, x64 | [VS2026.vsix](release/TSqlFormatter.VS2026.vsix) |
 | SSMS 20 | 20.x, x86 | [SSMS20.vsix](release/TSqlFormatter.SSMS20.vsix) + [Install-SSMS20.ps1](release/Install-SSMS20.ps1) |
 | SSMS 22 | 22.x, x64 | [SSMS22.vsix](release/TSqlFormatter.SSMS22.vsix) |
-| CLI | .NET 10 Runtime | [TSqlFormatter.Tool.1.0.0.nupkg](release/TSqlFormatter.Tool.1.0.0.nupkg) |
+| CLI | .NET 10 Runtime | [TSqlFormatter.Tool.1.0.1.nupkg](release/TSqlFormatter.Tool.1.0.1.nupkg) |
 
 SSMS 20 uses the bundled PowerShell installer. SSMS 22 uses the VSIX Installer
 supplied with SSMS. Restart the IDE after installation. See the installation and
@@ -52,21 +51,17 @@ In Solution Explorer, right-click a SQL file, folder or project to format the se
 | --- | --- |
 | Formatting | SELECT, JOIN/APPLY, CTE, subqueries, CASE, window functions, set operators, INSERT/UPDATE/DELETE/MERGE/OUTPUT, declarations, control flow, routines, tables, triggers and EXEC in supported forms |
 | Editor settings | Named profiles, custom shortcut, grouped rules with search, editable syntax-highlighted SQL preview, Russian/English interface and IDE theme colors |
-| Static analysis | TSQL001–TSQL005 findings, configurable rules/severities, source markers and navigation |
-| Editor tools | Snippets, variable/alias rename, script outline, go to declaration, SQL transformations with preview, CRUD generation from CREATE TABLE |
-| Local history | Snapshots on save and close (including unsaved text), configurable retention and restore to a new document |
-| Environments | DEV/TEST/INT/PREPROD/PROD matching rules with a color palette and **Check Dangerous Commands** for DROP, TRUNCATE and UPDATE/DELETE without WHERE |
-| Query results | Clipboard TSV conversion to IN or INSERT with preview, explicit headers/text mode, and numeric-cell statistics |
+| Solution Explorer | Format one SQL file or recursively format SQL files in a folder or project |
+| CLI static analysis | TSQL001–TSQL005 findings with configurable rules and severities |
 
 See the user manuals for each command's supported input, options and limits.
 
 ### Settings
 
-The **General** tab contains the formatting shortcut, active profile,
-import/export, local history and environment rules.
+The **General** tab contains the formatting shortcut, active profile and import/export.
 **Formatting** contains four rule groups, twelve pages, a search box and
-side-by-side SQL preview. **Analysis** contains the static SQL analysis rules and severities.
-**Save** stays visible below the scrollable General and Analysis settings and
+side-by-side SQL preview.
+**Save** stays visible below the General settings and
 above the Formatting rules. It applies the draft while keeping
 the window open. **Save and close** also closes it. **Close** discards changes
 made since the last save.
@@ -87,8 +82,7 @@ build with support for that field when importing a complete profile.
 
 Optional rules control line width, indentation, casing, list layout, compact
 subqueries, syntax normalization, single-line functions, comment normalization
-and nested REPLACE. The **Format Selected Protected Region** command previews
-eligible protected RETURN regions.
+and nested REPLACE. Ordinary formatting preserves protected regions.
 
 For shared project settings, export a profile as `.tsqlformatter.json` beside
 your SQL files or in a parent project directory. Effective formatting options
@@ -107,7 +101,7 @@ Install the local .NET tool from the repository root using the .NET SDK.
 Running the tool requires the .NET 10 Runtime.
 
 ```powershell
-dotnet tool install TSqlFormatter.Tool --tool-path artifacts/tool-bin --source release --version 1.0.0
+dotnet tool install TSqlFormatter.Tool --tool-path artifacts/tool-bin --source release --version 1.0.1
 ./artifacts/tool-bin/tsqlformat.exe query.sql --check
 ```
 
@@ -167,8 +161,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Verify-SettingsUi.ps
 
 The suite covers Core, configuration, real CLI processes, valid and malformed
 SQL corpora, golden formatting cases and seeded property/fuzz checks. The
-standalone Windows settings smoke exercises all three tabs, profiles, preview,
-editor feature settings, and dialog layout in Russian/English and light/dark.
+standalone Windows settings smoke exercises both public tabs, profiles, preview,
+dialog layout and retained editor feature controls in an isolated test window in Russian/English and light/dark.
 The [GitHub Actions workflow](.github/workflows/ci.yml) runs Core/CLI and golden
 tests on Linux and Windows, CLI packaging smoke, and Windows VSIX/settings
 verification.

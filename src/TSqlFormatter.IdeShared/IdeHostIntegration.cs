@@ -8,6 +8,15 @@ namespace TSqlFormatter.IdeShared;
 
 internal static class IdeHostIntegration
 {
+    internal static void AddHiddenEditorCommand(OleMenuCommandService commands, OleMenuCommand command)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        // Keep the command handler registered and suppress any cached placement or binding from an older release.
+        command.Visible = command.Enabled = false;
+        command.BeforeQueryStatus += (_, _) => command.Visible = command.Enabled = false;
+        commands.AddCommand(command);
+    }
+
     internal static void SetLanguage(EnvDTE.DTE? dte)
     {
         ThreadHelper.ThrowIfNotOnUIThread();

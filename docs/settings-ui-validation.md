@@ -1,4 +1,18 @@
-# Current settings validation — 2026-12-20
+# Current settings validation — 1.0.1, 2026-12-21
+
+The public settings window has exactly two tabs, General and Formatting. General
+contains the formatting shortcut, active profile, profile name, import/export and
+Save. Formatting retains its twelve pages, search and SQL preview. The smoke
+checks that analysis, history and environment controls are absent from this window,
+that profile changes save and reload, and that all controls fit at normal and minimum sizes.
+
+The analysis, history and environment controls are exercised separately in an
+explicitly constructed internal test window. Its screenshots have the `retained-`
+prefix; the public captures are `*-general.png` and `*-formatting.png`.
+All four RU/EN × light/dark variants passed. Actual installed-host menus and
+settings-window rendering have not been retested for 1.0.1.
+
+## Settings layout validation — 2026-12-20
 
 General and Analysis have auto-sized content in separate scroll viewports.
 Save stays in a fixed footer on each tab. The window actions have a separate

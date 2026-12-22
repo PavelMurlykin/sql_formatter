@@ -24,6 +24,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Build-Release.ps1 -R
 `-OutputDirectory` accepts only root `release/`, including its absolute path.
 Rerunning refreshes the deliverables. `-SkipRestore` requires previously restored
 solution, release-smoke and settings-UI projects.
+The shared assembly and CLI version is set in `Directory.Build.props`; the four
+VSIX manifest versions must match it.
 
 The builder performs a Release solution build and tests, checks the manifests and
 required assets in each VSIX, tests local reference-profile import and formatting
@@ -39,11 +41,11 @@ separately in [release validation](../release/VALIDATION.md).
 
 | Host | Package | Adapter version |
 | --- | --- | --- |
-| VS 2022 17.14 x64 | TSqlFormatter.VS2022.vsix | 0.2.15 |
-| VS 2026 18.x x64 | TSqlFormatter.VS2026.vsix | 0.2.15 |
-| SSMS 20 x86 | TSqlFormatter.SSMS20.vsix + Install-SSMS20.ps1 | 0.6.14 |
-| SSMS 22 x64 | TSqlFormatter.SSMS22.vsix | 0.6.14 |
-| CLI, .NET 10 Runtime | TSqlFormatter.Tool.0.1.0-preview.8.nupkg | 0.1.0-preview.8 |
+| VS 2022 17.14 x64 | TSqlFormatter.VS2022.vsix | 1.0.1 |
+| VS 2026 18.x x64 | TSqlFormatter.VS2026.vsix | 1.0.1 |
+| SSMS 20 x86 | TSqlFormatter.SSMS20.vsix + Install-SSMS20.ps1 | 1.0.1 |
+| SSMS 22 x64 | TSqlFormatter.SSMS22.vsix | 1.0.1 |
+| CLI, .NET 10 Runtime | TSqlFormatter.Tool.1.0.1.nupkg | 1.0.1 |
 
 Local reference inputs are described in [configuration guidance](../examples/profiles/README.md).
 
@@ -57,19 +59,17 @@ the modern SDK. The shared formatter and settings are bundled in all packages.
 Install the additional local CLI without publishing:
 
 ```powershell
-dotnet tool install TSqlFormatter.Tool --tool-path artifacts/eval-tool --source release --version 0.1.0-preview.8
+dotnet tool install TSqlFormatter.Tool --tool-path artifacts/eval-tool --source release --version 1.0.1
 .\artifacts\eval-tool\tsqlformat.exe query.sql --check
 ```
 
-These are unsigned local preview packages. Existing historical IDE matrices
+These are unsigned local packages. Existing historical IDE matrices
 describe only their stated versions; they do not certify the new four packages
 or every minor host version. No stable public release is claimed.
 
-The current 2026-11-13 delivery contains completed stages 1–11. Payload validation
-includes stage 10 environment/safety probes and stage 11 TSV/IN/INSERT/statistics.
-Each package runs nine query-result/profile cases; all outputs match across hosts.
-Earlier installed-host feature checks are recorded separately; these exact
-rebuilt packages were not freshly installed in this pass. Stage 12's local
-consolidation and documentation are complete; no public/stable publication is implied.
+The 1.0.1 delivery exposes formatting and profile settings in the IDE. Payload
+validation also exercises the retained environment/safety and TSV/IN/INSERT/statistics
+features. Earlier installed-host feature checks and current package validation
+are recorded separately in [release validation](../release/VALIDATION.md).
 The SSMS20 installer now migrates managed backups outside the shell's package
 search paths. Replace old copies of the installer script when upgrading.
