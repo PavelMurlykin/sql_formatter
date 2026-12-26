@@ -5,11 +5,12 @@ namespace TSqlFormatter.Core.Tests;
 public sealed class SnippetStoreTests
 {
     [Fact]
-    public void BuiltIn_contains_five_unique_snippets_with_shortcuts()
+    public void BuiltIn_contains_six_unique_snippets_with_shortcuts()
     {
         var snippets = SnippetStore.BuiltIn;
 
-        Assert.Equal(5, snippets.Count);
+        Assert.Equal(6, snippets.Count);
+        Assert.Contains(snippets, snippet => snippet.Shortcut == "ssf" && snippet.Body == "SELECT * FROM ");
         Assert.All(snippets, snippet => Assert.False(string.IsNullOrWhiteSpace(snippet.Shortcut)));
         Assert.Equal(snippets.Count, snippets.Select(snippet => snippet.Key).Distinct(StringComparer.OrdinalIgnoreCase).Count());
         Assert.Contains(snippets, snippet => snippet.Shortcut == "proc" && snippet.Body.Contains("$ProcedureName$"));

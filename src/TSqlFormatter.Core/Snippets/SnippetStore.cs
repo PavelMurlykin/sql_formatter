@@ -11,6 +11,12 @@ public sealed class SnippetStore
     private const string BuiltInJson = @"
 [
   {
+    ""name"": ""SELECT all columns"",
+    ""shortcut"": ""ssf"",
+    ""description"": ""SELECT * FROM"",
+    ""body"": ""SELECT * FROM ""
+  },
+  {
     ""name"": ""Stored procedure"",
     ""shortcut"": ""proc"",
     ""description"": ""CREATE OR ALTER PROCEDURE with TRY/CATCH"",

@@ -105,7 +105,7 @@ The CLI uses the same section but does not read IDE settings: without configurat
 
 Template parameters are written as `$name$`: after insertion the first parameter is selected, and re-running the command jumps to the next parameter in a cycle while the text stays unchanged. Separate Tab navigation between parameters is not implemented yet.
 
-Built-in snippets: `proc` (stored procedure template with TRY/CATCH), `try`, `tran` (transaction with rollback and a conditional commit), `select` (query with JOIN) and `insert`. Put your own snippets as JSON files into `%USERPROFILE%\.tsqlformatter\snippets` (the directory is created on demand): each file is an object or an array of objects with `name`, `shortcut` (optional, no whitespace), `description` and `body` fields. A user snippet with the same shortcut or name replaces the built-in one; changes are picked up on the next command invocation without restarting the IDE; invalid files are skipped.
+Built-in snippets: `ssf` (`SELECT * FROM`), `proc` (stored procedure template with TRY/CATCH), `try`, `tran` (transaction with rollback and a conditional commit), `select` (query with JOIN) and `insert`. Put your own snippets as JSON files into `%USERPROFILE%\.tsqlformatter\snippets` (the directory is created on demand): each file is an object or an array of objects with `name`, `shortcut` (optional, no whitespace), `description` and `body` fields. A user snippet with the same shortcut or name replaces the built-in one; changes are picked up on the next command invocation without restarting the IDE; invalid files are skipped.
 
 ```json
 {
