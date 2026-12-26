@@ -5,26 +5,26 @@
     {
       "file": "TSqlFormatter.VS2022.vsix",
       "host": "VS2022",
-      "version": "1.0.1",
-      "sha256": "327cdcf6d3f6d4d9fea82118b40ea89d021970631739f50d1085192920616931"
+      "version": "1.0.2",
+      "sha256": "450779c80f2c06c63b80e6c25f5bb8b907b1a9472fc3fd166e3131efdd71ecb8"
     },
     {
       "file": "TSqlFormatter.VS2026.vsix",
       "host": "VS2026",
-      "version": "1.0.1",
-      "sha256": "6d9db161270f7fc993f726d8ca3280987489bca786cf5edd9250d9c585f53f36"
+      "version": "1.0.2",
+      "sha256": "acb13d09b0b8e9d81d270f3f9100cc573f12e557ac6b3d925a0d08fb2ee06bcc"
     },
     {
       "file": "TSqlFormatter.SSMS20.vsix",
       "host": "SSMS20",
-      "version": "1.0.1",
-      "sha256": "ef1395866f38744866ceb4b9ca93601d2cd845f2ea63d23c913907feb01e7fb5"
+      "version": "1.0.2",
+      "sha256": "17f46e8e44881227e779c2976eddb996b93e1ffa6fecf8dc802ce81c17b508cd"
     },
     {
       "file": "TSqlFormatter.SSMS22.vsix",
       "host": "SSMS22",
-      "version": "1.0.1",
-      "sha256": "0b133fdbef87269f61871bae5360695235da5db9e2d38d3e0d353f9806a80a46"
+      "version": "1.0.2",
+      "sha256": "2f5447068e236f2c08b21798bafeae6e63b2b19ebbeaa3d486e7135c571fb320"
     },
     {
       "file": "Install-SSMS20.ps1",
@@ -32,10 +32,10 @@
       "sha256": "f35de6a035367575c229c2a8cafc73d5f6157c07084a73bdb6fa3ec61b82869a"
     },
     {
-      "file": "TSqlFormatter.Tool.1.0.1.nupkg",
+      "file": "TSqlFormatter.Tool.1.0.2.nupkg",
       "kind": "CLI",
-      "version": "1.0.1",
-      "sha256": "bdd908c82c1b09a708cf27209ca44f9c06bff30973b2da60be913532ac68533e"
+      "version": "1.0.2",
+      "sha256": "020cf914daba091ac5b97e9d55b51ee74023858463ae06cd9e97857eb88eb62e"
     }
   ],
   "note": "Package checks passed. Local reference-profile checks passed. Installed-host checks are recorded separately in VALIDATION.md. No publication."

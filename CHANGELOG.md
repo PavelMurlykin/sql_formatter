@@ -1,7 +1,17 @@
 ﻿# Changelog
 
-The current local release is 1.0.1. The entries below describe locally built
+The current local release is 1.0.2. The entries below describe locally built
 packages and earlier previews.
+
+## Result grid export and formatting shortcut — 1.0.2
+
+- Added **Save As** to the result grid in SSMS and the Visual Studio SQL editor. Export the active grid to Excel, JSON or XML with type-aware conversion, progress, cancellation and a warning when the host may have truncated a value.
+- Bound **Shift+Alt+F** to **Format Document** by default in the text editor. It formats the selection when present and the active SQL document otherwise.
+
+## Restored editor features — 1.0.1, 2026-12-22
+
+- Restored all editor commands and the Analysis, local history and environment settings.
+- Placed Settings in a separate group at the bottom of the extension menu.
 
 ## Formatting interface — 1.0.1, 2026-12-21
 

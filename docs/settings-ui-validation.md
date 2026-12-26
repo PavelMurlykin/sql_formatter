@@ -1,4 +1,21 @@
-# Current settings validation — 1.0.1, 2026-12-21
+# Settings validation — 1.0.2, 2026-12-26
+
+The four standalone WinForms variants passed with English and Russian labels
+in light and dark themes. The command-table tests check the default Shift+Alt+F
+binding and the result grid submenu. See [release validation](../release/VALIDATION.md)
+for checks inside SSMS.
+
+## Restored editor features — 1.0.1, 2026-12-22
+
+General, Formatting and Analysis are visible in the shared settings window again.
+The smoke test checks the three localized tabs, all twelve formatting pages, profile
+persistence, analysis rules, history, environment rules and palette-based colors.
+The command-table tests verify the restored editor menu placements and that Settings
+is the sole command in the final, separately ordered menu group.
+All four RU/EN × light/dark standalone WinForms variants passed.
+The installed-host menus and settings have not been retested for this build.
+
+## Formatting-only settings validation — 1.0.1, 2026-12-21 (historical)
 
 The public settings window has exactly two tabs, General and Formatting. General
 contains the formatting shortcut, active profile, profile name, import/export and

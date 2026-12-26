@@ -49,7 +49,7 @@ public abstract class FullSettingsPageBase : DialogPage
         editor.LoadDraft(StoredDraft(LegacyOptionsProvider?.Invoke() ?? FormattingOptions.Default),
             UserProfileStore.Deserialize(ProfilesJson), UseFullSettings);
         editor.Shortcut = ShortcutProvider?.Invoke() ?? "";
-        if (editor.IncludesEditorFeatures) editor.Features = ResolveEditorFeatures();
+        editor.Features = ResolveEditorFeatures();
         editor.SaveRequested += () => SaveEditor(editor);
         if (showProfiles) editor.ShowProfiles();
         using var dialog = new FormattingSettingsWindow(editor);
@@ -67,9 +67,9 @@ public abstract class FullSettingsPageBase : DialogPage
         ConfigurationJson = editor.Model.Export();
         ProfilesJson = editor.Profiles.Serialize();
         UseFullSettings = editor.UseFullSettings;
-        if (editor.IncludesEditorFeatures) EditorSettingsJson = editor.Features.Serialize();
+        EditorSettingsJson = editor.Features.Serialize();
         SaveSettingsToStorage();
-        if (editor.IncludesEditorFeatures) FeaturesSaved?.Invoke();
+        FeaturesSaved?.Invoke();
     }
 
     private sealed class DialogOwner : IWin32Window
@@ -89,7 +89,7 @@ public abstract class FullSettingsPageBase : DialogPage
             control!.LoadDraft(StoredDraft(LegacyOptionsProvider?.Invoke() ?? FormattingOptions.Default),
                 UserProfileStore.Deserialize(ProfilesJson), UseFullSettings);
             control.Shortcut = ShortcutProvider?.Invoke() ?? "";
-            if (control.IncludesEditorFeatures) control.Features = ResolveEditorFeatures();
+            control.Features = ResolveEditorFeatures();
             control.ApplyAppearance(IdeHostIntegration.Appearance());
             control.SaveRequested -= SaveControl;
             control.SaveRequested += SaveControl;
@@ -115,11 +115,8 @@ public abstract class FullSettingsPageBase : DialogPage
             ConfigurationJson = control.Model.Export();
             ProfilesJson = control.Profiles.Serialize();
             UseFullSettings = control.UseFullSettings;
-            if (control.IncludesEditorFeatures)
-            {
-                EditorSettingsJson = control.Features.Serialize();
-                FeaturesSaved?.Invoke();
-            }
+            EditorSettingsJson = control.Features.Serialize();
+            FeaturesSaved?.Invoke();
         }
         base.OnApply(e);
     }

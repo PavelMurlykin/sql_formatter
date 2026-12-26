@@ -20,6 +20,9 @@
 
   <ItemGroup>
     <Using Include="Xunit" />
+    <Compile Include="../../src/TSqlFormatter.IdeShared/ResultExport.cs" Link="Integration/ResultExport.cs" />
+    <Compile Include="../../src/TSqlFormatter.IdeShared/ResultWorkbook.cs" Link="Integration/ResultWorkbook.cs" />
+    <Compile Include="../../src/TSqlFormatter.IdeShared/ResultGridReader.cs" Link="Integration/ResultGridReader.cs" />
     <Compile Include="../../src/TSqlFormatter.IdeShared/SqlDocumentAnalysis.cs" Link="Integration/SqlDocumentAnalysis.cs" />
     <Compile Include="../../src/TSqlFormatter.IdeShared/SqlSafetyCheck.cs" Link="Integration/SqlSafetyCheck.cs" />
     <Compile Include="../../src/TSqlFormatter.IdeShared/ExplorerSqlFile.cs" Link="Integration/ExplorerSqlFile.cs" />

@@ -41,11 +41,11 @@ separately in [release validation](../release/VALIDATION.md).
 
 | Host | Package | Adapter version |
 | --- | --- | --- |
-| VS 2022 17.14 x64 | TSqlFormatter.VS2022.vsix | 1.0.1 |
-| VS 2026 18.x x64 | TSqlFormatter.VS2026.vsix | 1.0.1 |
-| SSMS 20 x86 | TSqlFormatter.SSMS20.vsix + Install-SSMS20.ps1 | 1.0.1 |
-| SSMS 22 x64 | TSqlFormatter.SSMS22.vsix | 1.0.1 |
-| CLI, .NET 10 Runtime | TSqlFormatter.Tool.1.0.1.nupkg | 1.0.1 |
+| VS 2022 17.14 x64 | TSqlFormatter.VS2022.vsix | 1.0.2 |
+| VS 2026 18.x x64 | TSqlFormatter.VS2026.vsix | 1.0.2 |
+| SSMS 20 x86 | TSqlFormatter.SSMS20.vsix + Install-SSMS20.ps1 | 1.0.2 |
+| SSMS 22 x64 | TSqlFormatter.SSMS22.vsix | 1.0.2 |
+| CLI, .NET 10 Runtime | TSqlFormatter.Tool.1.0.2.nupkg | 1.0.2 |
 
 Local reference inputs are described in [configuration guidance](../examples/profiles/README.md).
 
@@ -59,7 +59,7 @@ the modern SDK. The shared formatter and settings are bundled in all packages.
 Install the additional local CLI without publishing:
 
 ```powershell
-dotnet tool install TSqlFormatter.Tool --tool-path artifacts/eval-tool --source release --version 1.0.1
+dotnet tool install TSqlFormatter.Tool --tool-path artifacts/eval-tool --source release --version 1.0.2
 .\artifacts\eval-tool\tsqlformat.exe query.sql --check
 ```
 
@@ -67,8 +67,8 @@ These are unsigned local packages. Existing historical IDE matrices
 describe only their stated versions; they do not certify the new four packages
 or every minor host version. No stable public release is claimed.
 
-The 1.0.1 delivery exposes formatting and profile settings in the IDE. Payload
-validation also exercises the retained environment/safety and TSV/IN/INSERT/statistics
+The 1.0.2 delivery adds the default Shift+Alt+F shortcut and a result grid
+submenu for XLSX, JSON and XML. Payload validation exercises environment/safety and TSV/IN/INSERT/statistics
 features. Earlier installed-host feature checks and current package validation
 are recorded separately in [release validation](../release/VALIDATION.md).
 The SSMS20 installer now migrates managed backups outside the shell's package

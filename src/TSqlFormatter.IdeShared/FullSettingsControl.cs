@@ -28,7 +28,7 @@ internal sealed class FullSettingsControl : UserControl
     private readonly TextBox shortcut = new() { Width = 350, ReadOnly = true, AccessibleName = "FormatShortcut" };
     private readonly SettingsTabControl tabs = new() { Dock = DockStyle.Fill, DrawMode = TabDrawMode.OwnerDrawFixed, ItemSize = new Size(180, 32), SizeMode = TabSizeMode.Fixed };
     private readonly System.Windows.Forms.Timer debounce = new() { Interval = 300 };
-    private readonly EditorFeaturesControl? features;
+    private readonly EditorFeaturesControl features = new();
     private CancellationTokenSource? previewCancellation;
     private SettingsField[] selected = Array.Empty<SettingsField>();
     private SettingsAppearance appearance = SettingsAppearance.Light;
@@ -36,7 +36,7 @@ internal sealed class FullSettingsControl : UserControl
     private bool loading, running, customSample, dirty;
     private string? activeId;
 
-    internal FullSettingsControl(Func<string?> sqlPathProvider, bool includeEditorFeatures = false)
+    internal FullSettingsControl(Func<string?> sqlPathProvider)
     {
         // Preview uses exactly the profile being edited. Project resolution belongs to document commands.
         _ = sqlPathProvider;
@@ -45,7 +45,8 @@ internal sealed class FullSettingsControl : UserControl
         Controls.Add(tabs);
         var generalTab = new TabPage(T("Общие", "General"));
         var formattingTab = new TabPage(T("Форматирование", "Formatting"));
-        tabs.TabPages.AddRange(new[] { generalTab, formattingTab });
+        var analysisTab = new TabPage(T("Анализ", "Analysis"));
+        tabs.TabPages.AddRange(new[] { generalTab, formattingTab, analysisTab });
         var general = new FlowLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
             FlowDirection = FlowDirection.TopDown, WrapContents = false, Padding = new Padding(24) };
         general.Controls.Add(Title(T("Общие настройки профиля", "General profile settings")));
@@ -53,15 +54,9 @@ internal sealed class FullSettingsControl : UserControl
         general.Controls.Add(FieldRow(T("Активный профиль", "Active profile"), generalProfiles));
         general.Controls.Add(FieldRow(T("Название активного профиля", "Active profile name"), profileName));
         general.Controls.Add(Row(Button(T("Импорт профиля…", "Import profile…"), Import), Button(T("Экспорт профиля…", "Export profile…"), Export)));
-        if (includeEditorFeatures)
-        {
-            features = new EditorFeaturesControl();
-            general.Controls.Add(features);
-            var analysisTab = new TabPage(T("Анализ", "Analysis"));
-            tabs.TabPages.Add(analysisTab);
-            AddScrollablePage(analysisTab, features.AnalysisOptions);
-        }
+        general.Controls.Add(features);
         AddScrollablePage(generalTab, general);
+        AddScrollablePage(analysisTab, features.AnalysisOptions);
         var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2, Padding = new Padding(6) };
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize)); layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
@@ -112,12 +107,7 @@ internal sealed class FullSettingsControl : UserControl
     }
     private string T(string ru, string en) => presentation.Text(ru, en);
     internal SettingsEditorModel Model { get; private set; }
-    internal bool IncludesEditorFeatures => features != null;
-    internal EditorFeaturesSettings Features
-    {
-        get => (features ?? throw new InvalidOperationException("Editor features are not included in this settings editor.")).Settings;
-        set => (features ?? throw new InvalidOperationException("Editor features are not included in this settings editor.")).LoadSettings(value);
-    }
+    internal EditorFeaturesSettings Features { get => features.Settings; set => features.LoadSettings(value); }
     internal UserProfileStore Profiles { get; private set; }
     internal bool UseFullSettings => true;
     internal string Shortcut { get => shortcut.Text; set => shortcut.Text = value; }
@@ -268,7 +258,7 @@ internal sealed class FullSettingsControl : UserControl
     }
     internal void PrepareSave()
     {
-        if (features != null) _ = features.Settings; // Validate visible editor features before updating a named profile.
+        _ = features.Settings; // Validate the entire editor draft before updating a named profile.
         if (dirty)
         {
             string name = profileName.Text.Trim();

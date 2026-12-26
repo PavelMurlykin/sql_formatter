@@ -27,7 +27,7 @@ namespace TSqlFormatter.VisualStudio;
 [PackageRegistration(UseManagedResourcesOnly = true, AllowsBackgroundLoading = true)]
 [ProvideAutoLoad(UIContextGuids80.NoSolution, PackageAutoLoadFlags.BackgroundLoad)]
 [ProvideAutoLoad(UIContextGuids80.SolutionExists, PackageAutoLoadFlags.BackgroundLoad)]
-[ProvideMenuResource("Menus.ctmenu", 7)]
+[ProvideMenuResource("Menus.ctmenu", 10)]
 [ProvideOptionPage(typeof(GeneralOptionsPage), "T-SQL Formatter", "General", 0, 0, true)]
 [ProvideOptionPage(typeof(FullSettingsOptionsPage), "T-SQL Formatter", "All settings", 0, 0, true)]
 [ProvideOptionPage(typeof(PreviewOptionsPage), "T-SQL Formatter", "SQL Preview", 0, 0, true)]
@@ -99,49 +99,49 @@ public sealed class SqlFormatterPackage : AsyncPackage
                 protectedRegion.Text = ProtectedReplacePreview.Title;
                 protectedRegion.Visible = protectedRegion.Enabled = ActiveSqlEditor.TryRead(textManager, out _, monitorSelection);
             };
-            IdeHostIntegration.AddHiddenEditorCommand(commands, protectedRegion);
+            commands.AddCommand(protectedRegion);
             var analyze = new OleMenuCommand(ExecuteAnalyzeDocument, new CommandID(CommandSet, 0x0210));
             analyze.BeforeQueryStatus += (_, _) =>
             {
                 analyze.Text = SettingsAppearance.Text("Проанализировать документ", "Analyze Document");
                 analyze.Visible = analyze.Enabled = ActiveSqlEditor.TryRead(textManager, out _, monitorSelection);
             };
-            IdeHostIntegration.AddHiddenEditorCommand(commands, analyze);
+            commands.AddCommand(analyze);
             var clearAnalysis = new OleMenuCommand(ExecuteClearAnalysis, new CommandID(CommandSet, 0x0211));
             clearAnalysis.BeforeQueryStatus += (_, _) =>
             {
                 clearAnalysis.Text = SettingsAppearance.Text("Очистить замечания анализа", "Clear Analysis Markers");
                 clearAnalysis.Visible = clearAnalysis.Enabled = analysisMarkers.Count > 0;
             };
-            IdeHostIntegration.AddHiddenEditorCommand(commands, clearAnalysis);
+            commands.AddCommand(clearAnalysis);
             var insertSnippet = new OleMenuCommand(ExecuteInsertSnippet, new CommandID(CommandSet, 0x0220));
             insertSnippet.BeforeQueryStatus += (_, _) =>
             {
                 insertSnippet.Text = SettingsAppearance.Text("Вставить сниппет", "Insert Snippet");
                 insertSnippet.Visible = insertSnippet.Enabled = ActiveSqlEditor.TryRead(textManager, out _, monitorSelection);
             };
-            IdeHostIntegration.AddHiddenEditorCommand(commands, insertSnippet);
+            commands.AddCommand(insertSnippet);
             var rename = new OleMenuCommand(ExecuteRenameSymbol, new CommandID(CommandSet, 0x0230));
             rename.BeforeQueryStatus += (_, _) =>
             {
                 rename.Text = SettingsAppearance.Text("Переименовать символ", "Rename Symbol");
                 rename.Visible = rename.Enabled = ActiveSqlEditor.TryRead(textManager, out _, monitorSelection);
             };
-            IdeHostIntegration.AddHiddenEditorCommand(commands, rename);
+            commands.AddCommand(rename);
             var showOutline = new OleMenuCommand(ExecuteShowOutline, new CommandID(CommandSet, 0x0240));
             showOutline.BeforeQueryStatus += (_, _) =>
             {
                 showOutline.Text = SettingsAppearance.Text("Структура скрипта", "Script Outline");
                 showOutline.Visible = showOutline.Enabled = ActiveSqlEditor.TryRead(textManager, out _, monitorSelection);
             };
-            IdeHostIntegration.AddHiddenEditorCommand(commands, showOutline);
+            commands.AddCommand(showOutline);
             var goToDeclaration = new OleMenuCommand(ExecuteGoToDeclaration, new CommandID(CommandSet, 0x0241));
             goToDeclaration.BeforeQueryStatus += (_, _) =>
             {
                 goToDeclaration.Text = SettingsAppearance.Text("Перейти к объявлению", "Go To Declaration");
                 goToDeclaration.Visible = goToDeclaration.Enabled = ActiveSqlEditor.TryRead(textManager, out _, monitorSelection);
             };
-            IdeHostIntegration.AddHiddenEditorCommand(commands, goToDeclaration);
+            commands.AddCommand(goToDeclaration);
             AddTransformCommand(commands, 0x0250, SqlTransformationKind.InsertToUpdate,
                 "Преобразовать INSERT в UPDATE", "Convert INSERT to UPDATE");
             AddTransformCommand(commands, 0x0251, SqlTransformationKind.ValuesToUnionAll,
@@ -156,7 +156,7 @@ public sealed class SqlFormatterPackage : AsyncPackage
                     "Сгенерировать CRUD по CREATE TABLE", "Generate CRUD from CREATE TABLE");
                 generateCrud.Visible = generateCrud.Enabled = ActiveSqlEditor.TryRead(textManager, out _, monitorSelection);
             };
-            IdeHostIntegration.AddHiddenEditorCommand(commands, generateCrud);
+            commands.AddCommand(generateCrud);
             var restoreHistory = new OleMenuCommand(ExecuteRestoreFromHistory, new CommandID(CommandSet, 0x0270));
             restoreHistory.BeforeQueryStatus += (_, _) =>
             {
@@ -164,7 +164,7 @@ public sealed class SqlFormatterPackage : AsyncPackage
                 restoreHistory.Text = SettingsAppearance.Text("Восстановить закрытый скрипт", "Restore Closed Script");
                 restoreHistory.Visible = restoreHistory.Enabled = true;
             };
-            IdeHostIntegration.AddHiddenEditorCommand(commands, restoreHistory);
+            commands.AddCommand(restoreHistory);
             var dangerous = new OleMenuCommand((_, _) =>
                 JoinableTaskFactory.RunAsync(CheckDangerousCommandsAsync).FileAndForget("TSqlFormatter/CheckDangerousCommands"),
                 new CommandID(CommandSet, 0x0280));
@@ -173,10 +173,11 @@ public sealed class SqlFormatterPackage : AsyncPackage
                 dangerous.Text = SettingsAppearance.Text("Проверить опасные команды", "Check Dangerous Commands");
                 dangerous.Visible = dangerous.Enabled = ActiveSqlEditor.TryRead(textManager, out _, monitorSelection);
             };
-            IdeHostIntegration.AddHiddenEditorCommand(commands, dangerous);
+            commands.AddCommand(dangerous);
             AddClipboardCommand(commands, 0x0290, ClipboardResultKind.In, "Вставить как IN (…)", "Paste as IN (…)");
             AddClipboardCommand(commands, 0x0291, ClipboardResultKind.Insert, "Сформировать INSERT", "Generate INSERT");
             AddClipboardCommand(commands, 0x0292, ClipboardResultKind.Statistics, "Статистика выделенного (буфер обмена)", "Selection Statistics (Clipboard)");
+            ResultExportCommand.Register(commands, CommandSet, NotifyFormat);
             var settings = new OleMenuCommand((_, _) => ShowSettings(false), new CommandID(CommandSet, 0x0400));
             settings.BeforeQueryStatus += (_, _) => settings.Text = SettingsAppearance.Text("Настройки…", "Settings…");
             commands.AddCommand(settings);
@@ -330,7 +331,7 @@ public sealed class SqlFormatterPackage : AsyncPackage
             command.Text = SettingsAppearance.Text(ruText, enText);
             command.Visible = command.Enabled = ActiveSqlEditor.TryRead(textManager, out _, monitorSelection);
         };
-        IdeHostIntegration.AddHiddenEditorCommand(commands, command);
+        commands.AddCommand(command);
     }
 
     private void ExecuteTransform(SqlTransformationKind kind)
@@ -892,7 +893,7 @@ public sealed class SqlFormatterPackage : AsyncPackage
             command.Visible = command.Enabled = kind == ClipboardResultKind.Statistics ||
                 ActiveSqlEditor.TryRead(textManager, out _, monitorSelection);
         };
-        IdeHostIntegration.AddHiddenEditorCommand(commands, command);
+        commands.AddCommand(command);
     }
 
     private async Task ClipboardResultsAsync(ClipboardResultKind kind)

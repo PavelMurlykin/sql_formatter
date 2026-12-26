@@ -10,36 +10,73 @@ public sealed class SettingsPresentationTests
     [Theory]
     [InlineData("VisualStudio")]
     [InlineData("Ssms")]
-    public void Adapters_expose_only_formatting_and_settings_but_retain_other_command_definitions(string adapter)
+    public void Adapters_expose_formatting_and_analysis_commands_and_reuse_editor_context(string adapter)
     {
         var document = System.Xml.Linq.XDocument.Load(Path.Combine(AppContext.BaseDirectory, "Menus", adapter + ".vsct"));
         System.Xml.Linq.XNamespace ns = "http://schemas.microsoft.com/VisualStudio/2005-10-18/CommandTable";
-        var menu = Assert.Single(document.Descendants(ns + "Menu"));
+        var menus = document.Descendants(ns + "Menu").ToArray();
+        var menu = Assert.Single(menus, m => (string?)m.Attribute("id") == "menuSqlFormatter");
         Assert.Equal("menuSqlFormatter", (string?)menu.Attribute("id"));
         Assert.Equal("IDG_VS_MM_TOOLSADDINS", (string?)menu.Element(ns + "Parent")!.Attribute("id"));
         Assert.Equal("SQL Formatter", menu.Element(ns + "Strings")!.Element(ns + "ButtonText")!.Value);
         Assert.Contains(document.Descendants(ns + "Group"), g => (string?)g.Element(ns + "Parent")!.Attribute("id") == "IDM_VS_CTXT_CODEWIN");
         var buttons = document.Descendants(ns + "Button").ToArray();
-        Assert.Equal(21, buttons.Length);
-        Assert.Equal(new[] { "cmdFormatDocument", "cmdSettings" }, buttons
-            .Where(b => (string?)b.Element(ns + "Parent")?.Attribute("id") == "grpSqlFormatter")
-            .Select(b => (string)b.Attribute("id")!));
+        var binding = Assert.Single(document.Descendants(ns + "KeyBinding"));
+        Assert.Equal("guidCommandSet", (string?)binding.Attribute("guid"));
+        Assert.Equal("cmdFormatDocument", (string?)binding.Attribute("id"));
+        Assert.Equal("GUID_TextEditorFactory", (string?)binding.Attribute("editor"));
+        Assert.Equal("F", (string?)binding.Attribute("key1"));
+        Assert.Equal("Shift Alt", (string?)binding.Attribute("mod1"));
+        Assert.Equal(24, buttons.Length);
+        var save = Assert.Single(menus, m => (string?)m.Attribute("id") == "menuSaveResults");
+        Assert.Equal("grpResultGrid", (string?)save.Element(ns + "Parent")!.Attribute("id"));
+        var grid = Assert.Single(document.Descendants(ns + "Group"), g => (string?)g.Attribute("id") == "grpResultGrid");
+        Assert.Equal("menuResultGrid", (string?)grid.Element(ns + "Parent")!.Attribute("id"));
+        Assert.Equal(new[] { "cmdSaveExcel", "cmdSaveJson", "cmdSaveXml" }, buttons
+            .Where(b => (string?)b.Element(ns + "Parent")?.Attribute("id") == "grpResultFormats")
+            .Select(b => (string?)b.Attribute("id")));
+        Assert.Contains(buttons, b => (string?)b.Attribute("id") == "cmdCheckDangerousCommands");
+        var menuGroups = document.Descendants(ns + "Group").Where(g =>
+            (string?)g.Element(ns + "Parent")?.Attribute("id") == "menuSqlFormatter").ToArray();
+        Assert.Equal(new[] { "grpSqlFormatter", "grpSettings" }, menuGroups.Select(g => (string?)g.Attribute("id")));
+        Assert.True(StringComparer.Ordinal.Compare((string?)menuGroups[0].Attribute("priority"), (string?)menuGroups[1].Attribute("priority")) < 0);
+        var settings = Assert.Single(buttons, b => (string?)b.Element(ns + "Parent")?.Attribute("id") == "grpSettings");
+        Assert.Equal("cmdSettings", (string?)settings.Attribute("id"));
+        Assert.Equal(17, buttons.Count(b => (string?)b.Element(ns + "Parent")?.Attribute("id") == "grpSqlFormatter"));
+        Assert.Contains(buttons, b => (string?)b.Attribute("id") == "cmdFormatDocument");
+        Assert.Contains(buttons, b => (string?)b.Attribute("id") == "cmdFormatProtectedRegion"
+            && (string?)b.Element(ns + "Parent")!.Attribute("id") == "grpSqlFormatter");
+        Assert.Contains(buttons, b => (string?)b.Attribute("id") == "cmdAnalyzeDocument");
+        Assert.Contains(buttons, b => (string?)b.Attribute("id") == "cmdClearAnalysisMarkers");
+        Assert.Contains(buttons, b => (string?)b.Attribute("id") == "cmdInsertSnippet");
+        Assert.Contains(buttons, b => (string?)b.Attribute("id") == "cmdRenameSymbol");
+        Assert.Contains(buttons, b => (string?)b.Attribute("id") == "cmdShowOutline");
+        Assert.Contains(buttons, b => (string?)b.Attribute("id") == "cmdGoToDeclaration");
+        Assert.Contains(buttons, b => (string?)b.Attribute("id") == "cmdConvertInsertToUpdate");
+        Assert.Contains(buttons, b => (string?)b.Attribute("id") == "cmdConvertValuesToUnion");
+        Assert.Contains(buttons, b => (string?)b.Attribute("id") == "cmdConvertExecReturnCode");
+        Assert.Contains(buttons, b => (string?)b.Attribute("id") == "cmdGenerateCrud");
+        Assert.Contains(buttons, b => (string?)b.Attribute("id") == "cmdRestoreFromHistory");
         var placements = document.Descendants(ns + "CommandPlacement").ToArray();
-        Assert.Equal(2, placements.Length);
-        var editorPlacement = Assert.Single(placements, p => (string?)p.Element(ns + "Parent")!.Attribute("id") == "grpContext");
-        Assert.Equal("cmdFormatDocument", (string?)editorPlacement.Attribute("id"));
-        foreach (string name in new[] { "cmdFormatProtectedRegion", "cmdAnalyzeDocument", "cmdClearAnalysisMarkers", "cmdInsertSnippet",
-            "cmdRenameSymbol", "cmdShowOutline", "cmdGoToDeclaration", "cmdConvertInsertToUpdate", "cmdConvertValuesToUnion",
-            "cmdConvertExecReturnCode", "cmdGenerateCrud", "cmdRestoreFromHistory", "cmdCheckDangerousCommands", "cmdPasteResultsAsIn",
-            "cmdGenerateResultsInsert", "cmdClipboardStatistics" })
+        Assert.Equal(10, placements.Length);
+        foreach (string name in new[] { "cmdPasteResultsAsIn", "cmdGenerateResultsInsert", "cmdClipboardStatistics" })
         {
-            var button = Assert.Single(buttons, b => (string?)b.Attribute("id") == name);
-            Assert.Null(button.Element(ns + "Parent"));
-            Assert.DoesNotContain(placements, p => (string?)p.Attribute("id") == name);
-            foreach (string flag in new[] { "DefaultInvisible", "DefaultDisabled", "DynamicVisibility", "NoButtonCustomize", "NoKeyCustomize" })
-                Assert.Contains(button.Elements(ns + "CommandFlag"), value => value.Value == flag);
-            Assert.NotEmpty(button.Element(ns + "Strings")!.Element(ns + "CanonicalName")!.Value);
+            Assert.Contains(buttons, b => (string?)b.Attribute("id") == name);
+            Assert.Contains(placements, p => (string?)p.Attribute("id") == name &&
+                (string?)p.Element(ns + "Parent")!.Attribute("id") == "grpContext");
         }
+        Assert.Contains(placements, p => (string?)p.Attribute("id") == "cmdCheckDangerousCommands"
+            && (string?)p.Element(ns + "Parent")!.Attribute("id") == "grpContext");
+        Assert.Contains(placements, p => (string?)p.Attribute("id") == "cmdFormatDocument"
+            && (string?)p.Element(ns + "Parent")!.Attribute("id") == "grpContext");
+        Assert.Contains(placements, p => (string?)p.Attribute("id") == "cmdAnalyzeDocument"
+            && (string?)p.Element(ns + "Parent")!.Attribute("id") == "grpContext");
+        Assert.Contains(placements, p => (string?)p.Attribute("id") == "cmdInsertSnippet"
+            && (string?)p.Element(ns + "Parent")!.Attribute("id") == "grpContext");
+        Assert.Contains(placements, p => (string?)p.Attribute("id") == "cmdRenameSymbol"
+            && (string?)p.Element(ns + "Parent")!.Attribute("id") == "grpContext");
+        Assert.Contains(placements, p => (string?)p.Attribute("id") == "cmdGoToDeclaration"
+            && (string?)p.Element(ns + "Parent")!.Attribute("id") == "grpContext");
         foreach (var (id, groupId, parentId, label) in new[] {
             ("cmdFormatExplorerFile", "grpExplorerFile", "IDM_VS_CTXT_ITEMNODE", "Format this file"),
             ("cmdFormatExplorerFolder", "grpExplorerFolder", "IDM_VS_CTXT_FOLDERNODE", "Format all files in this folder"),
@@ -47,7 +84,7 @@ public sealed class SettingsPresentationTests
         {
             var group = Assert.Single(document.Descendants(ns + "Group"), g => (string?)g.Attribute("id") == groupId);
             Assert.Equal(parentId, (string?)group.Element(ns + "Parent")!.Attribute("id"));
-            var button = Assert.Single(buttons, b => (string?)b.Element(ns + "Parent")?.Attribute("id") == groupId);
+            var button = Assert.Single(buttons, b => (string?)b.Element(ns + "Parent")!.Attribute("id") == groupId);
             Assert.Equal(id, (string?)button.Attribute("id"));
             Assert.Equal(label, button.Element(ns + "Strings")!.Element(ns + "ButtonText")!.Value);
             Assert.Contains(button.Elements(ns + "CommandFlag"), flag => flag.Value == "DynamicVisibility");

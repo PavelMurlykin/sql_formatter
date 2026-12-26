@@ -1,6 +1,6 @@
-# Retained editor features — development reference
+# Editor features — historical development reference
 
-These workflows describe version 1.0.0 and are retained for implementation and regression testing. Version 1.0.1 hides their commands and settings from the IDE interface. The feature implementations and stored settings remain in the application.
+These workflows describe version 1.0.0 and are retained for implementation and regression testing. Version 1.0.1 restored these commands and settings. See the [current user manual](../user-manual.en.md) for user-facing instructions.
 
 ## VS and SSMS: static SQL analysis
 
