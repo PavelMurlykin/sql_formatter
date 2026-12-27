@@ -20,6 +20,11 @@ public sealed class SsmsOptionsPage : DialogPage
     private int maxLineLength = 100;
     private int indentSize = 4;
 
+    [Category("Quick SQL"), DisplayName("Enable data modification snippets")]
+    [Description("Allow Data templates including INSERT, UPDATE, DELETE and TRUNCATE in the picker and with Tab.")]
+    [DefaultValue(false)]
+    public bool DataSnippets { get; set; }
+
     [Category("Quick SQL"), DisplayName("Expand SQL with Tab")]
     [Description("Expand SQL shortcuts and navigate snippet fields with Tab, Shift+Tab and Esc.")]
     [DefaultValue(true)]

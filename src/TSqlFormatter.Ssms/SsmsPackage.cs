@@ -76,7 +76,8 @@ public sealed class SsmsPackage : AsyncPackage
             try
             {
                 quickSql = new QuickSqlIntegration(textManager, monitorSelection, editorAdapters, undoRegistry,
-                    JoinableTaskFactory, (SsmsOptionsPage)GetDialogPage(typeof(SsmsOptionsPage)), dte, DisposalToken);
+                    JoinableTaskFactory, (SsmsOptionsPage)GetDialogPage(typeof(SsmsOptionsPage)), dte, DisposalToken,
+                    () => fullSettings.ResolveOptions(((SsmsOptionsPage)GetDialogPage(typeof(SsmsOptionsPage))).CreateOptions()));
             }
             catch (Exception ex)
             {
@@ -784,6 +785,8 @@ public sealed class SsmsPackage : AsyncPackage
             return;
         }
 
+        if (!((SsmsOptionsPage)GetDialogPage(typeof(SsmsOptionsPage))).DataSnippets)
+            snippets = System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Where(snippets, s => !s.ChangesData));
         using var picker = new SnippetPickerWindow(snippets);
         if (!ShowSnippetPicker(picker) || picker.SelectedSnippet is not { } snippet)
         {
@@ -806,7 +809,8 @@ public sealed class SsmsPackage : AsyncPackage
             length = selected.Length;
         }
 
-        var expanded = SnippetExpander.Expand(snippet.Body);
+        var defaults = ((FullSettingsOptionsPage)GetDialogPage(typeof(FullSettingsOptionsPage))).ResolveOptions(((SsmsOptionsPage)GetDialogPage(typeof(SsmsOptionsPage))).CreateOptions());
+        var expanded = SnippetInsertion.Prepare(snippet.Body, editor.Path, defaults, snapshot, start, length);
         if (!editor.TryApplyEdit(snapshot, start, length, expanded.Text,
                 "Insert T-SQL Snippet", editorAdapters, undoRegistry))
         {
@@ -815,6 +819,7 @@ public sealed class SsmsPackage : AsyncPackage
         }
 
         var updated = textView.TextBuffer.CurrentSnapshot;
+        if (expanded.Parameters.Count == 0) SnippetInsertion.Position(textView, expanded, start);
         if (expanded.Parameters.Count > 0 && quickSql?.BeginFields(editor.View, expanded, start) != true)
         {
             var absolute = new SqlTextSpan[expanded.Parameters.Count];

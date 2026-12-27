@@ -67,7 +67,11 @@ public static class SnippetJson
                 throw new JsonSerializationException("The snippet 'shortcut' must not contain whitespace.");
             }
 
-            snippets.Add(new SqlSnippet(name!, shortcut ?? string.Empty, body, description));
+            var aliases = properties["aliases"];
+            if (aliases != null && (aliases is not JArray || aliases.Any(a => a.Type != JTokenType.String)))
+                throw new JsonSerializationException("Snippet aliases must be an array of strings.");
+            snippets.Add(new SqlSnippet(name!, shortcut ?? string.Empty, body, description,
+                ReadString(properties, "category"), aliases?.Values<string>().Select(a => a!), ReadString(properties, "context")));
         }
 
         if (snippets.Count == 0)

@@ -1,7 +1,13 @@
-﻿# Changelog
+# Changelog
 
-The current local release is 1.0.4. The entries below describe locally built
+The current local release is 1.0.5. The entries below describe locally built
 packages and earlier previews.
+
+## Built-in SQL snippet library — 1.0.5
+
+- Added 100 templates in eight categories with searchable shortcuts and aliases. The active formatting profile applies before field selection.
+- Use `wrap` from Insert Snippet to surround a selection with BEGIN and END. Custom JSON supports `aliases`, `category`, `$selected$` and `$cursor$`.
+- SSMS hides the Data category by default. Enable it under Quick SQL. Built-in UPDATE and DELETE templates use a false predicate.
 
 ## Quick SQL shortcuts and field navigation — 1.0.4
 

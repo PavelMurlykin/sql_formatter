@@ -7,16 +7,19 @@ public sealed class SnippetNavigation
 {
     private readonly SqlTextSpan[] fields;
     private int index;
+    private int? cursor;
+    private int length;
 
     public SnippetNavigation(ExpandedSnippet snippet, int start)
     {
         if (snippet.Parameters.Count == 0) throw new ArgumentException("No parameters.", nameof(snippet));
         fields = snippet.Parameters.Select(p => new SqlTextSpan(start + p.StartOffset, p.Length)).ToArray();
-        End = start + snippet.Text.Length;
+        cursor = snippet.Cursor.HasValue ? start + snippet.Cursor.Value : null;
+        length = start + snippet.Text.Length;
     }
 
     public SqlTextSpan Current => fields[index];
-    public int End { get; private set; }
+    public int End => cursor ?? length;
 
     public bool Contains(int start, int end) => start >= Current.StartOffset && end <= Current.EndOffset;
 
@@ -27,7 +30,8 @@ public sealed class SnippetNavigation
         fields[index] = new SqlTextSpan(Current.StartOffset, Current.Length + delta);
         for (int i = index + 1; i < fields.Length; i++)
             fields[i] = new SqlTextSpan(fields[i].StartOffset + delta, fields[i].Length);
-        End += delta;
+        length += delta;
+        if (cursor.HasValue && cursor.Value >= start + oldLength) cursor += delta;
         return true;
     }
 

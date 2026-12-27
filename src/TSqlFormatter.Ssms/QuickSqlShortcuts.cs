@@ -12,9 +12,12 @@ internal sealed class QuickSqlShortcuts : IDisposable
     private SnippetShortcuts? current;
     private volatile bool dirty = true;
 
-    internal SnippetShortcuts Get()
+    private bool includeData;
+
+    internal SnippetShortcuts Get(bool allowData)
     {
-        if (current != null && !dirty) return current;
+        if (current != null && !dirty && includeData == allowData) return current;
+        includeData = allowData;
         if (watcher == null)
         {
             try
@@ -35,7 +38,7 @@ internal sealed class QuickSqlShortcuts : IDisposable
             }
         }
         dirty = watcher == null;
-        return current = new SnippetShortcuts(store.Load());
+        return current = new SnippetShortcuts(System.Linq.Enumerable.Where(store.Load(), s => allowData || !s.ChangesData));
     }
 
     private void Invalidate(object sender, EventArgs args) => dirty = true;

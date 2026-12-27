@@ -29,6 +29,7 @@ internal sealed class QuickSqlIntegration : IVsTextManagerEvents, IDisposable
     private readonly ITextUndoHistoryRegistry undo;
     private readonly JoinableTaskFactory tasks;
     private readonly SsmsOptionsPage options;
+    private readonly Func<TSqlFormatter.Core.Formatting.FormattingOptions> profile;
     private readonly EnvDTE.DTE? dte;
     private readonly CancellationToken shutdown;
     private readonly Dictionary<IVsTextView, Filter> filters = new();
@@ -45,7 +46,8 @@ internal sealed class QuickSqlIntegration : IVsTextManagerEvents, IDisposable
 
     internal QuickSqlIntegration(IVsTextManager manager, IVsMonitorSelection selection,
         IVsEditorAdaptersFactoryService adapters, ITextUndoHistoryRegistry undo, JoinableTaskFactory tasks,
-        SsmsOptionsPage options, EnvDTE.DTE? dte, CancellationToken shutdown)
+        SsmsOptionsPage options, EnvDTE.DTE? dte, CancellationToken shutdown,
+        Func<TSqlFormatter.Core.Formatting.FormattingOptions> profile)
     {
         ThreadHelper.ThrowIfNotOnUIThread();
         this.manager = manager;
@@ -54,6 +56,7 @@ internal sealed class QuickSqlIntegration : IVsTextManagerEvents, IDisposable
         this.undo = undo;
         this.tasks = tasks;
         this.options = options;
+        this.profile = profile;
         this.dte = dte;
         this.shutdown = shutdown;
         Guid id = typeof(IVsTextManagerEvents).GUID;
@@ -196,7 +199,7 @@ internal sealed class QuickSqlIntegration : IVsTextManagerEvents, IDisposable
             snapshot.Length > 256 * 1024) return false;
 
         int start = Math.Max(0, caret - 1024);
-        var catalog = shortcuts.Get();
+        var catalog = shortcuts.Get(options.DataSnippets);
         if (!QuickSql.IsCandidate(snapshot.GetText(start, Math.Min(snapshot.Length, caret + 1) - start), caret - start, catalog))
             return false;
         var plan = QuickSql.Plan(snapshot.GetText(), caret, shutdown, catalog);
@@ -205,10 +208,11 @@ internal sealed class QuickSqlIntegration : IVsTextManagerEvents, IDisposable
         if (plan.SnippetBody is { } body)
         {
             int offset = plan.Span.StartOffset;
-            var expanded = SnippetExpander.Expand(body);
+            var expanded = SnippetInsertion.Prepare(body, editor.Path, profile(), snapshot, offset);
             if (!editor.TryApplyEdit(snapshot, offset, plan.Span.Length, expanded.Text,
                 "Expand SQL snippet", adapters, undo)) return false;
             if (expanded.Parameters.Count > 0) BeginFields(view, expanded, offset);
+            else SnippetInsertion.Position(textView, expanded, offset);
             return true;
         }
 

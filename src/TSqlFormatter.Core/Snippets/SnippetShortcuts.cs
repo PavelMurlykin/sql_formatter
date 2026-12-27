@@ -7,12 +7,12 @@ namespace TSqlFormatter.Core.Snippets;
 public sealed class SnippetShortcuts
 {
     internal static readonly SnippetShortcuts Default = new(SnippetStore.BuiltIn);
-    private readonly Dictionary<string, string> bodies = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, SqlSnippet> templates = new(StringComparer.OrdinalIgnoreCase);
 
     public SnippetShortcuts(IEnumerable<SqlSnippet> snippets)
     {
         foreach (var snippet in snippets)
-            if (snippet.Shortcut.Length > 0) bodies[snippet.Shortcut] = snippet.Body;
+            foreach (var trigger in snippet.Triggers) templates[trigger] = snippet;
     }
 
     private static bool IsWord(char c) => char.IsLetterOrDigit(c) || c == '_';
@@ -28,7 +28,11 @@ public sealed class SnippetShortcuts
             start > 0 && (IsPart(text[start - 1]) || text[start - 1] == '.')) return false;
 
         var key = text.Substring(start, caret - start);
-        if (bodies.TryGetValue(key, out body)) return !string.IsNullOrWhiteSpace(body);
+        if (templates.TryGetValue(key, out var snippet))
+        {
+            body = snippet.Body;
+            return !string.IsNullOrWhiteSpace(body);
+        }
         if (!IsTop(key, out long count)) return false;
         body = "SELECT TOP (" + count.ToString(CultureInfo.InvariantCulture) + ") * FROM ";
         return true;
@@ -41,7 +45,7 @@ public sealed class SnippetShortcuts
             long.TryParse(key.Substring(2), NumberStyles.None, CultureInfo.InvariantCulture, out count);
     }
 
-    internal static bool IsCode(string sql, int start, int caret)
+    internal bool IsCode(string sql, int start, int caret)
     {
         // Tokenize through the trigger only. Text after the caret can still be incomplete.
         using var reader = new StringReader(sql.Substring(0, caret));
@@ -55,10 +59,18 @@ public sealed class SnippetShortcuts
             {
                 if (token.Text?.Length != caret - start || previous?.TokenType == TSqlTokenType.Dot)
                     return false;
-                // Built-in statements should never replace a column or a table alias.
-                return previous == null ||
-                    previous.TokenType is TSqlTokenType.Semicolon or TSqlTokenType.Go or TSqlTokenType.Begin ||
-                    (!Default.bodies.ContainsKey(token.Text) && !IsTop(token.Text, out _));
+                if (previous == null || previous.TokenType is TSqlTokenType.Semicolon or TSqlTokenType.Go or TSqlTokenType.Begin)
+                    return true;
+
+                // Only expressions belong immediately after SELECT. Never consume a qualified name.
+                if (!templates.TryGetValue(token.Text, out var snippet)) return false;
+                string prior = previous.Text.ToUpperInvariant();
+                if (snippet.Context == "expression")
+                    return prior is "SELECT" or "DISTINCT" or "," or "(" or "=" or "+" or "-" or "*" or "/" or
+                        "WHEN" or "THEN" or "ELSE" or "AND" or "OR" or "BY" or "RETURN" or "WHERE" or "ON";
+                if (snippet.Context == "clause")
+                    return prior is not ("SELECT" or "AS" or "FROM" or "JOIN" or "INTO" or "UPDATE" or "," or "(" or "=");
+                return !Default.templates.ContainsKey(token.Text) && !IsTop(token.Text, out _);
             }
             if (token.TokenType is not (TSqlTokenType.WhiteSpace or TSqlTokenType.SingleLineComment or TSqlTokenType.MultilineComment))
                 previous = token;

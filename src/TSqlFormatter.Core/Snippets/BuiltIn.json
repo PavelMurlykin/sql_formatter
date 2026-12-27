@@ -1,0 +1,755 @@
+[
+  {
+    "name": "Cross apply",
+    "shortcut": "ca",
+    "category": "Clauses",
+    "body": "CROSS APPLY ",
+    "context": "clause"
+  },
+  {
+    "name": "Cross join",
+    "shortcut": "cj",
+    "category": "Clauses",
+    "body": "CROSS JOIN ",
+    "context": "clause"
+  },
+  {
+    "name": "Full join",
+    "shortcut": "fj",
+    "category": "Clauses",
+    "body": "FULL JOIN ",
+    "context": "clause"
+  },
+  {
+    "name": "Group rows",
+    "shortcut": "gb",
+    "category": "Clauses",
+    "aliases": [
+      "groupby"
+    ],
+    "body": "GROUP BY $columns$",
+    "context": "clause"
+  },
+  {
+    "name": "Filter groups",
+    "shortcut": "hav",
+    "category": "Clauses",
+    "body": "HAVING $condition$",
+    "context": "clause"
+  },
+  {
+    "name": "Inner join",
+    "shortcut": "ij",
+    "category": "Clauses",
+    "aliases": [
+      "innerj",
+      "innerjoin"
+    ],
+    "body": "INNER JOIN ",
+    "context": "clause"
+  },
+  {
+    "name": "Left join",
+    "shortcut": "lj",
+    "category": "Clauses",
+    "aliases": [
+      "leftj",
+      "leftjoin"
+    ],
+    "body": "LEFT JOIN ",
+    "context": "clause"
+  },
+  {
+    "name": "Left outer join",
+    "shortcut": "loj",
+    "category": "Clauses",
+    "body": "LEFT OUTER JOIN ",
+    "context": "clause"
+  },
+  {
+    "name": "Outer apply",
+    "shortcut": "oa",
+    "category": "Clauses",
+    "body": "OUTER APPLY ",
+    "context": "clause"
+  },
+  {
+    "name": "Sort rows",
+    "shortcut": "ob",
+    "category": "Clauses",
+    "aliases": [
+      "orderby"
+    ],
+    "body": "ORDER BY $columns$",
+    "context": "clause"
+  },
+  {
+    "name": "Descending order",
+    "shortcut": "obd",
+    "category": "Clauses",
+    "body": "ORDER BY $column$ DESC",
+    "aliases": [
+      "obdsc"
+    ],
+    "context": "clause"
+  },
+  {
+    "name": "Page results",
+    "shortcut": "offrows",
+    "category": "Clauses",
+    "body": "OFFSET $offset$ ROWS FETCH NEXT $count$ ROWS ONLY",
+    "context": "clause"
+  },
+  {
+    "name": "Right join",
+    "shortcut": "rj",
+    "category": "Clauses",
+    "body": "RIGHT JOIN ",
+    "context": "clause"
+  },
+  {
+    "name": "Combine results",
+    "shortcut": "ua",
+    "category": "Clauses",
+    "body": "UNION ALL\n",
+    "context": "clause"
+  },
+  {
+    "name": "False predicate",
+    "shortcut": "w10",
+    "category": "Clauses",
+    "body": "WHERE 1 = 0",
+    "context": "clause"
+  },
+  {
+    "name": "True predicate",
+    "shortcut": "w11",
+    "category": "Clauses",
+    "body": "WHERE 1 = 1",
+    "context": "clause"
+  },
+  {
+    "name": "Exists predicate",
+    "shortcut": "we",
+    "category": "Clauses",
+    "body": "WHERE EXISTS (SELECT 1 FROM $source$ WHERE $condition$)",
+    "context": "clause"
+  },
+  {
+    "name": "Negative existence test",
+    "shortcut": "wne",
+    "category": "Clauses",
+    "body": "WHERE NOT EXISTS (SELECT 1 FROM $source$ WHERE $condition$)",
+    "context": "clause"
+  },
+  {
+    "name": "Delete with filter",
+    "shortcut": "del",
+    "category": "Data",
+    "aliases": [
+      "dfw",
+      "delete"
+    ],
+    "body": "DELETE FROM $target$ WHERE 1 = 0 AND $condition$;"
+  },
+  {
+    "name": "Delete from",
+    "shortcut": "df",
+    "category": "Data",
+    "body": "DELETE FROM $target$ WHERE 1 = 0;"
+  },
+  {
+    "name": "Insert into",
+    "shortcut": "ii",
+    "category": "Data",
+    "aliases": [
+      "ins",
+      "insinto"
+    ],
+    "body": "INSERT INTO "
+  },
+  {
+    "name": "Insert from query",
+    "shortcut": "iis",
+    "category": "Data",
+    "body": "INSERT INTO $target$ ($columns$)\nSELECT $values$ FROM $source$;",
+    "aliases": [
+      "insselect"
+    ]
+  },
+  {
+    "name": "INSERT with values",
+    "shortcut": "insert",
+    "category": "Data",
+    "aliases": [
+      "iv"
+    ],
+    "body": "INSERT INTO dbo.$Table$\n    ($columns$)\nVALUES\n    ($values$);\n"
+  },
+  {
+    "name": "Truncate table",
+    "shortcut": "tr",
+    "category": "Data",
+    "body": "TRUNCATE TABLE $TableName$;"
+  },
+  {
+    "name": "Update with a guard",
+    "shortcut": "upd",
+    "category": "Data",
+    "aliases": [
+      "usw",
+      "update"
+    ],
+    "body": "UPDATE $target$\nSET $column$ = $value$\nWHERE 1 = 0;"
+  },
+  {
+    "name": "Rows affected",
+    "shortcut": "rc",
+    "category": "Diagnostics",
+    "body": "SELECT @@ROWCOUNT;"
+  },
+  {
+    "name": "Current database",
+    "shortcut": "sdb",
+    "category": "Diagnostics",
+    "body": "SELECT DB_NAME();",
+    "aliases": [
+      "dbname"
+    ]
+  },
+  {
+    "name": "Enable IO statistics",
+    "shortcut": "sio",
+    "category": "Diagnostics",
+    "body": "SET STATISTICS IO ON;"
+  },
+  {
+    "name": "Object details",
+    "shortcut": "sph",
+    "category": "Diagnostics",
+    "body": "EXEC sys.sp_help N'$object$';",
+    "aliases": [
+      "sphelp"
+    ]
+  },
+  {
+    "name": "Index details",
+    "shortcut": "spi",
+    "category": "Diagnostics",
+    "body": "EXEC sys.sp_helpindex N'$object$';"
+  },
+  {
+    "name": "Session identifier",
+    "shortcut": "spid",
+    "category": "Diagnostics",
+    "body": "SELECT @@SPID;",
+    "aliases": [
+      "sessionid"
+    ]
+  },
+  {
+    "name": "Module text",
+    "shortcut": "spt",
+    "category": "Diagnostics",
+    "body": "EXEC sys.sp_helptext N'$object$';"
+  },
+  {
+    "name": "Active sessions",
+    "shortcut": "spw",
+    "category": "Diagnostics",
+    "body": "EXEC sys.sp_who2;"
+  },
+  {
+    "name": "Disable IO and time statistics",
+    "shortcut": "statoff",
+    "category": "Diagnostics",
+    "body": "SET STATISTICS IO OFF;\nSET STATISTICS TIME OFF;"
+  },
+  {
+    "name": "Enable IO and time statistics",
+    "shortcut": "staton",
+    "category": "Diagnostics",
+    "body": "SET STATISTICS IO ON;\nSET STATISTICS TIME ON;"
+  },
+  {
+    "name": "Enable time statistics",
+    "shortcut": "sti",
+    "category": "Diagnostics",
+    "body": "SET STATISTICS TIME ON;"
+  },
+  {
+    "name": "Server version",
+    "shortcut": "sver",
+    "category": "Diagnostics",
+    "body": "SELECT @@VERSION;",
+    "aliases": [
+      "versioninfo"
+    ]
+  },
+  {
+    "name": "Open transaction count",
+    "shortcut": "tc",
+    "category": "Diagnostics",
+    "body": "SELECT @@TRANCOUNT;"
+  },
+  {
+    "name": "Aggregate strings",
+    "shortcut": "aggstr",
+    "category": "Expressions",
+    "body": "STRING_AGG($value$, N', ')",
+    "context": "expression"
+  },
+  {
+    "name": "Cast expression",
+    "shortcut": "cas",
+    "category": "Expressions",
+    "aliases": [
+      "cast"
+    ],
+    "body": "CAST($value$ AS $type$)",
+    "context": "expression"
+  },
+  {
+    "name": "First non-null value",
+    "shortcut": "coa",
+    "category": "Expressions",
+    "aliases": [
+      "coalesce"
+    ],
+    "body": "COALESCE($first$, $second$)",
+    "context": "expression"
+  },
+  {
+    "name": "Convert value",
+    "shortcut": "conv",
+    "category": "Expressions",
+    "body": "CONVERT($type$, $value$)",
+    "context": "expression"
+  },
+  {
+    "name": "Conditional expression",
+    "shortcut": "cwh",
+    "category": "Expressions",
+    "body": "CASE WHEN $condition$ THEN $yes$ ELSE $no$ END",
+    "context": "expression"
+  },
+  {
+    "name": "Add date interval",
+    "shortcut": "da",
+    "category": "Expressions",
+    "body": "DATEADD(day, $days$, $date$)",
+    "context": "expression"
+  },
+  {
+    "name": "Difference in days",
+    "shortcut": "dd",
+    "category": "Expressions",
+    "body": "DATEDIFF(day, $first$, $last$)",
+    "context": "expression"
+  },
+  {
+    "name": "Last day of month",
+    "shortcut": "eom",
+    "category": "Expressions",
+    "body": "EOMONTH($date$)",
+    "context": "expression"
+  },
+  {
+    "name": "Current date and time",
+    "shortcut": "gd",
+    "category": "Expressions",
+    "aliases": [
+      "getdate",
+      "now"
+    ],
+    "body": "GETDATE()$cursor$",
+    "context": "expression"
+  },
+  {
+    "name": "Null substitution",
+    "shortcut": "isn",
+    "category": "Expressions",
+    "aliases": [
+      "isnull"
+    ],
+    "body": "ISNULL($value$, $fallback$)",
+    "context": "expression"
+  },
+  {
+    "name": "JSON scalar",
+    "shortcut": "jsv",
+    "category": "Expressions",
+    "body": "JSON_VALUE($document$, N'$.property')",
+    "context": "expression"
+  },
+  {
+    "name": "Null on equality",
+    "shortcut": "nif",
+    "category": "Expressions",
+    "aliases": [
+      "nullif"
+    ],
+    "body": "NULLIF($first$, $second$)",
+    "context": "expression"
+  },
+  {
+    "name": "Object identifier",
+    "shortcut": "obj",
+    "category": "Expressions",
+    "body": "OBJECT_ID(N'$object$')",
+    "context": "expression"
+  },
+  {
+    "name": "System timestamp",
+    "shortcut": "sdt",
+    "category": "Expressions",
+    "body": "SYSDATETIME()$cursor$",
+    "context": "expression"
+  },
+  {
+    "name": "Safe cast",
+    "shortcut": "tcas",
+    "category": "Expressions",
+    "aliases": [
+      "trycast"
+    ],
+    "body": "TRY_CAST($value$ AS $type$)",
+    "context": "expression"
+  },
+  {
+    "name": "Safe conversion",
+    "shortcut": "tconv",
+    "category": "Expressions",
+    "body": "TRY_CONVERT($type$, $value$)",
+    "context": "expression"
+  },
+  {
+    "name": "New unique identifier",
+    "shortcut": "uid",
+    "category": "Expressions",
+    "body": "NEWID()$cursor$",
+    "context": "expression"
+  },
+  {
+    "name": "BEGIN and END",
+    "shortcut": "be",
+    "category": "Flow",
+    "aliases": [
+      "block",
+      "beginend",
+      "wrap"
+    ],
+    "body": "BEGIN\n    $selected$$cursor$\nEND"
+  },
+  {
+    "name": "Common table expression",
+    "shortcut": "cte",
+    "category": "Flow",
+    "body": ";WITH cte AS (\n    SELECT $columns$ FROM $source$\n)\nSELECT * FROM cte;"
+  },
+  {
+    "name": "Declare variable",
+    "shortcut": "dec",
+    "category": "Flow",
+    "body": "DECLARE @$variable$ $type$;"
+  },
+  {
+    "name": "Conditional branches",
+    "shortcut": "ie",
+    "category": "Flow",
+    "body": "IF $condition$\nBEGIN\n    $yes$\nEND\nELSE\nBEGIN\n    $no$\nEND"
+  },
+  {
+    "name": "If rows exist",
+    "shortcut": "ife",
+    "category": "Flow",
+    "body": "IF EXISTS (SELECT 1 FROM $source$ WHERE $condition$)\nBEGIN\n    $selected$$cursor$\nEND"
+  },
+  {
+    "name": "If rows are missing",
+    "shortcut": "ifne",
+    "category": "Flow",
+    "body": "IF NOT EXISTS (SELECT 1 FROM $source$ WHERE $condition$)\nBEGIN\n    $selected$$cursor$\nEND"
+  },
+  {
+    "name": "Print message",
+    "shortcut": "prn",
+    "category": "Flow",
+    "body": "PRINT N'$message$';"
+  },
+  {
+    "name": "Return status",
+    "shortcut": "ret",
+    "category": "Flow",
+    "body": "RETURN $status$;"
+  },
+  {
+    "name": "Suppress row count",
+    "shortcut": "snc",
+    "category": "Flow",
+    "body": "SET NOCOUNT ON;"
+  },
+  {
+    "name": "Abort on error",
+    "shortcut": "sxa",
+    "category": "Flow",
+    "body": "SET XACT_ABORT ON;"
+  },
+  {
+    "name": "Transaction",
+    "shortcut": "tran",
+    "description": "BEGIN TRANSACTION with rollback and conditional commit",
+    "body": "BEGIN TRANSACTION;\nBEGIN TRY\n    $statements$\nEND TRY\nBEGIN CATCH\n    IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;\n    THROW;\nEND CATCH;\nIF @@TRANCOUNT > 0 COMMIT TRANSACTION;\n",
+    "category": "Flow",
+    "aliases": [
+      "transaction"
+    ]
+  },
+  {
+    "name": "TRY/CATCH",
+    "shortcut": "try",
+    "description": "BEGIN TRY ... END CATCH with rethrow",
+    "body": "BEGIN TRY\n    $statements$\nEND TRY\nBEGIN CATCH\n    IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;\n    THROW;\nEND CATCH\n",
+    "category": "Flow",
+    "aliases": [
+      "trycatch",
+      "tcblock"
+    ]
+  },
+  {
+    "name": "Conditional loop",
+    "shortcut": "whl",
+    "category": "Flow",
+    "body": "WHILE $condition$\nBEGIN\n    $statements$\nEND"
+  },
+  {
+    "name": "Alter procedure",
+    "shortcut": "ap",
+    "category": "Objects",
+    "body": "ALTER PROCEDURE dbo.$ProcedureName$\nAS\nBEGIN\n    SET NOCOUNT ON;\n    $statements$\nEND"
+  },
+  {
+    "name": "Alter table",
+    "shortcut": "at",
+    "category": "Objects",
+    "body": "ALTER TABLE $TableName$ ADD $column$ $type$ NULL;"
+  },
+  {
+    "name": "Create or alter procedure",
+    "shortcut": "cap",
+    "category": "Objects",
+    "body": "CREATE OR ALTER PROCEDURE dbo.$ProcedureName$\nAS\nBEGIN\n    SET NOCOUNT ON;\n    $statements$\nEND"
+  },
+  {
+    "name": "Create or alter view",
+    "shortcut": "cav",
+    "category": "Objects",
+    "body": "CREATE OR ALTER VIEW dbo.$ViewName$ AS\nSELECT $columns$ FROM $source$;"
+  },
+  {
+    "name": "Create clustered index",
+    "shortcut": "cci",
+    "category": "Objects",
+    "body": "CREATE CLUSTERED INDEX $IndexName$ ON $TableName$ ($columns$);"
+  },
+  {
+    "name": "Create scalar function",
+    "shortcut": "cf",
+    "category": "Objects",
+    "body": "CREATE FUNCTION dbo.$FunctionName$(@value INT)\nRETURNS INT\nAS\nBEGIN\n    RETURN @value;\nEND"
+  },
+  {
+    "name": "Create index",
+    "shortcut": "ci",
+    "category": "Objects",
+    "body": "CREATE INDEX $IndexName$ ON $TableName$ ($columns$);"
+  },
+  {
+    "name": "Create nonclustered index",
+    "shortcut": "cni",
+    "category": "Objects",
+    "body": "CREATE NONCLUSTERED INDEX $IndexName$ ON $TableName$ ($columns$);"
+  },
+  {
+    "name": "Create procedure",
+    "shortcut": "cp",
+    "category": "Objects",
+    "body": "CREATE PROCEDURE dbo.$ProcedureName$\nAS\nBEGIN\n    SET NOCOUNT ON;\n    $statements$\nEND"
+  },
+  {
+    "name": "Create table",
+    "shortcut": "ct",
+    "category": "Objects",
+    "body": "CREATE TABLE dbo.$TableName$ (\n    Id INT NOT NULL PRIMARY KEY,\n    $column$ $type$ NULL\n);"
+  },
+  {
+    "name": "Create temporary table",
+    "shortcut": "ctt",
+    "category": "Objects",
+    "body": "CREATE TABLE #$TempName$ (\n    Id INT NOT NULL PRIMARY KEY\n);",
+    "aliases": [
+      "temp"
+    ]
+  },
+  {
+    "name": "Declare table variable",
+    "shortcut": "ctv",
+    "category": "Objects",
+    "body": "DECLARE @$TableName$ TABLE (Id INT NOT NULL);"
+  },
+  {
+    "name": "Create view",
+    "shortcut": "cv",
+    "category": "Objects",
+    "body": "CREATE VIEW dbo.$ViewName$ AS\nSELECT $columns$ FROM $source$;"
+  },
+  {
+    "name": "Drop temporary table",
+    "shortcut": "dtt",
+    "category": "Objects",
+    "body": "DROP TABLE IF EXISTS #$TempName$;"
+  },
+  {
+    "name": "Stored procedure",
+    "shortcut": "proc",
+    "description": "CREATE OR ALTER PROCEDURE with TRY/CATCH",
+    "body": "CREATE OR ALTER PROCEDURE dbo.$ProcedureName$\n    @Parameter1 INT\nAS\nBEGIN\n    SET NOCOUNT ON;\n    BEGIN TRY\n        $statements$\n    END TRY\n    BEGIN CATCH\n        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;\n        THROW;\n    END CATCH\nEND\n",
+    "category": "Objects",
+    "aliases": [
+      "capproc"
+    ]
+  },
+  {
+    "name": "Count rows",
+    "shortcut": "scf",
+    "category": "Queries",
+    "aliases": [
+      "count",
+      "scount",
+      "scountrows",
+      "countfrom"
+    ],
+    "body": "SELECT COUNT(*) FROM "
+  },
+  {
+    "name": "Distinct rows",
+    "shortcut": "sdf",
+    "category": "Queries",
+    "aliases": [
+      "distinctfrom"
+    ],
+    "body": "SELECT DISTINCT $columns$ FROM $source$"
+  },
+  {
+    "name": "SELECT with JOIN",
+    "shortcut": "select",
+    "category": "Queries",
+    "aliases": [
+      "sjoin"
+    ],
+    "body": "SELECT\n    $columns$\nFROM dbo.$Table$ AS t\nINNER JOIN dbo.$JoinedTable$ AS j ON j.Id = t.$JoinColumn$;"
+  },
+  {
+    "name": "SELECT columns",
+    "shortcut": "sf",
+    "category": "Queries",
+    "aliases": [
+      "sel",
+      "sfrom",
+      "selcols"
+    ],
+    "body": "SELECT $columns$ FROM $source$"
+  },
+  {
+    "name": "SELECT all columns",
+    "shortcut": "ssf",
+    "category": "Queries",
+    "aliases": [
+      "star"
+    ],
+    "body": "SELECT * FROM "
+  },
+  {
+    "name": "First 10 rows",
+    "shortcut": "st10",
+    "category": "Queries",
+    "body": "SELECT TOP (10) * FROM "
+  },
+  {
+    "name": "First 100 rows",
+    "shortcut": "st100",
+    "category": "Queries",
+    "body": "SELECT TOP (100) * FROM "
+  },
+  {
+    "name": "First 1000 rows",
+    "shortcut": "st1000",
+    "category": "Queries",
+    "body": "SELECT TOP (1000) * FROM "
+  },
+  {
+    "name": "Current UTC time",
+    "shortcut": "sutc",
+    "category": "Queries",
+    "body": "SELECT SYSUTCDATETIME() AS UtcTime;"
+  },
+  {
+    "name": "Partition size",
+    "shortcut": "cntov",
+    "category": "Windows",
+    "body": "COUNT(*) OVER (PARTITION BY $partition$)",
+    "context": "expression"
+  },
+  {
+    "name": "Dense rank",
+    "shortcut": "dr",
+    "category": "Windows",
+    "body": "DENSE_RANK() OVER (ORDER BY $sort$)",
+    "context": "expression"
+  },
+  {
+    "name": "Previous row",
+    "shortcut": "lag",
+    "category": "Windows",
+    "body": "LAG($value$) OVER (ORDER BY $sort$)",
+    "context": "expression"
+  },
+  {
+    "name": "Next row",
+    "shortcut": "lead",
+    "category": "Windows",
+    "body": "LEAD($value$) OVER (ORDER BY $sort$)",
+    "context": "expression"
+  },
+  {
+    "name": "Rank with gaps",
+    "shortcut": "rk",
+    "category": "Windows",
+    "body": "RANK() OVER (ORDER BY $sort$)",
+    "context": "expression"
+  },
+  {
+    "name": "Number rows",
+    "shortcut": "rn",
+    "category": "Windows",
+    "aliases": [
+      "rownum"
+    ],
+    "body": "ROW_NUMBER() OVER (ORDER BY $sort$)",
+    "context": "expression"
+  },
+  {
+    "name": "Number rows by partition",
+    "shortcut": "rnp",
+    "category": "Windows",
+    "body": "ROW_NUMBER() OVER (PARTITION BY $partition$ ORDER BY $sort$)",
+    "context": "expression"
+  },
+  {
+    "name": "Running total",
+    "shortcut": "rsum",
+    "category": "Windows",
+    "body": "SUM($value$) OVER (ORDER BY $sort$ ROWS UNBOUNDED PRECEDING)",
+    "context": "expression"
+  }
+]

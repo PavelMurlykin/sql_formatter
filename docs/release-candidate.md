@@ -41,11 +41,11 @@ separately in [release validation](../release/VALIDATION.md).
 
 | Host | Package | Adapter version |
 | --- | --- | --- |
-| VS 2022 17.14 x64 | TSqlFormatter.VS2022.vsix | 1.0.4 |
-| VS 2026 18.x x64 | TSqlFormatter.VS2026.vsix | 1.0.4 |
-| SSMS 20 x86 | TSqlFormatter.SSMS20.vsix + Install-SSMS20.ps1 | 1.0.4 |
-| SSMS 22 x64 | TSqlFormatter.SSMS22.vsix | 1.0.4 |
-| CLI, .NET 10 Runtime | TSqlFormatter.Tool.1.0.4.nupkg | 1.0.4 |
+| VS 2022 17.14 x64 | TSqlFormatter.VS2022.vsix | 1.0.5 |
+| VS 2026 18.x x64 | TSqlFormatter.VS2026.vsix | 1.0.5 |
+| SSMS 20 x86 | TSqlFormatter.SSMS20.vsix + Install-SSMS20.ps1 | 1.0.5 |
+| SSMS 22 x64 | TSqlFormatter.SSMS22.vsix | 1.0.5 |
+| CLI, .NET 10 Runtime | TSqlFormatter.Tool.1.0.5.nupkg | 1.0.5 |
 
 Local reference inputs are described in [configuration guidance](../examples/profiles/README.md).
 
@@ -59,13 +59,15 @@ the modern SDK. The shared formatter and settings are bundled in all packages.
 Install the additional local CLI without publishing:
 
 ```powershell
-dotnet tool install TSqlFormatter.Tool --tool-path artifacts/eval-tool --source release --version 1.0.4
+dotnet tool install TSqlFormatter.Tool --tool-path artifacts/eval-tool --source release --version 1.0.5
 .\artifacts\eval-tool\tsqlformat.exe query.sql --check
 ```
 
 These are unsigned local packages. Existing historical IDE matrices
 describe only their stated versions; they do not certify the new four packages
 or every minor host version. No stable public release is claimed.
+
+Version 1.0.5 ships 100 categorized snippets. Tab expansion runs in SSMS 20 and 22. See the [library](user-manual.en.md#sql-snippet-library).
 
 Version 1.0.4 extends [Quick SQL](user-manual.en.md#quick-sql-with-tab-in-ssms-20-and-22)
 in SSMS 20 and 22 with offline shortcut expansion, numeric TOP shortcuts and field navigation.

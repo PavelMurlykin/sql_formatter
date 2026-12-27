@@ -1623,7 +1623,8 @@ public sealed class SqlFormatterPackage : AsyncPackage
             length = selected.Length;
         }
 
-        var expanded = SnippetExpander.Expand(snippet.Body);
+        var defaults = CreateIdeOptions();
+        var expanded = SnippetInsertion.Prepare(snippet.Body, editor.Path, defaults, snapshot, start, length);
         if (!editor.TryApplyEdit(snapshot, start, length, expanded.Text,
                 "Insert T-SQL Snippet", editorAdapters, undoRegistry))
         {
@@ -1632,6 +1633,7 @@ public sealed class SqlFormatterPackage : AsyncPackage
         }
 
         var updated = textView.TextBuffer.CurrentSnapshot;
+        if (expanded.Parameters.Count == 0) SnippetInsertion.Position(textView, expanded, start);
         if (expanded.Parameters.Count > 0)
         {
             var absolute = new SqlTextSpan[expanded.Parameters.Count];

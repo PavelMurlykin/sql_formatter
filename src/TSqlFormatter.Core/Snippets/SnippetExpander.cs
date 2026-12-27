@@ -5,12 +5,14 @@ namespace TSqlFormatter.Core.Snippets;
 /// <summary>A snippet body with $parameter$ placeholders resolved to text and navigation spans.</summary>
 public sealed class ExpandedSnippet
 {
-    public ExpandedSnippet(string text, IReadOnlyList<SqlTextSpan> parameters)
+    public ExpandedSnippet(string text, IReadOnlyList<SqlTextSpan> parameters, int? cursor = null)
     {
+        Cursor = cursor;
         Text = text ?? throw new ArgumentNullException(nameof(text));
         Parameters = parameters ?? throw new ArgumentNullException(nameof(parameters));
     }
 
+    public int? Cursor { get; }
     public string Text { get; }
 
     /// <summary>Parameter occurrences in navigation order, as offsets into <see cref="Text"/>.</summary>
@@ -20,7 +22,7 @@ public sealed class ExpandedSnippet
 /// <summary>Expands snippet bodies by replacing $name$ placeholders with the name text.</summary>
 public static class SnippetExpander
 {
-    public static ExpandedSnippet Expand(string body)
+    public static ExpandedSnippet Expand(string body, string selected = "")
     {
         if (body is null)
         {
@@ -29,6 +31,7 @@ public static class SnippetExpander
 
         var text = new System.Text.StringBuilder(body.Length);
         var parameters = new List<SqlTextSpan>();
+        int? cursor = null;
         var index = 0;
         while (index < body.Length)
         {
@@ -50,12 +53,19 @@ public static class SnippetExpander
 
             var name = body.Substring(index + 1, closing - index - 1);
             var start = text.Length;
-            text.Append(name);
-            parameters.Add(new SqlTextSpan(start, name.Length));
+            if (name.Equals("selected", StringComparison.OrdinalIgnoreCase))
+                text.Append(selected);
+            else if (name.Equals("cursor", StringComparison.OrdinalIgnoreCase) || name.Equals("end", StringComparison.OrdinalIgnoreCase))
+                cursor ??= start;
+            else
+            {
+                text.Append(name);
+                parameters.Add(new SqlTextSpan(start, name.Length));
+            }
             index = closing + 1;
         }
 
-        return new ExpandedSnippet(text.ToString(), parameters);
+        return new ExpandedSnippet(text.ToString(), parameters, cursor);
     }
 
     private static bool IsValidPlaceholder(string body, int start, int closing)

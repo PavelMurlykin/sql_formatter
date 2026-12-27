@@ -22,8 +22,8 @@ public sealed class SnippetPickerWindow : Form
         ShowInTaskbar = false;
         MinimizeBox = false;
         MaximizeBox = false;
-        Size = new Size(580, 380);
-        MinimumSize = new Size(420, 260);
+        Size = new Size(820, 490);
+        MinimumSize = new Size(640, 300);
 
         var buttons = new Panel { Dock = DockStyle.Bottom, Height = 44 };
         var cancel = new Button
@@ -32,14 +32,14 @@ public sealed class SnippetPickerWindow : Form
             DialogResult = DialogResult.Cancel,
             Size = new Size(90, 28),
             Anchor = AnchorStyles.Bottom | AnchorStyles.Right,
-            Location = new Point(470, 8)
+            Location = new Point(710, 8)
         };
         var insert = new Button
         {
             Text = SettingsAppearance.Text("Вставить", "Insert"),
             Size = new Size(90, 28),
             Anchor = AnchorStyles.Bottom | AnchorStyles.Right,
-            Location = new Point(370, 8)
+            Location = new Point(610, 8)
         };
         insert.Click += (_, _) => Accept();
         buttons.Controls.Add(insert);
@@ -55,9 +55,10 @@ public sealed class SnippetPickerWindow : Form
             FullRowSelect = true,
             HideSelection = false
         };
-        snippetList.Columns.Add(SettingsAppearance.Text("Ярлык", "Shortcut"), 90);
+        snippetList.Columns.Add(SettingsAppearance.Text("Ярлык", "Shortcut"), 155);
         snippetList.Columns.Add(SettingsAppearance.Text("Имя", "Name"), 170);
         snippetList.Columns.Add(SettingsAppearance.Text("Описание", "Description"), 270);
+        snippetList.Columns.Add(SettingsAppearance.Text("Категория", "Category"), 130);
         snippetList.DoubleClick += (_, _) => Accept();
         snippetList.KeyDown += (_, args) =>
         {
@@ -71,6 +72,7 @@ public sealed class SnippetPickerWindow : Form
         Controls.Add(snippetList);
         Controls.Add(filterBox);
         Controls.Add(buttons);
+        AcceptButton = insert;
         CancelButton = cancel;
         Shown += (_, _) =>
         {
@@ -88,18 +90,20 @@ public sealed class SnippetPickerWindow : Form
         {
             snippetList.Items.Clear();
             var filter = filterBox.Text.Trim();
-            foreach (var snippet in snippets)
+            foreach (var snippet in snippets.OrderByDescending(s => s.Triggers.Contains(filter, StringComparer.OrdinalIgnoreCase))
+                .ThenBy(s => s.Category).ThenBy(s => s.Name))
             {
                 if (filter.Length > 0 &&
-                    !Contains(snippet.Shortcut, filter) && !Contains(snippet.Name, filter) &&
+                    !snippet.Triggers.Any(key => Contains(key, filter)) && !Contains(snippet.Category, filter) && !Contains(snippet.Name, filter) &&
                     !(snippet.Description is { } description && Contains(description, filter)))
                 {
                     continue;
                 }
 
-                var item = new ListViewItem(snippet.Shortcut) { Tag = snippet };
+                var item = new ListViewItem(string.Join(", ", snippet.Triggers)) { Tag = snippet };
                 item.SubItems.Add(snippet.Name);
-                item.SubItems.Add(snippet.Description ?? string.Empty);
+                item.SubItems.Add(snippet.Description ?? snippet.Body.Split('\n')[0].Trim());
+                item.SubItems.Add(snippet.Category);
                 snippetList.Items.Add(item);
             }
 

@@ -75,7 +75,7 @@ public sealed class QuickSql
         if (!star)
         {
             if (shortcuts.TryFind(sql, caret, out int start, out string? body) &&
-                SnippetShortcuts.IsCode(sql, start, caret))
+                shortcuts.IsCode(sql, start, caret))
                 return new QuickSql(QuickSqlAction.Snippet, new SqlTextSpan(start, caret - start),
                     Array.Empty<QuickSqlSource>(), body);
             if (caret == 0 || char.IsWhiteSpace(sql[caret - 1]) ||

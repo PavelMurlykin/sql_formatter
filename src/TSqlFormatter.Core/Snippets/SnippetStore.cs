@@ -8,58 +8,12 @@ namespace TSqlFormatter.Core.Snippets;
 /// </summary>
 public sealed class SnippetStore
 {
-    private const string BuiltInJson = @"
-[
-  {
-    ""name"": ""SELECT all columns"",
-    ""shortcut"": ""ssf"",
-    ""description"": ""SELECT * FROM"",
-    ""body"": ""SELECT * FROM ""
-  },
-  {
-    ""name"": ""SELECT columns"",
-    ""shortcut"": ""sf"",
-    ""description"": ""SELECT columns FROM source"",
-    ""body"": ""SELECT $columns$ FROM $source$""
-  },
-  {
-    ""name"": ""Count rows"",
-    ""shortcut"": ""scf"",
-    ""description"": ""SELECT COUNT(*) FROM"",
-    ""body"": ""SELECT COUNT(*) FROM ""
-  },
-  {
-    ""name"": ""Stored procedure"",
-    ""shortcut"": ""proc"",
-    ""description"": ""CREATE OR ALTER PROCEDURE with TRY/CATCH"",
-    ""body"": ""CREATE OR ALTER PROCEDURE dbo.$ProcedureName$\n    @Parameter1 INT\nAS\nBEGIN\n    SET NOCOUNT ON;\n    BEGIN TRY\n        $statements$\n    END TRY\n    BEGIN CATCH\n        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;\n        THROW;\n    END CATCH\nEND\n""
-  },
-  {
-    ""name"": ""TRY/CATCH"",
-    ""shortcut"": ""try"",
-    ""description"": ""BEGIN TRY ... END CATCH with rethrow"",
-    ""body"": ""BEGIN TRY\n    $statements$\nEND TRY\nBEGIN CATCH\n    IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;\n    THROW;\nEND CATCH\n""
-  },
-  {
-    ""name"": ""Transaction"",
-    ""shortcut"": ""tran"",
-    ""description"": ""BEGIN TRANSACTION with rollback and conditional commit"",
-    ""body"": ""BEGIN TRANSACTION;\nBEGIN TRY\n    $statements$\nEND TRY\nBEGIN CATCH\n    IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;\n    THROW;\nEND CATCH;\nIF @@TRANCOUNT > 0 COMMIT TRANSACTION;\n""
-  },
-  {
-    ""name"": ""SELECT with JOIN"",
-    ""shortcut"": ""select"",
-    ""description"": ""SELECT template with an INNER JOIN"",
-    ""body"": ""SELECT\n    $columns$\nFROM dbo.$Table$ AS t\nINNER JOIN dbo.$JoinedTable$ AS j ON j.Id = t.$JoinColumn$;\n""
-  },
-  {
-    ""name"": ""INSERT"",
-    ""shortcut"": ""insert"",
-    ""description"": ""INSERT template with a column list"",
-    ""body"": ""INSERT INTO dbo.$Table$\n    ($columns$)\nVALUES\n    ($values$);\n""
-  }
-]
-";
+    private static IReadOnlyList<SqlSnippet> LoadLibrary()
+    {
+        using var stream = typeof(SnippetStore).Assembly.GetManifestResourceStream("TSqlFormatter.Snippets.BuiltIn.json");
+        using var reader = new StreamReader(stream!);
+        return SnippetJson.Parse(reader.ReadToEnd());
+    }
 
     private readonly string? _userDirectory;
 
@@ -72,7 +26,7 @@ public sealed class SnippetStore
         Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
         ".tsqlformatter", "snippets");
 
-    public static IReadOnlyList<SqlSnippet> BuiltIn { get; } = SnippetJson.Parse(BuiltInJson);
+    public static IReadOnlyList<SqlSnippet> BuiltIn { get; } = LoadLibrary();
 
     public IReadOnlyList<SqlSnippet> Load()
     {
@@ -86,7 +40,7 @@ public sealed class SnippetStore
         try
         {
             Directory.CreateDirectory(directory);
-            foreach (var file in Directory.EnumerateFiles(directory, "*.json"))
+            foreach (var file in Directory.EnumerateFiles(directory, "*.json").OrderBy(f => f, StringComparer.OrdinalIgnoreCase))
             {
                 try
                 {
@@ -95,7 +49,17 @@ public sealed class SnippetStore
                     {
                         foreach (var snippet in snippets)
                         {
-                            merged[snippet.Key] = snippet;
+                            // A replacement of a primary key inherits its synonyms. An explicit
+                            // override of one synonym hides that spelling on its former owner.
+                            merged.TryGetValue(snippet.Key, out var original);
+                            var aliases = snippet.Aliases.Concat(original?.Aliases ?? Array.Empty<string>()).ToArray();
+                            aliases = aliases.Where(a => !merged.ContainsKey(a)).ToArray();
+                            var reserved = new HashSet<string>(aliases, StringComparer.OrdinalIgnoreCase) { snippet.Key };
+                            foreach (var other in merged.Values.Where(s => s.Aliases.Any(reserved.Contains)).ToArray())
+                                merged[other.Key] = new SqlSnippet(other.Name, other.Shortcut, other.Body, other.Description,
+                                    other.Category, other.Aliases.Where(a => !reserved.Contains(a)), other.Context);
+                            merged[snippet.Key] = new SqlSnippet(snippet.Name, snippet.Shortcut, snippet.Body,
+                                snippet.Description, original?.ChangesData == true ? original.Category : snippet.Category, aliases, original?.Context ?? snippet.Context);
                         }
                     }
                 }
