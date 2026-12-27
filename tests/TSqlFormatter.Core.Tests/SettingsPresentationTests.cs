@@ -21,13 +21,25 @@ public sealed class SettingsPresentationTests
         Assert.Equal("SQL Formatter", menu.Element(ns + "Strings")!.Element(ns + "ButtonText")!.Value);
         Assert.Contains(document.Descendants(ns + "Group"), g => (string?)g.Element(ns + "Parent")!.Attribute("id") == "IDM_VS_CTXT_CODEWIN");
         var buttons = document.Descendants(ns + "Button").ToArray();
-        var binding = Assert.Single(document.Descendants(ns + "KeyBinding"));
+        var bindings = document.Descendants(ns + "KeyBinding").ToArray();
+        bool ssms = adapter == "Ssms";
+        Assert.Equal(ssms ? 2 : 1, bindings.Length);
+        if (ssms)
+        {
+            var refresh = Assert.Single(bindings, b => (string?)b.Attribute("id") == "cmdRefreshMetadata");
+            Assert.Equal("GUID_TextEditorFactory", (string?)refresh.Attribute("editor"));
+            Assert.Equal("D", (string?)refresh.Attribute("key1"));
+            Assert.Equal("Ctrl Shift", (string?)refresh.Attribute("mod1"));
+            Assert.Contains(buttons, b => (string?)b.Attribute("id") == "cmdRefreshMetadata" &&
+                (string?)b.Element(ns + "Parent")!.Attribute("id") == "grpSqlFormatter");
+        }
+        var binding = Assert.Single(bindings, b => (string?)b.Attribute("id") == "cmdFormatDocument");
         Assert.Equal("guidCommandSet", (string?)binding.Attribute("guid"));
         Assert.Equal("cmdFormatDocument", (string?)binding.Attribute("id"));
         Assert.Equal("GUID_TextEditorFactory", (string?)binding.Attribute("editor"));
         Assert.Equal("F", (string?)binding.Attribute("key1"));
         Assert.Equal("Shift Alt", (string?)binding.Attribute("mod1"));
-        Assert.Equal(24, buttons.Length);
+        Assert.Equal(ssms ? 25 : 24, buttons.Length);
         var save = Assert.Single(menus, m => (string?)m.Attribute("id") == "menuSaveResults");
         Assert.Equal("grpResultGrid", (string?)save.Element(ns + "Parent")!.Attribute("id"));
         var grid = Assert.Single(document.Descendants(ns + "Group"), g => (string?)g.Attribute("id") == "grpResultGrid");
@@ -42,7 +54,7 @@ public sealed class SettingsPresentationTests
         Assert.True(StringComparer.Ordinal.Compare((string?)menuGroups[0].Attribute("priority"), (string?)menuGroups[1].Attribute("priority")) < 0);
         var settings = Assert.Single(buttons, b => (string?)b.Element(ns + "Parent")?.Attribute("id") == "grpSettings");
         Assert.Equal("cmdSettings", (string?)settings.Attribute("id"));
-        Assert.Equal(17, buttons.Count(b => (string?)b.Element(ns + "Parent")?.Attribute("id") == "grpSqlFormatter"));
+        Assert.Equal(ssms ? 18 : 17, buttons.Count(b => (string?)b.Element(ns + "Parent")?.Attribute("id") == "grpSqlFormatter"));
         Assert.Contains(buttons, b => (string?)b.Attribute("id") == "cmdFormatDocument");
         Assert.Contains(buttons, b => (string?)b.Attribute("id") == "cmdFormatProtectedRegion"
             && (string?)b.Element(ns + "Parent")!.Attribute("id") == "grpSqlFormatter");

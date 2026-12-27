@@ -93,6 +93,14 @@ public sealed class SsmsPackage : AsyncPackage
                 format.Visible = format.Enabled = ActiveQueryEditor.TryRead(textManager, out _, monitorSelection);
             };
             commands.AddCommand(format);
+            var refresh = new OleMenuCommand((_, _) => quickSql?.RefreshMetadata(), new CommandID(CommandSet, 0x0221));
+            refresh.BeforeQueryStatus += (_, _) =>
+            {
+                refresh.Text = SettingsAppearance.Text("Обновить метаданные SQL", "Refresh SQL Metadata");
+                refresh.Visible = ActiveQueryEditor.TryRead(textManager, out _, monitorSelection);
+                refresh.Enabled = refresh.Visible && quickSql != null && ((SsmsOptionsPage)GetDialogPage(typeof(SsmsOptionsPage))).QuickSqlCatalog;
+            };
+            commands.AddCommand(refresh);
             _ = new ExplorerFormattingCommand(commands, CommandSet, dte, runningDocumentTable, editorAdapters, undoRegistry,
                 JoinableTaskFactory, DisposalToken, () => fullSettings.ResolveOptions(((SsmsOptionsPage)GetDialogPage(typeof(SsmsOptionsPage))).CreateOptions()),
                 ShowMessage, message => ActivityLog.LogInformation("T-SQL Formatter SSMS", message));

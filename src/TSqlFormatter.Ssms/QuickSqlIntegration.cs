@@ -56,6 +56,8 @@ internal sealed class QuickSqlIntegration : IVsTextManagerEvents, IDisposable
         this.undo = undo;
         this.tasks = tasks;
         this.options = options;
+        metadata.Enabled = options.QuickSqlCatalog;
+        options.CatalogChanged += CatalogChanged;
         this.profile = profile;
         this.dte = dte;
         this.shutdown = shutdown;
@@ -114,6 +116,10 @@ internal sealed class QuickSqlIntegration : IVsTextManagerEvents, IDisposable
         ThreadHelper.ThrowIfNotOnUIThread();
         if (windows != null) windows.WindowActivated -= WindowActivated;
         events?.Unadvise(cookie);
+        options.CatalogChanged -= CatalogChanged;
+        metadata.Enabled = false;
+        reads.Cancel();
+        reads.Dispose();
         shortcuts.Dispose();
         foreach (var view in filters.Keys.ToArray()) OnUnregisterView(view);
     }
@@ -226,28 +232,109 @@ internal sealed class QuickSqlIntegration : IVsTextManagerEvents, IDisposable
         }
 
         var database = active.Database;
+        var session = QuickSqlCatalog.SessionId(active);
         var clone = (DbConnection)((ICloneable)active).Clone();
-        tasks.RunAsync(() => ApplyAsync(editor, snapshot, caret, plan, active, clone, database))
+        tasks.RunAsync(() => ApplyAsync(editor, snapshot, caret, plan, active, clone, database, session))
             .FileAndForget("TSqlFormatter.Ssms/QuickSql");
         return true;
     }
 
-    private async Task ApplyAsync(ActiveQueryEditor editor, ITextSnapshot snapshot, int caret, QuickSql plan,
-        DbConnection active, DbConnection clone, string database)
+    private readonly TSqlFormatter.Core.Metadata.SqlServerMetadataService metadata = new();
+    private CancellationTokenSource reads = new();
+
+    private void CatalogChanged(bool enabled)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        metadata.Enabled = enabled;
+        if (enabled) return;
+        var pending = reads;
+        reads = new CancellationTokenSource();
+        pending.Cancel();
+        pending.Dispose();
+    }
+
+    internal void RefreshMetadata()
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        if (!options.QuickSqlCatalog || shutdown.IsCancellationRequested)
+        {
+            Status(SettingsAppearance.Text("Чтение метаданных отключено.", "Catalog access is disabled."));
+            return;
+        }
+        try
+        {
+            var active = QuickSqlCatalog.Active(selection);
+            if (active == null)
+            {
+                Status(SettingsAppearance.Text("Нет подключения текущей вкладки.", "No active query connection."));
+                return;
+            }
+            var database = active.Database;
+            var session = QuickSqlCatalog.SessionId(active);
+            var clone = (DbConnection)((ICloneable)active).Clone();
+            Status(SettingsAppearance.Text("Чтение метаданных…", "Loading metadata…"));
+            tasks.RunAsync(() => RefreshAsync(active, clone, database, session))
+                .FileAndForget("TSqlFormatter.Ssms/RefreshMetadata");
+        }
+        catch (Exception ex)
+        {
+            LogFailure(ex);
+            Status(SettingsAppearance.Text("Подключение недоступно.", "Connection unavailable."));
+        }
+    }
+
+    private async Task RefreshAsync(DbConnection active, DbConnection clone, string database, Guid? session)
     {
         try
         {
-            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(shutdown);
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(shutdown, reads.Token);
+            timeout.CancelAfter(TimeSpan.FromSeconds(20));
+            using (clone)
+            {
+                var catalog = await Task.Run(() => QuickSqlCatalog.ReadAsync(clone, database,
+                    (db, ct) => metadata.ReadAsync(db, true, ct), timeout.Token), timeout.Token);
+                await tasks.SwitchToMainThreadAsync(shutdown);
+                timeout.Token.ThrowIfCancellationRequested();
+                if (!options.QuickSqlCatalog || !ReferenceEquals(active, QuickSqlCatalog.Active(selection)) ||
+                    session != QuickSqlCatalog.SessionId(active) || !string.Equals(database, active.Database, StringComparison.Ordinal)) return;
+                int tables = catalog.Objects.Values.Count(t => t.Kind == "U");
+                int views = catalog.Objects.Values.Count(t => t.Kind == "V");
+                var message = string.Format(SettingsAppearance.Text("Каталог обновлён. Таблиц {0}, представлений {1}, столбцов {2}, связей {3}, параметров {4}.",
+                    "Catalog refreshed. Tables {0}, views {1}, columns {2}, foreign keys {3}, parameters {4}."),
+                    tables, views, catalog.Columns.Count, catalog.ForeignKeys.Count, catalog.Parameters.Count);
+                Trace("metadata refreshed");
+                Status(message);
+            }
+        }
+        catch (OperationCanceledException) when (!metadata.Enabled) { }
+        catch (Exception ex) when (!shutdown.IsCancellationRequested)
+        {
+            await tasks.SwitchToMainThreadAsync(shutdown);
+            LogFailure(ex);
+            Status(SettingsAppearance.Text("Не удалось обновить метаданные.", "Unable to refresh metadata."));
+        }
+        catch (OperationCanceledException) { }
+    }
+
+    private async Task ApplyAsync(ActiveQueryEditor editor, ITextSnapshot snapshot, int caret, QuickSql plan,
+        DbConnection active, DbConnection clone, string database, Guid? session)
+    {
+        try
+        {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(shutdown, reads.Token);
             timeout.CancelAfter(TimeSpan.FromSeconds(8));
             string? replacement;
             using (clone)
-                replacement = await Task.Run(() => QuickSqlCatalog.ExpandAsync(clone, database, plan, timeout.Token), timeout.Token);
+                replacement = await Task.Run(() => QuickSqlCatalog.ReadAsync(clone, database,
+                    (db, ct) => metadata.ExpandAsync(db, plan, hit => Trace(hit ? "catalog hit" : "catalog loaded"), ct),
+                    timeout.Token), timeout.Token);
             await tasks.SwitchToMainThreadAsync(shutdown);
+            timeout.Token.ThrowIfCancellationRequested();
             Trace(replacement == null ? "no match" : "resolved");
             if (!options.QuickSql || !options.QuickSqlCatalog ||
                 !ActiveQueryEditor.TryRead(manager, out var current, selection) ||
                 !ReferenceEquals(current.View, editor.View) || !ReferenceEquals(active, QuickSqlCatalog.Active(selection)) ||
-                !string.Equals(database, active.Database, StringComparison.Ordinal) ||
+                session != QuickSqlCatalog.SessionId(active) || !string.Equals(database, active.Database, StringComparison.Ordinal) ||
                 !current.TryCaptureCaret(adapters, out var latest, out var position) ||
                 !ReferenceEquals(snapshot, latest) || position != caret ||
                 adapters.GetWpfTextView(current.View) is not { HasAggregateFocus: true, Selection.IsEmpty: true } view) return;
@@ -266,6 +353,7 @@ internal sealed class QuickSqlIntegration : IVsTextManagerEvents, IDisposable
                 Trace("applied");
             }
         }
+        catch (OperationCanceledException) when (!metadata.Enabled) { }
         catch (Exception ex) when (!shutdown.IsCancellationRequested)
         {
             await tasks.SwitchToMainThreadAsync(shutdown);

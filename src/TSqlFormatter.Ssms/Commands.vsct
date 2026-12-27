@@ -78,6 +78,11 @@
         <CommandFlag>TextChanges</CommandFlag><CommandFlag>DynamicVisibility</CommandFlag><CommandFlag>DefaultInvisible</CommandFlag>
         <Strings><ButtonText>Insert Snippet</ButtonText><CanonicalName>SQLFormatter.InsertSnippet</CanonicalName><LocCanonicalName>SQLFormatter.InsertSnippet</LocCanonicalName></Strings>
       </Button>
+      <Button guid="guidCommandSet" id="cmdRefreshMetadata" priority="0x0135" type="Button">
+        <Parent guid="guidCommandSet" id="grpSqlFormatter" />
+        <CommandFlag>TextChanges</CommandFlag><CommandFlag>DynamicVisibility</CommandFlag><CommandFlag>DefaultInvisible</CommandFlag>
+        <Strings><ButtonText>Refresh SQL Metadata</ButtonText><CanonicalName>SQLFormatter.RefreshMetadata</CanonicalName><LocCanonicalName>SQLFormatter.RefreshMetadata</LocCanonicalName></Strings>
+      </Button>
       <Button guid="guidCommandSet" id="cmdRenameSymbol" priority="0x0140" type="Button">
         <Parent guid="guidCommandSet" id="grpSqlFormatter" />
         <CommandFlag>TextChanges</CommandFlag><CommandFlag>DynamicVisibility</CommandFlag><CommandFlag>DefaultInvisible</CommandFlag>
@@ -159,6 +164,7 @@
   </CommandPlacements>
   <KeyBindings>
     <KeyBinding guid="guidCommandSet" id="cmdFormatDocument" editor="GUID_TextEditorFactory" key1="F" mod1="Shift Alt" />
+    <KeyBinding guid="guidCommandSet" id="cmdRefreshMetadata" editor="GUID_TextEditorFactory" key1="D" mod1="Ctrl Shift" />
   </KeyBindings>
   <Symbols>
     <GuidSymbol name="guidSqlEditor" value="{33F13AC3-80BB-4ecb-85BC-225435603A5E}">
@@ -177,7 +183,7 @@
       <IDSymbol name="cmdSaveXml" value="0x02B2" />
       <IDSymbol name="grpSettings" value="0x1060" />
       <IDSymbol name="cmdFormatExplorerFile" value="0x02A0" /><IDSymbol name="cmdFormatExplorerFolder" value="0x02A1" /><IDSymbol name="cmdFormatExplorerProject" value="0x02A2" />
-      <IDSymbol name="cmdFormatDocument" value="0x0200" /><IDSymbol name="cmdAnalyzeDocument" value="0x0210" /><IDSymbol name="cmdClearAnalysisMarkers" value="0x0211" /><IDSymbol name="cmdInsertSnippet" value="0x0220" /><IDSymbol name="cmdRenameSymbol" value="0x0230" /><IDSymbol name="cmdShowOutline" value="0x0240" /><IDSymbol name="cmdGoToDeclaration" value="0x0241" /><IDSymbol name="cmdConvertInsertToUpdate" value="0x0250" /><IDSymbol name="cmdConvertValuesToUnion" value="0x0251" /><IDSymbol name="cmdConvertExecReturnCode" value="0x0252" /><IDSymbol name="cmdGenerateCrud" value="0x0260" /><IDSymbol name="cmdRestoreFromHistory" value="0x0270" /><IDSymbol name="cmdCheckDangerousCommands" value="0x0280" /><IDSymbol name="cmdPasteResultsAsIn" value="0x0290" /><IDSymbol name="cmdGenerateResultsInsert" value="0x0291" /><IDSymbol name="cmdClipboardStatistics" value="0x0292" /><IDSymbol name="cmdSettings" value="0x0400" />
+      <IDSymbol name="cmdFormatDocument" value="0x0200" /><IDSymbol name="cmdAnalyzeDocument" value="0x0210" /><IDSymbol name="cmdClearAnalysisMarkers" value="0x0211" /><IDSymbol name="cmdRefreshMetadata" value="0x0221" /><IDSymbol name="cmdInsertSnippet" value="0x0220" /><IDSymbol name="cmdRenameSymbol" value="0x0230" /><IDSymbol name="cmdShowOutline" value="0x0240" /><IDSymbol name="cmdGoToDeclaration" value="0x0241" /><IDSymbol name="cmdConvertInsertToUpdate" value="0x0250" /><IDSymbol name="cmdConvertValuesToUnion" value="0x0251" /><IDSymbol name="cmdConvertExecReturnCode" value="0x0252" /><IDSymbol name="cmdGenerateCrud" value="0x0260" /><IDSymbol name="cmdRestoreFromHistory" value="0x0270" /><IDSymbol name="cmdCheckDangerousCommands" value="0x0280" /><IDSymbol name="cmdPasteResultsAsIn" value="0x0290" /><IDSymbol name="cmdGenerateResultsInsert" value="0x0291" /><IDSymbol name="cmdClipboardStatistics" value="0x0292" /><IDSymbol name="cmdSettings" value="0x0400" />
     </GuidSymbol>
   </Symbols>
 </CommandTable>

@@ -1,0 +1,149 @@
+using System.Data.Common;
+using TSqlFormatter.Core.Snippets;
+
+namespace TSqlFormatter.Core.Metadata;
+
+/// <summary>One instance per host. The caller owns a dedicated, open connection.
+/// Cache entries never retain a provider, connection string, SQL text or module definition.</summary>
+public sealed class SqlServerMetadataService
+{
+    private readonly MetadataCache cache = new();
+    public bool Enabled
+    {
+        get => cache.Enabled;
+        set => cache.Enabled = value;
+    }
+
+    public Task<DatabaseCatalog> ReadAsync(DbConnection connection, bool refresh, CancellationToken token)
+        => ReadAsync(connection, refresh, null, null, token);
+
+    public async Task<string?> ExpandAsync(DbConnection connection, QuickSql request, Action<bool>? onLookup,
+        CancellationToken token)
+    {
+        if (request.Action == QuickSqlAction.Snippet) return null;
+        var ids = new int[request.Sources.Count];
+        var catalog = await ReadAsync(connection, false, request, (resolved, hit) =>
+        {
+            ids = resolved;
+            onLookup?.Invoke(hit);
+        }, token).ConfigureAwait(false);
+        return catalog.Expand(request, ids);
+    }
+
+    private async Task<DatabaseCatalog> ReadAsync(DbConnection connection, bool refresh, QuickSql? request,
+        Action<int[], bool>? lookup, CancellationToken token)
+    {
+        int generation = cache.Generation;
+        token.ThrowIfCancellationRequested();
+        string[] names = request?.Sources.Select(source => source.ObjectName).ToArray() ?? Array.Empty<string>();
+        var context = await SqlServerCatalogReader.ProbeAsync(connection, names, token).ConfigureAwait(false);
+        bool IsCurrent(DatabaseCatalog catalog)
+        {
+            for (int i = 0; i < context.Ids.Length; i++)
+            {
+                int id = context.Ids[i];
+                if (id != 0 && (!catalog.Objects.TryGetValue(id, out var item) || item.Modified != context.Versions[i]))
+                    return false;
+            }
+            return true;
+        }
+
+        var result = await cache.GetAsync(context.Scope, generation, refresh, IsCurrent,
+            ct => SqlServerCatalogReader.LoadAsync(connection, ct), token).ConfigureAwait(false);
+        token.ThrowIfCancellationRequested();
+        cache.Check(generation);
+        // DDL may race the source probe. Do not apply a different version to the editor.
+        if (!IsCurrent(result.Value)) throw new InvalidOperationException("Source metadata changed during lookup.");
+        lookup?.Invoke(context.Ids, result.Hit);
+        return result.Value;
+    }
+
+    /// <summary>Always read as the current principal. Hidden or encrypted text is null.</summary>
+    public async Task<string?> ReadDefinitionAsync(DbConnection connection, int objectId, CancellationToken token)
+    {
+        int generation = cache.Generation;
+        token.ThrowIfCancellationRequested();
+        var definition = await SqlServerCatalogReader.DefinitionAsync(connection, objectId, token).ConfigureAwait(false);
+        cache.Check(generation);
+        return definition;
+    }
+}
+
+/// <summary>Serializing fills bounds server work and makes a forced reload a barrier.
+/// No lock is held during I/O. Invalidated generations cannot repopulate the cache.</summary>
+internal sealed class MetadataCache
+{
+    private const int Capacity = 4;
+    private static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(2);
+    private readonly object sync = new();
+    private readonly Dictionary<string, (DateTime Created, DatabaseCatalog Value)> entries = new(StringComparer.Ordinal);
+    private readonly SemaphoreSlim fills = new(1, 1);
+    private readonly Func<DateTime> utcNow;
+    private int generation;
+    private bool enabled = true;
+
+    internal MetadataCache(Func<DateTime>? clock = null) => utcNow = clock ?? (() => DateTime.UtcNow);
+
+    internal bool Enabled
+    {
+        get { lock (sync) return enabled; }
+        set
+        {
+            lock (sync)
+            {
+                if (enabled == value) return;
+                enabled = value;
+                generation++;
+                entries.Clear();
+            }
+        }
+    }
+
+    internal int Generation
+    {
+        get
+        {
+            lock (sync)
+            {
+                if (!enabled) throw new OperationCanceledException("Metadata access disabled.");
+                return generation;
+            }
+        }
+    }
+
+    internal void Check(int current)
+    {
+        if (current != Generation) throw new OperationCanceledException("Metadata access changed.");
+    }
+
+    internal async Task<(DatabaseCatalog Value, bool Hit)> GetAsync(string scope, int current, bool refresh,
+        Func<DatabaseCatalog, bool> valid, Func<CancellationToken, Task<DatabaseCatalog>> read, CancellationToken token)
+    {
+        await fills.WaitAsync(token).ConfigureAwait(false);
+        try
+        {
+            lock (sync)
+            {
+                Check(current);
+                var now = utcNow();
+                foreach (var old in entries.Where(e => now < e.Value.Created || now - e.Value.Created >= Lifetime).ToArray())
+                    entries.Remove(old.Key);
+                if (!refresh && entries.TryGetValue(scope, out var item) && valid(item.Value))
+                    return (item.Value, true);
+                entries.Remove(scope);
+            }
+
+            var snapshot = await read(token).ConfigureAwait(false);
+            token.ThrowIfCancellationRequested();
+            lock (sync)
+            {
+                Check(current);
+                if (entries.Count >= Capacity)
+                    entries.Remove(entries.OrderBy(x => x.Value.Created).First().Key);
+                entries[scope] = (utcNow(), snapshot);
+                return (snapshot, false);
+            }
+        }
+        finally { fills.Release(); }
+    }
+}

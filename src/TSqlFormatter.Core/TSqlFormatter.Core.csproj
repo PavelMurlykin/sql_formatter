@@ -6,6 +6,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="TSqlFormatter.Core.Tests" />
     <EmbeddedResource Include="Snippets/BuiltIn.json" LogicalName="TSqlFormatter.Snippets.BuiltIn.json" />
     <PackageReference Include="Microsoft.SqlServer.TransactSql.ScriptDom" />
     <PackageReference Include="Newtonsoft.Json" />

@@ -31,9 +31,21 @@ public sealed class SsmsOptionsPage : DialogPage
     public bool QuickSql { get; set; } = true;
 
     [Category("Quick SQL"), DisplayName("Read catalog for * and JOIN")]
-    [Description("Use a separate connection to read column names and foreign keys for Tab expansion.")]
+    [Description("Enable SQL Server catalog access for Quick SQL, including manual refresh. Disable to cancel reads and clear the cache.")]
     [DefaultValue(true)]
-    public bool QuickSqlCatalog { get; set; } = true;
+    public bool QuickSqlCatalog
+    {
+        get => catalog;
+        set
+        {
+            if (catalog == value) return;
+            catalog = value;
+            CatalogChanged?.Invoke(value);
+        }
+    }
+
+    private bool catalog = true;
+    internal event Action<bool>? CatalogChanged;
 
     [Category("Profile"), DisplayName("Built-in profile")]
     [Description("Default uses the fields below. Compact and Expanded use their built-in settings; a nearby JSON config can override either.")]

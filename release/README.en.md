@@ -1,15 +1,17 @@
 # Installing T-SQL Formatter
 
-Version 1.0.5 includes 100 snippets, 8 categories and 45 aliases. Open SQL Formatter → Insert Snippet and search for `wrap`. The Data category in SSMS is disabled by default.
+Version 1.0.6 adds a shared SQL Server catalog for SSMS 20 and 22. Press **Ctrl+Shift+D** in a connected query tab to force a refresh. Clear **Quick SQL → Read catalog for * and JOIN** to turn off catalog reads.
 
-Version 1.0.5 for SSMS 20 and 22 expands built-in and custom shortcuts with Tab while offline. Try `ST250` for `SELECT TOP (250) * FROM ` or `SF` for a query with two fields. Tab and Shift+Tab switch fields and Esc ends editing. Expanding `*` or generating ON uses a separate connection to the current database catalog. See the [manual](../docs/user-manual.en.md#quick-sql-with-tab-in-ssms-20-and-22) for details and settings.
+Version 1.0.6 includes 100 snippets, 8 categories and 45 aliases. Open SQL Formatter → Insert Snippet and search for `wrap`. The Data category in SSMS is disabled by default.
+
+Version 1.0.6 for SSMS 20 and 22 expands built-in and custom shortcuts with Tab while offline. Try `ST250` for `SELECT TOP (250) * FROM ` or `SF` for a query with two fields. Tab and Shift+Tab switch fields and Esc ends editing. Expanding `*` or generating ON uses a separate connection to the current database catalog. See the [manual](../docs/user-manual.en.md#quick-sql-with-tab-in-ssms-20-and-22) for details and settings.
 
 | IDE | File | Extension version |
 | --- | --- | --- |
-| Visual Studio 2022 17.14.x, x64 | `TSqlFormatter.VS2022.vsix` | 1.0.5 |
-| Visual Studio 2026 18.x, x64 | `TSqlFormatter.VS2026.vsix` | 1.0.5 |
-| SSMS 20.x, x86 | `TSqlFormatter.SSMS20.vsix` + `Install-SSMS20.ps1` | 1.0.5 |
-| SSMS 22.x, x64 | `TSqlFormatter.SSMS22.vsix` | 1.0.5 |
+| Visual Studio 2022 17.14.x, x64 | `TSqlFormatter.VS2022.vsix` | 1.0.6 |
+| Visual Studio 2026 18.x, x64 | `TSqlFormatter.VS2026.vsix` | 1.0.6 |
+| SSMS 20.x, x86 | `TSqlFormatter.SSMS20.vsix` + `Install-SSMS20.ps1` | 1.0.6 |
+| SSMS 22.x, x64 | `TSqlFormatter.SSMS22.vsix` | 1.0.6 |
 
 The ready-made extensions do not require the .NET 10 SDK. They target .NET Framework 4.7.2 and bundle the formatting dependencies. Update a VS 2022 version earlier than 17.14 to the 17.14 branch.
 
@@ -18,8 +20,8 @@ The ready-made extensions do not require the .NET 10 SDK. They target .NET Frame
 From the repository root, install the local build and check a file without writing it.
 
 ```powershell
-dotnet tool install TSqlFormatter.Tool --tool-path artifacts/tool-1.0.5 --source release --version 1.0.5
-.\artifacts\tool-1.0.5\tsqlformat.exe .\query.sql --check
+dotnet tool install TSqlFormatter.Tool --tool-path artifacts/tool-1.0.6 --source release --version 1.0.6
+.\artifacts\tool-1.0.6\tsqlformat.exe .\query.sql --check
 ```
 
 ## Visual Studio 2022 and 2026
@@ -197,4 +199,4 @@ with a BOM, check for `charset = utf-8-bom` and `end_of_line = crlf` in the
 
 The nearest `.tsqlformatter.json` overrides the selected IDE profile. For project settings, export your settings as native JSON under that name beside your SQL files, backing up existing configuration first.
 
-[Validation results](VALIDATION.md), [English manual](../docs/user-manual.en.md), [русская инструкция установки](README.ru.md). `release-manifest.json` records package and configuration SHA-256 values. The CLI package `TSqlFormatter.Tool.1.0.5.nupkg` requires the .NET 10 Runtime.
+[Validation results](VALIDATION.md), [English manual](../docs/user-manual.en.md), [русская инструкция установки](README.ru.md). `release-manifest.json` records package and configuration SHA-256 values. The CLI package `TSqlFormatter.Tool.1.0.6.nupkg` requires the .NET 10 Runtime.

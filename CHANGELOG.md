@@ -1,7 +1,13 @@
 # Changelog
 
-The current local release is 1.0.5. The entries below describe locally built
+The current local release is 1.0.6. The entries below describe locally built
 packages and earlier previews.
+
+## SQL Server metadata in SSMS 20 and 22 — 1.0.6
+
+- Read schemas, object names, types, columns, index membership, key relationships and routine parameters asynchronously. Obtain visible module definitions on demand.
+- Reuse the same catalog for column and JOIN expansion. Check access context and object versions on each lookup.
+- Refresh the current database via **SQL Formatter → Refresh SQL Metadata** or **Ctrl+Shift+D**. Disabling **Read catalog for * and JOIN** cancels pending reads and clears the in-memory cache.
 
 ## Built-in SQL snippet library — 1.0.5
 
