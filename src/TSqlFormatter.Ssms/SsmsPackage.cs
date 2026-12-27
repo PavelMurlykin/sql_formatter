@@ -758,6 +758,7 @@ public sealed class SsmsPackage : AsyncPackage
             return;
         }
 
+        if (quickSql?.NextField(editor.View) == true) return;
         if (snippetSession is { } session && session.IsCurrent(textView.TextBuffer.CurrentSnapshot))
         {
             var parameter = session.NextParameter();
@@ -814,7 +815,7 @@ public sealed class SsmsPackage : AsyncPackage
         }
 
         var updated = textView.TextBuffer.CurrentSnapshot;
-        if (expanded.Parameters.Count > 0)
+        if (expanded.Parameters.Count > 0 && quickSql?.BeginFields(editor.View, expanded, start) != true)
         {
             var absolute = new SqlTextSpan[expanded.Parameters.Count];
             for (var index = 0; index < expanded.Parameters.Count; index++)

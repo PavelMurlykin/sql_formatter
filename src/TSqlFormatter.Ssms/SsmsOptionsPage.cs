@@ -21,7 +21,7 @@ public sealed class SsmsOptionsPage : DialogPage
     private int indentSize = 4;
 
     [Category("Quick SQL"), DisplayName("Expand SQL with Tab")]
-    [Description("Expand SSF in the active SQL query editor.")]
+    [Description("Expand SQL shortcuts and navigate snippet fields with Tab, Shift+Tab and Esc.")]
     [DefaultValue(true)]
     public bool QuickSql { get; set; } = true;
 

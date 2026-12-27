@@ -15,7 +15,8 @@ public sealed class QuickSqlTests
     public void Shortcut_replaces_only_the_token(string text)
     {
         var request = Assert.IsType<QuickSql>(Plan(text));
-        Assert.Equal(QuickSqlAction.SelectFrom, request.Action);
+        Assert.Equal(QuickSqlAction.Snippet, request.Action);
+        Assert.Equal("SELECT * FROM ", request.SnippetBody);
         Assert.Equal(text.IndexOf('|') - 3, request.Span.StartOffset);
         Assert.Equal(3, request.Span.Length);
         Assert.Empty(request.Sources);

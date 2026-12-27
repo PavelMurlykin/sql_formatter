@@ -19,7 +19,7 @@
     {
       "host": "VS2022",
       "file": "TSqlFormatter.VS2022.vsix",
-      "sha256": "e43ef682363782557274685cd272eb9baa2d5ce966220ea19ab3cc90a37e2032",
+      "sha256": "293859f51d8a6e5c51f9fda39215cd4c3e690ab47557b929d9cd5732f55b4dd6",
       "cases": 69,
       "architecture": "x64",
       "result": "passed",
@@ -38,7 +38,7 @@
     {
       "host": "VS2026",
       "file": "TSqlFormatter.VS2026.vsix",
-      "sha256": "4fbe1cbeca8ac25e12d0610dcbe6ac051ce48fb7b2543b47c2e5c355473eca2b",
+      "sha256": "8f7e0be352314790ea5a5f24c9f976446df0330f1cb5126e070e08436cb5ab5b",
       "cases": 69,
       "architecture": "x64",
       "result": "passed",
@@ -57,7 +57,7 @@
     {
       "host": "SSMS20",
       "file": "TSqlFormatter.SSMS20.vsix",
-      "sha256": "dcc5140b14de3e0ef575745214367d08ef11f61e163109e141ca9e142a036695",
+      "sha256": "1a8b863ecf174f0d2a8f378f81cfe664973ac8301ea43e6cdd63d99d749c27b2",
       "cases": 69,
       "architecture": "x86",
       "result": "passed",
@@ -76,7 +76,7 @@
     {
       "host": "SSMS22",
       "file": "TSqlFormatter.SSMS22.vsix",
-      "sha256": "1b6b6497f767d594aa5ba78255cfaf3f55a557e5a98ade8640e65209983e5bc2",
+      "sha256": "4ab7064689a325e6f3f2a0c9f27e23aa8078e92dee05d36f1db515e895703fd7",
       "cases": 69,
       "architecture": "x64",
       "result": "passed",

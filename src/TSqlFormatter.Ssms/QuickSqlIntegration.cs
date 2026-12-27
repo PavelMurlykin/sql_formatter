@@ -20,8 +20,7 @@ using IConnectionPointContainer = System.Runtime.InteropServices.ComTypes.IConne
 
 namespace TSqlFormatter.Ssms;
 
-/// <summary>One command filter per text view. Only plain Tab in the active SQL document
-/// is eligible. All other commands stay in the normal SSMS command chain.</summary>
+/// <summary>One command filter per view. BackTab and Escape are reserved only during field navigation.</summary>
 internal sealed class QuickSqlIntegration : IVsTextManagerEvents, IDisposable
 {
     private readonly IVsTextManager manager;
@@ -33,6 +32,7 @@ internal sealed class QuickSqlIntegration : IVsTextManagerEvents, IDisposable
     private readonly EnvDTE.DTE? dte;
     private readonly CancellationToken shutdown;
     private readonly Dictionary<IVsTextView, Filter> filters = new();
+    private readonly QuickSqlShortcuts shortcuts = new();
     private readonly IConnectionPoint? events;
     private readonly int cookie;
     private readonly EnvDTE.WindowEvents? windows;
@@ -98,6 +98,7 @@ internal sealed class QuickSqlIntegration : IVsTextManagerEvents, IDisposable
         ThreadHelper.ThrowIfNotOnUIThread();
         if (!filters.TryGetValue(view, out var filter)) return;
         filters.Remove(view);
+        filter.Session?.Dispose();
         view.RemoveCommandFilter(filter);
     }
 
@@ -110,7 +111,26 @@ internal sealed class QuickSqlIntegration : IVsTextManagerEvents, IDisposable
         ThreadHelper.ThrowIfNotOnUIThread();
         if (windows != null) windows.WindowActivated -= WindowActivated;
         events?.Unadvise(cookie);
+        shortcuts.Dispose();
         foreach (var view in filters.Keys.ToArray()) OnUnregisterView(view);
+    }
+
+    internal bool BeginFields(IVsTextView view, ExpandedSnippet snippet, int start)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        if (!options.QuickSql || !filters.TryGetValue(view, out var filter) ||
+            adapters.GetWpfTextView(view) is not { } textView) return false;
+        filter.Session?.Dispose();
+        filter.Session = new QuickSqlSession(textView, snippet, start);
+        Trace("First field");
+        return true;
+    }
+
+    internal bool NextField(IVsTextView view)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        return options.QuickSql && filters.TryGetValue(view, out var filter) &&
+            filter.Session?.Navigate(false, false, cycle: true) == true;
     }
 
     private sealed class Filter : IOleCommandTarget
@@ -118,6 +138,7 @@ internal sealed class QuickSqlIntegration : IVsTextManagerEvents, IDisposable
         private readonly QuickSqlIntegration owner;
         private readonly IVsTextView view;
         internal IOleCommandTarget Next = null!;
+        internal QuickSqlSession? Session;
 
         internal Filter(QuickSqlIntegration owner, IVsTextView view)
         {
@@ -134,10 +155,28 @@ internal sealed class QuickSqlIntegration : IVsTextManagerEvents, IDisposable
         public int Exec(ref Guid group, uint id, uint options, IntPtr input, IntPtr output)
         {
             ThreadHelper.ThrowIfNotOnUIThread();
-            if (group == VSConstants.VSStd2K && id == (uint)VSConstants.VSStd2KCmdID.TAB)
+            if (group == VSConstants.VSStd2K)
             {
-                try { if (owner.TryExpand(view)) return VSConstants.S_OK; }
-                catch (Exception ex) { LogFailure(ex); }
+                var command = (VSConstants.VSStd2KCmdID)id;
+                try
+                {
+                    if (Session != null && command is VSConstants.VSStd2KCmdID.TAB or
+                        VSConstants.VSStd2KCmdID.BACKTAB or VSConstants.VSStd2KCmdID.CANCEL)
+                    {
+                        if (owner.options.QuickSql && !owner.shutdown.IsCancellationRequested &&
+                            Session.Navigate(command == VSConstants.VSStd2KCmdID.BACKTAB,
+                                command == VSConstants.VSStd2KCmdID.CANCEL)) return VSConstants.S_OK;
+                        Session.Dispose();
+                        Session = null;
+                    }
+                    if (command == VSConstants.VSStd2KCmdID.TAB && owner.TryExpand(view)) return VSConstants.S_OK;
+                }
+                catch (Exception ex)
+                {
+                    Session?.Dispose();
+                    Session = null;
+                    LogFailure(ex);
+                }
             }
             return Next.Exec(ref group, id, options, input, output);
         }
@@ -157,16 +196,20 @@ internal sealed class QuickSqlIntegration : IVsTextManagerEvents, IDisposable
             snapshot.Length > 256 * 1024) return false;
 
         int start = Math.Max(0, caret - 1024);
-        if (!QuickSql.IsCandidate(snapshot.GetText(start, Math.Min(snapshot.Length, caret + 1) - start), caret - start))
+        var catalog = shortcuts.Get();
+        if (!QuickSql.IsCandidate(snapshot.GetText(start, Math.Min(snapshot.Length, caret + 1) - start), caret - start, catalog))
             return false;
-        var plan = QuickSql.Plan(snapshot.GetText(), caret, shutdown);
+        var plan = QuickSql.Plan(snapshot.GetText(), caret, shutdown, catalog);
         Trace(plan?.Action.ToString() ?? "no expansion");
         if (plan == null) return false;
-        if (plan.Action == QuickSqlAction.SelectFrom)
+        if (plan.SnippetBody is { } body)
         {
-            var snippet = new SnippetStore().Load().First(s => s.Key.Equals("ssf", StringComparison.OrdinalIgnoreCase));
-            string body = SnippetExpander.Expand(snippet.Body).Text;
-            return editor.TryApplyEdit(snapshot, plan.Span.StartOffset, plan.Span.Length, body, "Expand SSF", adapters, undo);
+            int offset = plan.Span.StartOffset;
+            var expanded = SnippetExpander.Expand(body);
+            if (!editor.TryApplyEdit(snapshot, offset, plan.Span.Length, expanded.Text,
+                "Expand SQL snippet", adapters, undo)) return false;
+            if (expanded.Parameters.Count > 0) BeginFields(view, expanded, offset);
+            return true;
         }
 
         if (!options.QuickSqlCatalog) return false;

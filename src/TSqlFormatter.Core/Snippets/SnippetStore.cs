@@ -17,6 +17,18 @@ public sealed class SnippetStore
     ""body"": ""SELECT * FROM ""
   },
   {
+    ""name"": ""SELECT columns"",
+    ""shortcut"": ""sf"",
+    ""description"": ""SELECT columns FROM source"",
+    ""body"": ""SELECT $columns$ FROM $source$""
+  },
+  {
+    ""name"": ""Count rows"",
+    ""shortcut"": ""scf"",
+    ""description"": ""SELECT COUNT(*) FROM"",
+    ""body"": ""SELECT COUNT(*) FROM ""
+  },
+  {
     ""name"": ""Stored procedure"",
     ""shortcut"": ""proc"",
     ""description"": ""CREATE OR ALTER PROCEDURE with TRY/CATCH"",

@@ -4,7 +4,7 @@ using TSqlFormatter.Core.Parsing;
 
 namespace TSqlFormatter.Core.Snippets;
 
-public enum QuickSqlAction { SelectFrom, Columns, JoinCondition }
+public enum QuickSqlAction { Snippet, Columns, JoinCondition }
 
 /// <summary>One table occurrence in the FROM clause, including its query-local alias.</summary>
 public sealed class QuickSqlSource
@@ -42,38 +42,45 @@ public sealed class QuickSqlKey
 /// <summary>Describes a single edit without executing the SQL in the editor.</summary>
 public sealed class QuickSql
 {
-    private QuickSql(QuickSqlAction action, SqlTextSpan span, IReadOnlyList<QuickSqlSource> sources)
+    private QuickSql(QuickSqlAction action, SqlTextSpan span, IReadOnlyList<QuickSqlSource> sources, string? body = null)
     {
         Action = action;
         Span = span;
         Sources = sources;
+        SnippetBody = body;
     }
 
     public QuickSqlAction Action { get; }
     public SqlTextSpan Span { get; }
     public IReadOnlyList<QuickSqlSource> Sources { get; }
+    public string? SnippetBody { get; }
 
     // Called with only a small window around the caret before copying any editor buffer.
-    public static bool IsCandidate(string text, int caret)
+    public static bool IsCandidate(string text, int caret, SnippetShortcuts? shortcuts = null)
     {
         if (caret < 0 || caret > text.Length) return false;
         if (caret < text.Length && text[caret] == '*') return true;
         if (caret == 0 || char.IsWhiteSpace(text[caret - 1])) return false;
-        if (text[caret - 1] == '*' || IsSsf(text, caret)) return true;
+        if (text[caret - 1] == '*' ||
+            (shortcuts ?? SnippetShortcuts.Default).TryFind(text, caret, out _, out _)) return true;
         return text.LastIndexOf("join", caret - 1, caret, StringComparison.OrdinalIgnoreCase) >= 0;
     }
 
-    private static bool IsSsf(string text, int caret) =>
-        caret >= 3 && string.Compare(text, caret - 3, "ssf", 0, 3, StringComparison.OrdinalIgnoreCase) == 0;
-
-    public static QuickSql? Plan(string sql, int caret, CancellationToken token = default)
+    public static QuickSql? Plan(string sql, int caret, CancellationToken token = default, SnippetShortcuts? shortcuts = null)
     {
-        if (!IsCandidate(sql, caret)) return null;
+        shortcuts ??= SnippetShortcuts.Default;
+        if (caret < 0 || caret > sql.Length) return null;
         token.ThrowIfCancellationRequested();
-        if (IsSsf(sql, caret) && IsShortcut(sql, caret))
-            return new QuickSql(QuickSqlAction.SelectFrom, new SqlTextSpan(caret - 3, 3), Array.Empty<QuickSqlSource>());
-
         bool star = (caret < sql.Length && sql[caret] == '*') || (caret > 0 && sql[caret - 1] == '*');
+        if (!star)
+        {
+            if (shortcuts.TryFind(sql, caret, out int start, out string? body) &&
+                SnippetShortcuts.IsCode(sql, start, caret))
+                return new QuickSql(QuickSqlAction.Snippet, new SqlTextSpan(start, caret - start),
+                    Array.Empty<QuickSqlSource>(), body);
+            if (caret == 0 || char.IsWhiteSpace(sql[caret - 1]) ||
+                sql.LastIndexOf("join", caret - 1, caret, StringComparison.OrdinalIgnoreCase) < 0) return null;
+        }
         // A missing ON is deliberately invalid SQL. Parse a private copy and require that
         // the synthetic predicate is the actual search condition of a qualified join.
         const string predicate = " ON 1 = 1";
@@ -124,24 +131,6 @@ public sealed class QuickSql
             if (sources.Length != 1) return null;
         }
         return new QuickSql(star ? QuickSqlAction.Columns : QuickSqlAction.JoinCondition, span, sources);
-    }
-
-    private static bool IsShortcut(string sql, int caret)
-    {
-        // A token check also excludes multiline comments, quoted names and strings.
-        using var reader = new StringReader(sql);
-        var tokens = new TSql180Parser(true).GetTokenStream(reader, out _);
-        TSqlParserToken? previous = null;
-        foreach (var token in tokens)
-        {
-            if (token.Offset > caret - 3) break;
-            if (token.Offset == caret - 3)
-                return token.TokenType == TSqlTokenType.Identifier && token.Text.Length == 3 &&
-                    (previous == null || previous.TokenType is TSqlTokenType.Semicolon or TSqlTokenType.Go or TSqlTokenType.Begin);
-            if (token.TokenType is not (TSqlTokenType.WhiteSpace or TSqlTokenType.SingleLineComment or TSqlTokenType.MultilineComment))
-                previous = token;
-        }
-        return false;
     }
 
     private static bool AtStar(SelectStarExpression star, int caret) =>

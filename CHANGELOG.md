@@ -1,7 +1,13 @@
 ﻿# Changelog
 
-The current local release is 1.0.3. The entries below describe locally built
+The current local release is 1.0.4. The entries below describe locally built
 packages and earlier previews.
+
+## Quick SQL shortcuts and field navigation — 1.0.4
+
+- SSMS 20 and 22 expand built-in and custom word shortcuts with Tab, including dynamic `ST250` for `SELECT TOP (250) * FROM `. Exact user shortcuts take priority.
+- Move between edited snippet fields with Tab and Shift+Tab. Esc keeps the text and ends navigation. One Undo immediately after insertion restores the shortcut.
+- Added `sf` and `scf` to the shared snippet picker.
 
 ## Quick SQL prototype for SSMS 20 and 22 — 1.0.3
 

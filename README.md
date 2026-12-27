@@ -6,7 +6,7 @@ command-line tool for formatting and static analysis. All four IDE adapters and
 the CLI share the same ScriptDom-based engine. Formatting and analysis work
 locally without executing SQL or requiring a database connection.
 
-The current local release is **1.0.3**. The extension roadmap (stages 1–12) is
+The current local release is **1.0.4**. The extension roadmap (stages 1–12) is
 complete.
 
 [Русское руководство](docs/user-manual.ru.md) · [English manual](docs/user-manual.en.md) ·
@@ -23,7 +23,7 @@ and include the formatter dependencies.
 | Visual Studio 2026 | 18.x, x64 | [VS2026.vsix](release/TSqlFormatter.VS2026.vsix) |
 | SSMS 20 | 20.x, x86 | [SSMS20.vsix](release/TSqlFormatter.SSMS20.vsix) + [Install-SSMS20.ps1](release/Install-SSMS20.ps1) |
 | SSMS 22 | 22.x, x64 | [SSMS22.vsix](release/TSqlFormatter.SSMS22.vsix) |
-| CLI | .NET 10 Runtime | [TSqlFormatter.Tool.1.0.3.nupkg](release/TSqlFormatter.Tool.1.0.3.nupkg) |
+| CLI | .NET 10 Runtime | [TSqlFormatter.Tool.1.0.4.nupkg](release/TSqlFormatter.Tool.1.0.4.nupkg) |
 
 SSMS 20 uses the bundled PowerShell installer. SSMS 22 uses the VSIX Installer
 supplied with SSMS. Restart the IDE after installation. See the installation and
@@ -50,7 +50,7 @@ In Solution Explorer, right-click a SQL file, folder or project to format the se
 
 | Area | Available functionality |
 | --- | --- |
-| Quick SQL (SSMS 20 and 22 prototype) | Press Tab after `SSF`, next to `*` or `alias.*`, or after a joined table or its alias. Column and ON expansion read the current database catalog over a separate connection. ON requires one unambiguous enabled foreign key. |
+| Quick SQL (SSMS 20 and 22) | Press Tab after a snippet shortcut such as `SF`, `SSF`, `SCF` or `ST250`. Tab and Shift+Tab move between fields and Esc ends editing. Snippets work offline. Expanding `*`, `alias.*` or a JOIN reads the current catalog over a separate connection. ON requires one unambiguous enabled foreign key. |
 | Formatting | SELECT, JOIN/APPLY, CTE, subqueries, CASE, window functions, set operators, INSERT/UPDATE/DELETE/MERGE/OUTPUT, declarations, control flow, routines, tables, triggers and EXEC in supported forms |
 | Editor settings | Named profiles, custom shortcut, grouped rules with search, editable syntax-highlighted SQL preview, Russian/English interface and IDE theme colors |
 | Static analysis | TSQL001–TSQL005 findings, configurable rules/severities, source markers and navigation |
@@ -108,7 +108,7 @@ Install the local .NET tool from the repository root using the .NET SDK.
 Running the tool requires the .NET 10 Runtime.
 
 ```powershell
-dotnet tool install TSqlFormatter.Tool --tool-path artifacts/tool-bin --source release --version 1.0.3
+dotnet tool install TSqlFormatter.Tool --tool-path artifacts/tool-bin --source release --version 1.0.4
 ./artifacts/tool-bin/tsqlformat.exe query.sql --check
 ```
 
