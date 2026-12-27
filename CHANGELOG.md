@@ -1,7 +1,13 @@
 ﻿# Changelog
 
-The current local release is 1.0.2. The entries below describe locally built
+The current local release is 1.0.3. The entries below describe locally built
 packages and earlier previews.
+
+## Quick SQL prototype for SSMS 20 and 22 — 1.0.3
+
+- Type `SSF` and press Tab to insert `SELECT * FROM `. The snippet is also available in the shared snippet picker.
+- Press Tab next to `*` or `alias.*` to list visible columns with their qualifiers, or immediately after a joined table or alias to generate `ON` from a unique foreign key relationship.
+- Turn off catalog access or all Tab expansions under **Tools → Options → T-SQL Formatter (SSMS) → General → Quick SQL**.
 
 ## Result grid export and formatting shortcut — 1.0.2
 

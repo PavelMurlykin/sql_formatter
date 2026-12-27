@@ -20,6 +20,16 @@ public sealed class SsmsOptionsPage : DialogPage
     private int maxLineLength = 100;
     private int indentSize = 4;
 
+    [Category("Quick SQL"), DisplayName("Expand SQL with Tab")]
+    [Description("Expand SSF in the active SQL query editor.")]
+    [DefaultValue(true)]
+    public bool QuickSql { get; set; } = true;
+
+    [Category("Quick SQL"), DisplayName("Read catalog for * and JOIN")]
+    [Description("Use a separate connection to read column names and foreign keys for Tab expansion.")]
+    [DefaultValue(true)]
+    public bool QuickSqlCatalog { get; set; } = true;
+
     [Category("Profile"), DisplayName("Built-in profile")]
     [Description("Default uses the fields below. Compact and Expanded use their built-in settings; a nearby JSON config can override either.")]
     [DefaultValue(SsmsProfileId.Default)]

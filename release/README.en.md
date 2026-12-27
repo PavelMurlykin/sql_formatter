@@ -1,13 +1,13 @@
 # Installing T-SQL Formatter
 
-Version 1.0.2 adds result export and Shift+Alt+F formatting. Choose the package for your IDE:
+Version 1.0.3 adds Quick SQL in SSMS 20 and 22. Press Tab after `SSF` to insert `SELECT * FROM `, next to `*` to list columns, or immediately after the JOIN alias to add a foreign key predicate. The last two actions read the current database catalog over a separate connection. See the [manual](../docs/user-manual.en.md#quick-sql-with-tab-in-ssms-20-and-22) for details and settings.
 
 | IDE | File | Extension version |
 | --- | --- | --- |
-| Visual Studio 2022 17.14.x, x64 | `TSqlFormatter.VS2022.vsix` | 1.0.2 |
-| Visual Studio 2026 18.x, x64 | `TSqlFormatter.VS2026.vsix` | 1.0.2 |
-| SSMS 20.x, x86 | `TSqlFormatter.SSMS20.vsix` + `Install-SSMS20.ps1` | 1.0.2 |
-| SSMS 22.x, x64 | `TSqlFormatter.SSMS22.vsix` | 1.0.2 |
+| Visual Studio 2022 17.14.x, x64 | `TSqlFormatter.VS2022.vsix` | 1.0.3 |
+| Visual Studio 2026 18.x, x64 | `TSqlFormatter.VS2026.vsix` | 1.0.3 |
+| SSMS 20.x, x86 | `TSqlFormatter.SSMS20.vsix` + `Install-SSMS20.ps1` | 1.0.3 |
+| SSMS 22.x, x64 | `TSqlFormatter.SSMS22.vsix` | 1.0.3 |
 
 The ready-made extensions do not require the .NET 10 SDK. They target .NET Framework 4.7.2 and bundle the formatting dependencies. Update a VS 2022 version earlier than 17.14 to the 17.14 branch.
 
@@ -16,8 +16,8 @@ The ready-made extensions do not require the .NET 10 SDK. They target .NET Frame
 From the repository root, install the local build and check a file without writing it.
 
 ```powershell
-dotnet tool install TSqlFormatter.Tool --tool-path artifacts/tool-1.0.2 --source release --version 1.0.2
-.\artifacts\tool-1.0.2\tsqlformat.exe .\query.sql --check
+dotnet tool install TSqlFormatter.Tool --tool-path artifacts/tool-1.0.3 --source release --version 1.0.3
+.\artifacts\tool-1.0.3\tsqlformat.exe .\query.sql --check
 ```
 
 ## Visual Studio 2022 and 2026
@@ -195,4 +195,4 @@ with a BOM, check for `charset = utf-8-bom` and `end_of_line = crlf` in the
 
 The nearest `.tsqlformatter.json` overrides the selected IDE profile. For project settings, export your settings as native JSON under that name beside your SQL files, backing up existing configuration first.
 
-[Validation results](VALIDATION.md), [English manual](../docs/user-manual.en.md), [русская инструкция установки](README.ru.md). `release-manifest.json` records package and configuration SHA-256 values. The CLI package `TSqlFormatter.Tool.1.0.2.nupkg` requires the .NET 10 Runtime.
+[Validation results](VALIDATION.md), [English manual](../docs/user-manual.en.md), [русская инструкция установки](README.ru.md). `release-manifest.json` records package and configuration SHA-256 values. The CLI package `TSqlFormatter.Tool.1.0.3.nupkg` requires the .NET 10 Runtime.

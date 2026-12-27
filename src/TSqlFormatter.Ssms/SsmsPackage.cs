@@ -47,6 +47,7 @@ public sealed class SsmsPackage : AsyncPackage
     private System.Windows.Forms.NativeWindow? outlineWindowOwner;
     private IVsRunningDocumentTable? runningDocumentTable;
     private EditorHistoryIntegration? historyIntegration;
+    private QuickSqlIntegration? quickSql;
 
     protected override async Task InitializeAsync(CancellationToken cancellationToken, IProgress<ServiceProgressData> progress)
     {
@@ -70,6 +71,18 @@ public sealed class SsmsPackage : AsyncPackage
             historyIntegration = new EditorHistoryIntegration(runningDocumentTable, editorAdapters, dte,
                 fullSettings.ResolveEditorFeatures);
         fullSettings.FeaturesSaved = () => historyIntegration?.Refresh();
+        if (textManager != null && monitorSelection != null && editorAdapters != null && undoRegistry != null)
+        {
+            try
+            {
+                quickSql = new QuickSqlIntegration(textManager, monitorSelection, editorAdapters, undoRegistry,
+                    JoinableTaskFactory, (SsmsOptionsPage)GetDialogPage(typeof(SsmsOptionsPage)), dte, DisposalToken);
+            }
+            catch (Exception ex)
+            {
+                ActivityLog.LogWarning("T-SQL Formatter SSMS", "Quick SQL initialization: " + ex.GetType().Name);
+            }
+        }
         if (await GetServiceAsync(typeof(IMenuCommandService)) is OleMenuCommandService commands)
         {
             var format = new OleMenuCommand(ExecuteFormatDocument, new CommandID(CommandSet, 0x0200));
@@ -1229,12 +1242,14 @@ public sealed class SsmsPackage : AsyncPackage
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing && historyIntegration != null)
+        if (disposing && (historyIntegration != null || quickSql != null))
         {
             JoinableTaskFactory.Run(async () =>
             {
                 await JoinableTaskFactory.SwitchToMainThreadAsync();
-                historyIntegration.Dispose();
+                quickSql?.Dispose();
+                quickSql = null;
+                historyIntegration?.Dispose();
                 historyIntegration = null;
             });
         }
