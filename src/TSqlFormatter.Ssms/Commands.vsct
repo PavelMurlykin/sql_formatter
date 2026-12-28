@@ -83,6 +83,11 @@
         <CommandFlag>TextChanges</CommandFlag><CommandFlag>DynamicVisibility</CommandFlag><CommandFlag>DefaultInvisible</CommandFlag>
         <Strings><ButtonText>Refresh SQL Metadata</ButtonText><CanonicalName>SQLFormatter.RefreshMetadata</CanonicalName><LocCanonicalName>SQLFormatter.RefreshMetadata</LocCanonicalName></Strings>
       </Button>
+      <Button guid="guidCommandSet" id="cmdPickColumns" priority="0x0136" type="Button">
+        <Parent guid="guidCommandSet" id="grpSqlFormatter" />
+        <CommandFlag>TextChanges</CommandFlag><CommandFlag>DynamicVisibility</CommandFlag><CommandFlag>DefaultInvisible</CommandFlag>
+        <Strings><ButtonText>Column Picker</ButtonText><CanonicalName>SQLFormatter.ColumnPicker</CanonicalName><LocCanonicalName>SQLFormatter.ColumnPicker</LocCanonicalName></Strings>
+      </Button>
       <Button guid="guidCommandSet" id="cmdRenameSymbol" priority="0x0140" type="Button">
         <Parent guid="guidCommandSet" id="grpSqlFormatter" />
         <CommandFlag>TextChanges</CommandFlag><CommandFlag>DynamicVisibility</CommandFlag><CommandFlag>DefaultInvisible</CommandFlag>
@@ -155,6 +160,7 @@
     <CommandPlacement guid="guidCommandSet" id="cmdFormatDocument" priority="0x0100"><Parent guid="guidCommandSet" id="grpContext" /></CommandPlacement>
     <CommandPlacement guid="guidCommandSet" id="cmdAnalyzeDocument" priority="0x0110"><Parent guid="guidCommandSet" id="grpContext" /></CommandPlacement>
     <CommandPlacement guid="guidCommandSet" id="cmdInsertSnippet" priority="0x0120"><Parent guid="guidCommandSet" id="grpContext" /></CommandPlacement>
+    <CommandPlacement guid="guidCommandSet" id="cmdPickColumns" priority="0x0125"><Parent guid="guidCommandSet" id="grpContext" /></CommandPlacement>
     <CommandPlacement guid="guidCommandSet" id="cmdRenameSymbol" priority="0x0130"><Parent guid="guidCommandSet" id="grpContext" /></CommandPlacement>
     <CommandPlacement guid="guidCommandSet" id="cmdGoToDeclaration" priority="0x0140"><Parent guid="guidCommandSet" id="grpContext" /></CommandPlacement>
     <CommandPlacement guid="guidCommandSet" id="cmdCheckDangerousCommands" priority="0x0150"><Parent guid="guidCommandSet" id="grpContext" /></CommandPlacement>
@@ -183,7 +189,7 @@
       <IDSymbol name="cmdSaveXml" value="0x02B2" />
       <IDSymbol name="grpSettings" value="0x1060" />
       <IDSymbol name="cmdFormatExplorerFile" value="0x02A0" /><IDSymbol name="cmdFormatExplorerFolder" value="0x02A1" /><IDSymbol name="cmdFormatExplorerProject" value="0x02A2" />
-      <IDSymbol name="cmdFormatDocument" value="0x0200" /><IDSymbol name="cmdAnalyzeDocument" value="0x0210" /><IDSymbol name="cmdClearAnalysisMarkers" value="0x0211" /><IDSymbol name="cmdRefreshMetadata" value="0x0221" /><IDSymbol name="cmdInsertSnippet" value="0x0220" /><IDSymbol name="cmdRenameSymbol" value="0x0230" /><IDSymbol name="cmdShowOutline" value="0x0240" /><IDSymbol name="cmdGoToDeclaration" value="0x0241" /><IDSymbol name="cmdConvertInsertToUpdate" value="0x0250" /><IDSymbol name="cmdConvertValuesToUnion" value="0x0251" /><IDSymbol name="cmdConvertExecReturnCode" value="0x0252" /><IDSymbol name="cmdGenerateCrud" value="0x0260" /><IDSymbol name="cmdRestoreFromHistory" value="0x0270" /><IDSymbol name="cmdCheckDangerousCommands" value="0x0280" /><IDSymbol name="cmdPasteResultsAsIn" value="0x0290" /><IDSymbol name="cmdGenerateResultsInsert" value="0x0291" /><IDSymbol name="cmdClipboardStatistics" value="0x0292" /><IDSymbol name="cmdSettings" value="0x0400" />
+      <IDSymbol name="cmdFormatDocument" value="0x0200" /><IDSymbol name="cmdAnalyzeDocument" value="0x0210" /><IDSymbol name="cmdClearAnalysisMarkers" value="0x0211" /><IDSymbol name="cmdPickColumns" value="0x0222" /><IDSymbol name="cmdRefreshMetadata" value="0x0221" /><IDSymbol name="cmdInsertSnippet" value="0x0220" /><IDSymbol name="cmdRenameSymbol" value="0x0230" /><IDSymbol name="cmdShowOutline" value="0x0240" /><IDSymbol name="cmdGoToDeclaration" value="0x0241" /><IDSymbol name="cmdConvertInsertToUpdate" value="0x0250" /><IDSymbol name="cmdConvertValuesToUnion" value="0x0251" /><IDSymbol name="cmdConvertExecReturnCode" value="0x0252" /><IDSymbol name="cmdGenerateCrud" value="0x0260" /><IDSymbol name="cmdRestoreFromHistory" value="0x0270" /><IDSymbol name="cmdCheckDangerousCommands" value="0x0280" /><IDSymbol name="cmdPasteResultsAsIn" value="0x0290" /><IDSymbol name="cmdGenerateResultsInsert" value="0x0291" /><IDSymbol name="cmdClipboardStatistics" value="0x0292" /><IDSymbol name="cmdSettings" value="0x0400" />
     </GuidSymbol>
   </Symbols>
 </CommandTable>

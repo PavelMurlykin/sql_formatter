@@ -41,11 +41,11 @@ separately in [release validation](../release/VALIDATION.md).
 
 | Host | Package | Adapter version |
 | --- | --- | --- |
-| VS 2022 17.14 x64 | TSqlFormatter.VS2022.vsix | 1.0.6 |
-| VS 2026 18.x x64 | TSqlFormatter.VS2026.vsix | 1.0.6 |
-| SSMS 20 x86 | TSqlFormatter.SSMS20.vsix + Install-SSMS20.ps1 | 1.0.6 |
-| SSMS 22 x64 | TSqlFormatter.SSMS22.vsix | 1.0.6 |
-| CLI, .NET 10 Runtime | TSqlFormatter.Tool.1.0.6.nupkg | 1.0.6 |
+| VS 2022 17.14 x64 | TSqlFormatter.VS2022.vsix | 1.0.7 |
+| VS 2026 18.x x64 | TSqlFormatter.VS2026.vsix | 1.0.7 |
+| SSMS 20 x86 | TSqlFormatter.SSMS20.vsix + Install-SSMS20.ps1 | 1.0.7 |
+| SSMS 22 x64 | TSqlFormatter.SSMS22.vsix | 1.0.7 |
+| CLI, .NET 10 Runtime | TSqlFormatter.Tool.1.0.7.nupkg | 1.0.7 |
 
 Local reference inputs are described in [configuration guidance](../examples/profiles/README.md).
 
@@ -59,13 +59,15 @@ the modern SDK. The shared formatter and settings are bundled in all packages.
 Install the additional local CLI without publishing:
 
 ```powershell
-dotnet tool install TSqlFormatter.Tool --tool-path artifacts/eval-tool --source release --version 1.0.6
+dotnet tool install TSqlFormatter.Tool --tool-path artifacts/eval-tool --source release --version 1.0.7
 .\artifacts\eval-tool\tsqlformat.exe query.sql --check
 ```
 
 These are unsigned local packages. Existing historical IDE matrices
 describe only their stated versions; they do not certify the new four packages
 or every minor host version. No stable public release is claimed.
+
+Version 1.0.7 adds [star expansion and Column Picker](user-manual.en.md#star-expansion-and-column-picker) in both SSMS editions. Use Tab on `*` in a CTE or derived table query. Shift+Tab selects a subset. See [installed-host checks](../release/VALIDATION.md).
 
 Version 1.0.6 adds [SQL Server metadata](user-manual.en.md#sql-server-metadata-in-ssms) with asynchronous catalog refresh in SSMS 20 and 22. Installed-host results are recorded in [validation](../release/VALIDATION.md).
 

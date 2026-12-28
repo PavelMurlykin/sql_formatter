@@ -35,13 +35,45 @@ public sealed class DatabaseCatalog
     public IReadOnlyList<CatalogKeyColumn> ForeignKeyColumns { get; }
     public IReadOnlyList<CatalogParameter> Parameters { get; }
 
+    internal IReadOnlyList<QuickSqlColumn>? ResolveColumns(QuickSql plan, int[] ids)
+    {
+        if (ids.Length != plan.Sources.Count || ids.Any(id => !Objects.ContainsKey(id))) return null;
+        var primaryKeys = new HashSet<(int, int)>(Indexes.Where(i => i.PrimaryKey).Select(i => (i.ObjectId, i.IndexId)));
+        var primaryColumns = new HashSet<(int, int)>(IndexColumns
+            .Where(i => primaryKeys.Contains((i.ObjectId, i.IndexId)) && i.KeyOrdinal > 0)
+            .Select(i => (i.ObjectId, i.ColumnId)));
+        return plan.ResolveColumns(ids.Select(id => (IReadOnlyList<QuickSqlColumn>)byObject[id]
+            .Where(c => !c.Hidden).Select(c => new QuickSqlColumn(c.Name, ColumnType(c),
+                (primaryColumns.Contains((id, c.Ordinal)) ? "PK  " : "") + (c.Nullable ? "NULL" : "NOT NULL")))
+            .ToArray()).ToArray());
+    }
+
+    private string ColumnType(CatalogColumn column)
+    {
+        if (!Types.TryGetValue(column.TypeId, out var type)) return "";
+        if (type.UserDefined) return type.Name;
+        switch (type.Name)
+        {
+            case "nchar": case "nvarchar": case "binary": case "varbinary": case "char": case "varchar":
+                int size = type.Name.StartsWith("n", StringComparison.Ordinal) ? column.MaxLength / 2 : column.MaxLength;
+                return type.Name + "(" + (column.MaxLength == -1 ? "max" : size.ToString(System.Globalization.CultureInfo.InvariantCulture)) + ")";
+            case "decimal": case "numeric":
+                return $"{type.Name}({column.Precision},{column.Scale})";
+            case "time": case "datetime2": case "datetimeoffset":
+                return $"{type.Name}({column.Scale})";
+            default:
+                return type.Name;
+        }
+    }
+
     internal string? Expand(QuickSql plan, int[] ids)
     {
-        if (ids.Length == 0 || ids.Length != plan.Sources.Count || ids.Any(id => !Objects.ContainsKey(id))) return null;
         if (plan.Action == QuickSqlAction.Columns)
-            return plan.ExpandColumns(ids.Select(id => (IReadOnlyList<string>)byObject[id]
-                .Where(c => !c.Hidden).Select(c => c.Name).ToArray()).ToArray());
-
+        {
+            var fields = ResolveColumns(plan, ids);
+            return fields == null ? null : QuickSqlColumn.Render(fields);
+        }
+        if (ids.Length == 0 || ids.Length != plan.Sources.Count || ids.Any(id => !Objects.ContainsKey(id))) return null;
         var matches = new List<QuickSqlKey>();
         int last = ids[ids.Length - 1];
         foreach (var key in ForeignKeys)

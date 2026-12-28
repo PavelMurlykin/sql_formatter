@@ -1,7 +1,13 @@
 # Changelog
 
-The current local release is 1.0.6. The entries below describe locally built
+The current local release is 1.0.7. The entries below describe locally built
 packages and earlier previews.
+
+## SELECT star expansion in SSMS 20 and 22 — 1.0.7
+
+- Expand `*` and `alias.*` across CTE chains, derived tables, inline VALUES and local table declarations. Preserve the outer alias, projected order and quoted output names.
+- Use **Shift+Tab** at a star to choose fields, filter by source, toggle qualifiers and change the layout in Column Picker. Plain Tab uses the active formatting profile.
+- Resolve named local projections offline. Read catalog fields only for physical stars. Skip unresolved projections and keep edits in one undo transaction.
 
 ## SQL Server metadata in SSMS 20 and 22 — 1.0.6
 

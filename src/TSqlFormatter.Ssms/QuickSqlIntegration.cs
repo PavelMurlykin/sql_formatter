@@ -29,6 +29,7 @@ internal sealed class QuickSqlIntegration : IVsTextManagerEvents, IDisposable
     private readonly ITextUndoHistoryRegistry undo;
     private readonly JoinableTaskFactory tasks;
     private readonly SsmsOptionsPage options;
+    private readonly Func<System.Windows.Forms.Form, System.Windows.Forms.DialogResult> showDialog;
     private readonly Func<TSqlFormatter.Core.Formatting.FormattingOptions> profile;
     private readonly EnvDTE.DTE? dte;
     private readonly CancellationToken shutdown;
@@ -47,7 +48,7 @@ internal sealed class QuickSqlIntegration : IVsTextManagerEvents, IDisposable
     internal QuickSqlIntegration(IVsTextManager manager, IVsMonitorSelection selection,
         IVsEditorAdaptersFactoryService adapters, ITextUndoHistoryRegistry undo, JoinableTaskFactory tasks,
         SsmsOptionsPage options, EnvDTE.DTE? dte, CancellationToken shutdown,
-        Func<TSqlFormatter.Core.Formatting.FormattingOptions> profile)
+        Func<TSqlFormatter.Core.Formatting.FormattingOptions> profile, Func<System.Windows.Forms.Form, System.Windows.Forms.DialogResult> showDialog)
     {
         ThreadHelper.ThrowIfNotOnUIThread();
         this.manager = manager;
@@ -59,6 +60,7 @@ internal sealed class QuickSqlIntegration : IVsTextManagerEvents, IDisposable
         metadata.Enabled = options.QuickSqlCatalog;
         options.CatalogChanged += CatalogChanged;
         this.profile = profile;
+        this.showDialog = showDialog;
         this.dte = dte;
         this.shutdown = shutdown;
         Guid id = typeof(IVsTextManagerEvents).GUID;
@@ -179,6 +181,7 @@ internal sealed class QuickSqlIntegration : IVsTextManagerEvents, IDisposable
                         Session = null;
                     }
                     if (command == VSConstants.VSStd2KCmdID.TAB && owner.TryExpand(view)) return VSConstants.S_OK;
+                    if (command == VSConstants.VSStd2KCmdID.BACKTAB && owner.TryExpand(view, pick: true)) return VSConstants.S_OK;
                 }
                 catch (Exception ex)
                 {
@@ -191,13 +194,20 @@ internal sealed class QuickSqlIntegration : IVsTextManagerEvents, IDisposable
         }
     }
 
-    private bool TryExpand(IVsTextView view)
+    internal void PickColumns()
     {
         ThreadHelper.ThrowIfNotOnUIThread();
-        Trace("Tab");
+        if (!TryExpand(null, pick: true))
+            Status(SettingsAppearance.Text("Поставьте каретку рядом со звёздочкой в SELECT.", "Place the caret next to a SELECT star."));
+    }
+
+    private bool TryExpand(IVsTextView? view, bool pick = false)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
         if (shutdown.IsCancellationRequested || !options.QuickSql ||
             !ActiveQueryEditor.TryRead(manager, out var editor, selection))
             return false;
+        view ??= editor.View;
         var textView = adapters.GetWpfTextView(view);
         if (textView == null || !ReferenceEquals(textView, adapters.GetWpfTextView(editor.View)) ||
             !textView.HasAggregateFocus || !textView.Selection.IsEmpty ||
@@ -205,12 +215,15 @@ internal sealed class QuickSqlIntegration : IVsTextManagerEvents, IDisposable
             snapshot.Length > 256 * 1024) return false;
 
         int start = Math.Max(0, caret - 1024);
+        if (pick && (caret == 0 || snapshot[caret - 1] != '*') &&
+            (caret == snapshot.Length || snapshot[caret] != '*')) return false;
         var catalog = shortcuts.Get(options.DataSnippets);
         if (!QuickSql.IsCandidate(snapshot.GetText(start, Math.Min(snapshot.Length, caret + 1) - start), caret - start, catalog))
             return false;
         var plan = QuickSql.Plan(snapshot.GetText(), caret, shutdown, catalog);
         Trace(plan?.Action.ToString() ?? "no expansion");
-        if (plan == null) return false;
+        if (plan == null || (pick && plan.Action != QuickSqlAction.Columns)) return false;
+        Trace(pick ? "Column Picker" : "Tab");
         if (plan.SnippetBody is { } body)
         {
             int offset = plan.Span.StartOffset;
@@ -222,6 +235,13 @@ internal sealed class QuickSqlIntegration : IVsTextManagerEvents, IDisposable
             return true;
         }
 
+        // Named projections and local declarations do not require a live connection.
+        if (plan.Action == QuickSqlAction.Columns && plan.Sources.Count == 0)
+        {
+            var fields = plan.ResolveColumns(Array.Empty<QuickSqlColumn[]>());
+            if (fields == null) return false;
+            return ApplyColumns(editor, snapshot, caret, plan, fields, pick, null, null, null);
+        }
         if (!options.QuickSqlCatalog) return false;
         var active = QuickSqlCatalog.Active(selection);
         Trace(active?.GetType().Name ?? "no connection");
@@ -234,7 +254,7 @@ internal sealed class QuickSqlIntegration : IVsTextManagerEvents, IDisposable
         var database = active.Database;
         var session = QuickSqlCatalog.SessionId(active);
         var clone = (DbConnection)((ICloneable)active).Clone();
-        tasks.RunAsync(() => ApplyAsync(editor, snapshot, caret, plan, active, clone, database, session))
+        tasks.RunAsync(() => ApplyAsync(editor, snapshot, caret, plan, active, clone, database, session, pick))
             .FileAndForget("TSqlFormatter.Ssms/QuickSql");
         return true;
     }
@@ -317,27 +337,33 @@ internal sealed class QuickSqlIntegration : IVsTextManagerEvents, IDisposable
     }
 
     private async Task ApplyAsync(ActiveQueryEditor editor, ITextSnapshot snapshot, int caret, QuickSql plan,
-        DbConnection active, DbConnection clone, string database, Guid? session)
+        DbConnection active, DbConnection clone, string database, Guid? session, bool pick)
     {
         try
         {
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(shutdown, reads.Token);
             timeout.CancelAfter(TimeSpan.FromSeconds(8));
-            string? replacement;
+            void Lookup(bool hit) => Trace(hit ? "catalog hit" : "catalog loaded");
+            IReadOnlyList<QuickSqlColumn>? fields = null;
+            string? replacement = null;
             using (clone)
-                replacement = await Task.Run(() => QuickSqlCatalog.ReadAsync(clone, database,
-                    (db, ct) => metadata.ExpandAsync(db, plan, hit => Trace(hit ? "catalog hit" : "catalog loaded"), ct),
-                    timeout.Token), timeout.Token);
+            {
+                if (plan.Action == QuickSqlAction.Columns)
+                    fields = await Task.Run(() => QuickSqlCatalog.ReadAsync(clone, database,
+                        (db, ct) => metadata.ColumnsAsync(db, plan, Lookup, ct), timeout.Token), timeout.Token);
+                else
+                    replacement = await Task.Run(() => QuickSqlCatalog.ReadAsync(clone, database,
+                        (db, ct) => metadata.ExpandAsync(db, plan, Lookup, ct), timeout.Token), timeout.Token);
+            }
             await tasks.SwitchToMainThreadAsync(shutdown);
             timeout.Token.ThrowIfCancellationRequested();
-            Trace(replacement == null ? "no match" : "resolved");
-            if (!options.QuickSql || !options.QuickSqlCatalog ||
-                !ActiveQueryEditor.TryRead(manager, out var current, selection) ||
-                !ReferenceEquals(current.View, editor.View) || !ReferenceEquals(active, QuickSqlCatalog.Active(selection)) ||
-                session != QuickSqlCatalog.SessionId(active) || !string.Equals(database, active.Database, StringComparison.Ordinal) ||
-                !current.TryCaptureCaret(adapters, out var latest, out var position) ||
-                !ReferenceEquals(snapshot, latest) || position != caret ||
-                adapters.GetWpfTextView(current.View) is not { HasAggregateFocus: true, Selection.IsEmpty: true } view) return;
+            Trace(fields != null || replacement != null ? "resolved" : "no match");
+            if (!IsCurrent(editor, snapshot, caret, active, database, session)) return;
+            if (fields != null)
+            {
+                ApplyColumns(editor, snapshot, caret, plan, fields, pick, active, database, session);
+                return;
+            }
             if (replacement == null)
             {
                 Status(plan.Action == QuickSqlAction.JoinCondition
@@ -346,12 +372,7 @@ internal sealed class QuickSqlIntegration : IVsTextManagerEvents, IDisposable
                 return;
             }
 
-            var span = plan.Span;
-            if (current.TryApplyEdit(snapshot, span.StartOffset, span.Length, replacement, "Expand SQL", adapters, undo))
-            {
-                view.Caret.MoveTo(new SnapshotPoint(view.TextBuffer.CurrentSnapshot, span.StartOffset + replacement.Length));
-                Trace("applied");
-            }
+            ApplyText(editor, snapshot, plan, replacement);
         }
         catch (OperationCanceledException) when (!metadata.Enabled) { }
         catch (Exception ex) when (!shutdown.IsCancellationRequested)
@@ -361,6 +382,58 @@ internal sealed class QuickSqlIntegration : IVsTextManagerEvents, IDisposable
             Status(SettingsAppearance.Text("Не удалось получить метаданные.", "Unable to read database metadata."));
         }
         catch (OperationCanceledException) { }
+    }
+
+    private bool IsCurrent(ActiveQueryEditor editor, ITextSnapshot snapshot, int caret,
+        DbConnection? active, string? database, Guid? session, bool requireFocus = true)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        return options.QuickSql && !shutdown.IsCancellationRequested &&
+            ActiveQueryEditor.TryRead(manager, out var current, selection) && ReferenceEquals(current.View, editor.View) &&
+            (active == null || (options.QuickSqlCatalog && ReferenceEquals(active, QuickSqlCatalog.Active(selection)) &&
+                session == QuickSqlCatalog.SessionId(active) && string.Equals(database, active.Database, StringComparison.Ordinal))) &&
+            current.TryCaptureCaret(adapters, out var latest, out var position) &&
+            ReferenceEquals(snapshot, latest) && position == caret &&
+            adapters.GetWpfTextView(current.View) is { IsClosed: false, Selection.IsEmpty: true } view &&
+            (!requireFocus || view.HasAggregateFocus);
+    }
+
+    private bool ApplyColumns(ActiveQueryEditor editor, ITextSnapshot snapshot, int caret, QuickSql plan,
+        IReadOnlyList<QuickSqlColumn> fields, bool pick, DbConnection? active, string? database, Guid? session)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        var settings = profile();
+        int start = plan.Span.StartOffset;
+        int offset = start - snapshot.GetLineFromPosition(start).Start.Position;
+        string text;
+        if (pick)
+        {
+            using var picker = new ColumnPicker(fields, QuickSqlColumn.Stack(settings, offset, fields));
+            Trace("picker opened");
+            if (showDialog(picker) != System.Windows.Forms.DialogResult.OK) return true;
+            // The modal form can close before SSMS restores keyboard focus. Still require the
+            // original view, snapshot, caret, empty selection, database and connection session.
+            if (!IsCurrent(editor, snapshot, caret, active, database, session, requireFocus: false))
+            {
+                Trace("picker context changed");
+                return true;
+            }
+            text = picker.Render(settings, offset);
+        }
+        else text = QuickSqlColumn.Render(fields, true, settings, offset);
+        return ApplyText(editor, snapshot, plan, text);
+    }
+
+    private bool ApplyText(ActiveQueryEditor editor, ITextSnapshot snapshot, QuickSql plan, string replacement)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        var span = plan.Span;
+        var view = adapters.GetWpfTextView(editor.View);
+        if (view == null || !editor.TryApplyEdit(snapshot, span.StartOffset, span.Length, replacement, "Expand SQL", adapters, undo))
+            return false;
+        view.Caret.MoveTo(new SnapshotPoint(view.TextBuffer.CurrentSnapshot, span.StartOffset + replacement.Length));
+        Trace("applied");
+        return true;
     }
 
     private static void LogFailure(Exception ex) =>

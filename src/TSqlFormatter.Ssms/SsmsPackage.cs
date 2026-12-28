@@ -26,7 +26,7 @@ namespace TSqlFormatter.Ssms;
 [PackageRegistration(UseManagedResourcesOnly = true, AllowsBackgroundLoading = true)]
 [ProvideAutoLoad(UIContextGuids80.NoSolution, PackageAutoLoadFlags.BackgroundLoad)]
 [ProvideAutoLoad(UIContextGuids80.SolutionExists, PackageAutoLoadFlags.BackgroundLoad)]
-[ProvideMenuResource("Menus.ctmenu", 10)]
+[ProvideMenuResource("Menus.ctmenu", 11)]
 [ProvideOptionPage(typeof(SsmsOptionsPage), "T-SQL Formatter (SSMS)", "General", 0, 0, true)]
 [ProvideOptionPage(typeof(FullSettingsOptionsPage), "T-SQL Formatter (SSMS)", "All settings", 0, 0, true)]
 [Guid(PackageGuid)]
@@ -77,7 +77,7 @@ public sealed class SsmsPackage : AsyncPackage
             {
                 quickSql = new QuickSqlIntegration(textManager, monitorSelection, editorAdapters, undoRegistry,
                     JoinableTaskFactory, (SsmsOptionsPage)GetDialogPage(typeof(SsmsOptionsPage)), dte, DisposalToken,
-                    () => fullSettings.ResolveOptions(((SsmsOptionsPage)GetDialogPage(typeof(SsmsOptionsPage))).CreateOptions()));
+                    () => fullSettings.ResolveOptions(((SsmsOptionsPage)GetDialogPage(typeof(SsmsOptionsPage))).CreateOptions()), ShowDialog);
             }
             catch (Exception ex)
             {
@@ -101,6 +101,14 @@ public sealed class SsmsPackage : AsyncPackage
                 refresh.Enabled = refresh.Visible && quickSql != null && ((SsmsOptionsPage)GetDialogPage(typeof(SsmsOptionsPage))).QuickSqlCatalog;
             };
             commands.AddCommand(refresh);
+            var pick = new OleMenuCommand((_, _) => quickSql?.PickColumns(), new CommandID(CommandSet, 0x0222));
+            pick.BeforeQueryStatus += (_, _) =>
+            {
+                pick.Text = SettingsAppearance.Text("Выбор столбцов", "Column Picker");
+                pick.Visible = ActiveQueryEditor.TryRead(textManager, out _, monitorSelection);
+                pick.Enabled = pick.Visible && quickSql != null && ((SsmsOptionsPage)GetDialogPage(typeof(SsmsOptionsPage))).QuickSql;
+            };
+            commands.AddCommand(pick);
             _ = new ExplorerFormattingCommand(commands, CommandSet, dte, runningDocumentTable, editorAdapters, undoRegistry,
                 JoinableTaskFactory, DisposalToken, () => fullSettings.ResolveOptions(((SsmsOptionsPage)GetDialogPage(typeof(SsmsOptionsPage))).CreateOptions()),
                 ShowMessage, message => ActivityLog.LogInformation("T-SQL Formatter SSMS", message));

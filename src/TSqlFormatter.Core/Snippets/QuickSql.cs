@@ -42,13 +42,16 @@ public sealed class QuickSqlKey
 /// <summary>Describes a single edit without executing the SQL in the editor.</summary>
 public sealed class QuickSql
 {
-    private QuickSql(QuickSqlAction action, SqlTextSpan span, IReadOnlyList<QuickSqlSource> sources, string? body = null)
+    private QuickSql(QuickSqlAction action, SqlTextSpan span, IReadOnlyList<QuickSqlSource> sources, string? body = null, ColumnProjection? projection = null)
     {
         Action = action;
         Span = span;
         Sources = sources;
         SnippetBody = body;
+        this.projection = projection;
     }
+
+    private readonly ColumnProjection? projection;
 
     public QuickSqlAction Action { get; }
     public SqlTextSpan Span { get; }
@@ -90,7 +93,7 @@ public sealed class QuickSql
         var nodes = new SqlFragmentWalker().Walk(script, token);
         if (nodes.Any(n => n is UseStatement && n.StartOffset < caret)) return null;
 
-        var tables = new List<NamedTableReference>();
+        var tables = new List<TableReference>();
         SqlTextSpan span;
         string? qualifier = null;
         if (star)
@@ -104,8 +107,9 @@ public sealed class QuickSql
             if (target.ScriptTokenStream.Skip(target.FirstTokenIndex).Take(target.LastTokenIndex - target.FirstTokenIndex + 1)
                 .Any(t => t.TokenType is TSqlTokenType.SingleLineComment or TSqlTokenType.MultilineComment)) return null;
             span = new SqlTextSpan(target.StartOffset, target.FragmentLength);
-            foreach (var table in query.FromClause.TableReferences)
-                if (!Collect(table, tables)) return null;
+            if (query.ForClause != null) return null;
+            var projection = ColumnProjection.Create(script, nodes, query, qualifier, token);
+            return projection == null ? null : new QuickSql(QuickSqlAction.Columns, span, projection.Sources, projection: projection);
         }
         else
         {
@@ -113,35 +117,31 @@ public sealed class QuickSql
                 j.SearchCondition.StartOffset == caret + 4 &&
                 j.SearchCondition.StartOffset + j.SearchCondition.FragmentLength == caret + predicate.Length);
             if (join?.SecondTableReference is not NamedTableReference right ||
-                right.StartOffset + right.FragmentLength != caret || !Collect(join, tables)) return null;
+                right.StartOffset + right.FragmentLength != caret || !Collect(join, tables) || tables.Any(t => t is not NamedTableReference)) return null;
             span = new SqlTextSpan(caret, 0);
         }
 
-        // Do not accidentally bind a CTE or session-local name to a catalog table.
+        // Generating ON still requires real catalog objects on both sides.
         var ctes = new HashSet<string>(nodes.OfType<CommonTableExpression>().Select(c => c.ExpressionName.Value),
             StringComparer.OrdinalIgnoreCase);
-        if (tables.Count == 0 || tables.Count > 64 || tables.Any(t =>
+        var named = tables.Cast<NamedTableReference>().ToArray();
+        if (named.Length == 0 || named.Length > 64 || named.Any(t =>
             t.SchemaObject.Identifiers.Count > 2 || t.SchemaObject.BaseIdentifier.Value.StartsWith("#", StringComparison.Ordinal) ||
             (t.SchemaObject.SchemaIdentifier == null && ctes.Contains(t.SchemaObject.BaseIdentifier.Value)))) return null;
-        var sources = tables.Select(t => new QuickSqlSource(t)).ToArray();
+        var sources = named.Select(t => new QuickSqlSource(t)).ToArray();
         if (sources.Select(s => s.Qualifier).Distinct(StringComparer.OrdinalIgnoreCase).Count() != sources.Length) return null;
-        if (qualifier != null)
-        {
-            sources = sources.Where(s => string.Equals(s.Qualifier, qualifier, StringComparison.OrdinalIgnoreCase)).ToArray();
-            if (sources.Length != 1) return null;
-        }
-        return new QuickSql(star ? QuickSqlAction.Columns : QuickSqlAction.JoinCondition, span, sources);
+        return new QuickSql(QuickSqlAction.JoinCondition, span, sources);
     }
 
     private static bool AtStar(SelectStarExpression star, int caret) =>
         caret == star.StartOffset + star.FragmentLength || caret == star.StartOffset + star.FragmentLength - 1;
 
-    private static bool Collect(TableReference table, List<NamedTableReference> tables)
+    internal static bool Collect(TableReference table, List<TableReference> tables)
     {
         switch (table)
         {
-            case NamedTableReference named:
-                tables.Add(named);
+            case TableReferenceWithAlias:
+                tables.Add(table);
                 return true;
             case JoinTableReference join:
                 return Collect(join.FirstTableReference, tables) && Collect(join.SecondTableReference, tables);
@@ -154,9 +154,13 @@ public sealed class QuickSql
 
     public string? ExpandColumns(IReadOnlyList<IReadOnlyList<string>> columns)
     {
-        if (Action != QuickSqlAction.Columns || columns.Count != Sources.Count || columns.Any(c => c.Count == 0)) return null;
-        return string.Join(", ", columns.SelectMany((names, i) => names.Select(Sources[i].Column)));
+        var resolved = ResolveColumns(columns.Select(names => (IReadOnlyList<QuickSqlColumn>)
+            names.Select(name => new QuickSqlColumn(name)).ToArray()).ToArray());
+        return resolved == null ? null : QuickSqlColumn.Render(resolved);
     }
+
+    public IReadOnlyList<QuickSqlColumn>? ResolveColumns(IReadOnlyList<IReadOnlyList<QuickSqlColumn>> physical)
+        => projection?.Resolve(physical);
 
     public string? ExpandJoin(IReadOnlyList<QuickSqlKey> keys)
     {

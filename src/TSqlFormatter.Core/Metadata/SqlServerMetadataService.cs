@@ -17,8 +17,14 @@ public sealed class SqlServerMetadataService
     public Task<DatabaseCatalog> ReadAsync(DbConnection connection, bool refresh, CancellationToken token)
         => ReadAsync(connection, refresh, null, null, token);
 
-    public async Task<string?> ExpandAsync(DbConnection connection, QuickSql request, Action<bool>? onLookup,
-        CancellationToken token)
+    public Task<string?> ExpandAsync(DbConnection connection, QuickSql request, Action<bool>? onLookup,
+        CancellationToken token) => ResolveAsync<string>(connection, request, onLookup, token, (c, ids) => c.Expand(request, ids));
+
+    public Task<IReadOnlyList<QuickSqlColumn>?> ColumnsAsync(DbConnection connection, QuickSql request, Action<bool>? onLookup,
+        CancellationToken token) => ResolveAsync<IReadOnlyList<QuickSqlColumn>>(connection, request, onLookup, token, (c, ids) => c.ResolveColumns(request, ids));
+
+    private async Task<T?> ResolveAsync<T>(DbConnection connection, QuickSql request, Action<bool>? onLookup,
+        CancellationToken token, Func<DatabaseCatalog, int[], T?> expand) where T : class
     {
         if (request.Action == QuickSqlAction.Snippet) return null;
         var ids = new int[request.Sources.Count];
@@ -27,7 +33,7 @@ public sealed class SqlServerMetadataService
             ids = resolved;
             onLookup?.Invoke(hit);
         }, token).ConfigureAwait(false);
-        return catalog.Expand(request, ids);
+        return expand(catalog, ids);
     }
 
     private async Task<DatabaseCatalog> ReadAsync(DbConnection connection, bool refresh, QuickSql? request,

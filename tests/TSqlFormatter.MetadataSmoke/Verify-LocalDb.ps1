@@ -95,6 +95,10 @@ GRANT SELECT ON qs.VisibleOrders TO CatalogReader;
  Test-Value (@($a.IndexColumns | Where-Object {$_.ObjectId -eq $orders.Id -and $_.Included}).Count) 1 'INCLUDE'
  Test-Value (@($a.ForeignKeyColumns | Where-Object ConstraintId -eq ($a.ForeignKeys | Where-Object Name -eq 'FK_QSRegion').Id).Count) 2 'FK parts'
  Test-Expansion 'SELECT o.*| FROM qs.Orders o' 'o.Id, o.TenantId, o.RegionId, o.[Order]'
+ Test-Expansion 'WITH q AS (SELECT o.* FROM qs.Orders o) SELECT d.*| FROM (SELECT q.*, 1 AS [Rank No] FROM q) d' 'd.Id, d.TenantId, d.RegionId, d.[Order], d.[Rank No]'
+ Test-Expansion 'WITH q AS (SELECT Id AS [Key], [Order] AS Amount FROM qs.Orders) SELECT *| FROM q' 'q.[Key], q.Amount'
+ Test-Expansion 'WITH q AS (SELECT o.* FROM qs.Orders o) SELECT *| FROM q a JOIN q b ON a.Id=b.Id' 'a.Id, a.TenantId, a.RegionId, a.[Order], b.Id, b.TenantId, b.RegionId, b.[Order]'
+ Test-Expansion 'SELECT *| FROM (SELECT o.*, 1 AS Id FROM qs.Orders o) d' $null
  Test-Expansion 'SELECT *| FROM qs.VisibleOrders v' 'v.Id, v.Value'
  Test-Expansion 'SELECT * FROM qs.Regions r JOIN qs.Orders o|' ' ON o.TenantId = r.TenantId AND o.RegionId = r.RegionId'
  Test-Expansion 'SELECT * FROM qs.Orders o JOIN qs.Regions r|' ' ON r.TenantId = o.TenantId AND r.RegionId = o.RegionId'
