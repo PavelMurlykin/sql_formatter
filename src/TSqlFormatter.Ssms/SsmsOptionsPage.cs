@@ -21,7 +21,7 @@ public sealed class SsmsOptionsPage : DialogPage
     private int indentSize = 4;
 
     [Category("Quick SQL"), DisplayName("Enable data modification snippets")]
-    [Description("Allow Data templates including INSERT, UPDATE, DELETE and TRUNCATE in the picker and with Tab.")]
+    [Description("Allow Data templates in the picker and with Tab. Also enable INSERT and UPDATE generation.")]
     [DefaultValue(false)]
     public bool DataSnippets { get; set; }
 
@@ -43,6 +43,26 @@ public sealed class SsmsOptionsPage : DialogPage
             CatalogChanged?.Invoke(value);
         }
     }
+
+    [Category("Quick SQL"), DisplayName("Generate SQL commands")]
+    [Description("Expand INSERT, UPDATE, EXEC and ALTER from metadata. INSERT and UPDATE also require data modification snippets.")]
+    [DefaultValue(true)]
+    public bool GenerateCommands { get; set; } = true;
+
+    [Category("Quick SQL"), DisplayName("Generate GROUP BY")]
+    [Description("Fill the built-in GB template from the SELECT list when grouping is unambiguous.")]
+    [DefaultValue(true)]
+    public bool GenerateGroupBy { get; set; } = true;
+
+    [Category("Quick SQL"), DisplayName("Include type comments")]
+    [Description("Show data types in generated INSERT, UPDATE and EXEC commands.")]
+    [DefaultValue(true)]
+    public bool CommandTypes { get; set; } = true;
+
+    [Category("Quick SQL"), DisplayName("Declare EXEC input variables")]
+    [Description("Declare variables for required inputs. OUTPUT parameters and table types always use variables.")]
+    [DefaultValue(false)]
+    public bool DeclareInputs { get; set; }
 
     [Category("Quick SQL"), DisplayName("Suggest JOIN conditions")]
     [Description("Press Tab immediately after a joined table or its alias. Only a single trusted foreign key is automatic.")]

@@ -1,7 +1,13 @@
 # Changelog
 
-The current local release is 1.0.8. The entries below describe locally built
+The current local release is 1.0.9. The entries below describe locally built
 packages and earlier previews.
+
+## SQL command generation in SSMS 20 and 22 — 1.0.9
+
+- Press Tab after a table name to generate INSERT or UPDATE. Enable data modification snippets first. UPDATE uses the full primary key or a zero-row filter.
+- Expand EXEC with named arguments, Tab fields, defaults, OUTPUT and table variables. Load the visible procedure, view, function or trigger definition with ALTER.
+- Expand GB from the SELECT list offline. The editable GROUP BY template handles ambiguous expressions.
 
 ## JOIN conditions in SSMS 20 and 22 — 1.0.8
 

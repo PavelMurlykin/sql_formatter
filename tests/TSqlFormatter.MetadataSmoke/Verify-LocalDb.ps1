@@ -1,8 +1,10 @@
-# Run in a fresh PowerShell process after a Release build of the SSMS20 project.
+# Run in a fresh PowerShell process after a Release build or point -AssemblyDirectory at extracted VSIX libraries.
 # Only this harness creates a disposable LocalDB fixture. The catalog reader has no DDL.
+param([string]$AssemblyDirectory)
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path "$PSScriptRoot/../..").Path
 $dir=Join-Path $root "src/TSqlFormatter.Ssms20/bin/Release/net472"
+if ($AssemblyDirectory) { $dir=(Resolve-Path -LiteralPath $AssemblyDirectory).Path }
 foreach ($dll in @('Microsoft.SqlServer.TransactSql.ScriptDom','Newtonsoft.Json','TSqlFormatter.Core')) {
  [void][Reflection.Assembly]::LoadFrom((Resolve-Path "$dir/$dll.dll"))
 }
@@ -223,6 +225,114 @@ INSERT dbo.Deliveries VALUES(10,1,5),(20,2,5);
  $con.ChangeDatabase('tempdb')
  Test-Value ([object]::ReferenceEquals((Get-Snapshot),$b)) $false 'database isolation'
  $con.ChangeDatabase($catalog)
+ # Stage 7. Only the harness substitutes sample values and executes generated text.
+ $parser=[Microsoft.SqlServer.TransactSql.ScriptDom.TSql180Parser]::new($true)
+ function Test-ParsedSql([string]$sql){
+  $reader=[IO.StringReader]::new($sql)
+  $errors=$null
+  try { [void]$parser.Parse($reader,[ref]$errors) } finally { $reader.Dispose() }
+  if($errors.Count){throw "Generated SQL parse error: $($errors[0].Message)"}
+ }
+ function Get-CommandEdit([string]$sql,[bool]$types=$true,[bool]$variables=$false){
+  $plan=[TSqlFormatter.Core.Snippets.QuickSql]::Plan($sql,$sql.Length,$ct,$null)
+  if(!$plan){throw "No plan for $sql"}
+  $edit=$svc.CommandAsync($con,$plan,$types,$variables,$null,$ct).GetAwaiter().GetResult()
+  if($edit){ Test-ParsedSql $edit.Text }
+  $edit
+ }
+ function Test-Scalar([string]$sql,$expected,$label){
+  $cmd=$con.CreateCommand()
+  $cmd.CommandText=$sql
+  try { Test-Value $cmd.ExecuteScalar() $expected $label } finally { $cmd.Dispose() }
+ }
+ Invoke-Fixture @'
+CREATE TABLE qs.Calls (Id int IDENTITY, InputValue decimal(12,2));
+CREATE TABLE qs.Invoice (
+ Id int IDENTITY NOT NULL,
+ Tenant int NOT NULL,
+ [Line total] decimal(12,2) NOT NULL,
+ Label nvarchar(40) NULL DEFAULT N'new',
+ Tax AS ([Line total] * 0.2),
+ Stamp rowversion,
+ CONSTRAINT PK_Invoice PRIMARY KEY(Tenant,Id)
+);
+CREATE TABLE qs.NoKey (Amount int NOT NULL);
+INSERT INTO qs.NoKey VALUES (1),(2);
+CREATE TABLE qs.AutoOnly (Id bigint IDENTITY, Stamp rowversion);
+CREATE TABLE qs.HistoryItem (Id int NOT NULL PRIMARY KEY, ItemName varchar(20),
+ Starts datetime2 GENERATED ALWAYS AS ROW START NOT NULL DEFAULT SYSUTCDATETIME(),
+ Ends datetime2 GENERATED ALWAYS AS ROW END NOT NULL DEFAULT '9999-12-31 23:59:59.9999999',
+ PERIOD FOR SYSTEM_TIME (Starts, Ends));
+'@
+ Invoke-Fixture 'CREATE TYPE qs.InputRows AS TABLE (Id int);'
+ Invoke-Fixture @'
+CREATE OR ALTER PROCEDURE qs.Calculate
+ @total decimal(12,2), @rows qs.InputRows READONLY, @optional int=7, @result int OUTPUT
+AS
+ INSERT INTO qs.Calls(InputValue) VALUES (@total);
+ SELECT @result = ISNULL(@total,0)+@optional+COUNT(*) FROM @rows;
+'@
+ Invoke-Fixture "CREATE VIEW qs.InvoiceView AS SELECT Id, Tenant, Label FROM qs.Invoice;"
+ Invoke-Fixture "CREATE FUNCTION qs.IncrementAmount(@n int) RETURNS int AS BEGIN RETURN @n+1; END;"
+ Invoke-Fixture "CREATE TRIGGER qs.InvoiceTrigger ON qs.Invoice AFTER INSERT AS BEGIN SET NOCOUNT ON; END;"
+ Invoke-Fixture "CREATE PROCEDURE qs.HiddenProc WITH ENCRYPTION AS SELECT 1;"
+ $insert=Get-CommandEdit 'INSERT INTO qs.Invoice'
+ Test-Value $insert.Parameters.Count 3 'INSERT omits identity, computed, rowversion'
+ Test-Value ($insert.Text.Contains('decimal(12,2) NOT NULL')) $true 'INSERT required precision and scale'
+ Test-Value ($insert.Text.Contains('nvarchar(40) NULL DEFAULT')) $true 'INSERT Unicode size and default'
+ Test-Scalar 'SELECT COUNT(*) FROM qs.Invoice' 0 'generation is read only'
+ Invoke-Fixture ('DECLARE @Tenant int = 4, @value3 decimal(12,2) = 80; ' + $insert.Text)
+ Test-Scalar "SELECT COUNT(*) FROM qs.Invoice WHERE Label=N'new' AND Tax=16" 1 'execute INSERT with server default'
+ $only=Get-CommandEdit 'INSERT qs.AutoOnly'
+ Invoke-Fixture $only.Text
+ Test-Scalar 'SELECT COUNT(*) FROM qs.AutoOnly' 1 'execute DEFAULT VALUES'
+ $period=Get-CommandEdit 'INSERT qs.HistoryItem'
+ Test-Value $period.Parameters.Count 2 'omit generated period'
+ Invoke-Fixture ("DECLARE @Id int=1, @ItemName varchar(20)='Part';" + $period.Text)
+ Test-Scalar 'SELECT COUNT(*) FROM qs.HistoryItem WHERE Starts < Ends' 1 'execute INSERT with generated period'
+ Invoke-Fixture "INSERT qs.Invoice (Tenant,[Line total]) VALUES (4,1),(3,2)"
+ $update=Get-CommandEdit 'UPDATE qs.Invoice' $false
+ Test-Value ($update.Text.Contains('/*')) $false 'UPDATE types disabled'
+ Test-Value ($update.Text -match 'WHERE Tenant = @Tenant\s+AND Id = @Id') $true 'UPDATE in primary key order'
+ Invoke-Fixture ("DECLARE @Tenant int=4,@Id int=1,@value3 decimal(12,2)=90,@Label nvarchar(40)=N'paid';" + $update.Text)
+ Test-Scalar "SELECT SUM(CASE WHEN Tenant=4 AND Label=N'paid' AND Tax=18 THEN 1 ELSE 0 END) FROM qs.Invoice" 1 'execute composite key UPDATE'
+ Test-Scalar "SELECT COUNT(*) FROM qs.Invoice WHERE Label='new'" 2 'other rows preserved'
+ $safe=Get-CommandEdit 'UPDATE qs.NoKey'
+ Test-Value ($safe.Text.Contains('WHERE 1 = 0')) $true 'no PK guard'
+ Test-Scalar ('DECLARE @Amount int=10;' + $safe.Text + '; SELECT @@ROWCOUNT;') 0 'guard affects zero rows'
+ $call=Get-CommandEdit 'EXEC qs.Calculate'
+ Test-Scalar 'SELECT COUNT(*) FROM qs.Calls' 0 'generating EXEC did not invoke the procedure'
+ Test-Value ($call.Text -match '@optional = DEFAULT') $true 'optional argument'
+ Test-Value ($call.Text -match '@result = @result OUTPUT') $true 'output binding'
+ Test-Value ($call.Text -match 'DECLARE @rows \[qs\]\.\[InputRows\]') $true 'typed table variable'
+ $values=@(foreach($field in $call.Parameters){$call.Text.Substring($field.StartOffset,$field.Length)})
+ Test-Value ($values -join '/') 'NULL/NULL/DEFAULT' 'Tab spans match values'
+ Test-Scalar ($call.Text + '; SELECT @result') 7 'execute procedure with DEFAULT, TVP and OUTPUT'
+ $vars=Get-CommandEdit 'EXECUTE qs.Calculate' $false $true
+ Test-Scalar ($vars.Text.Replace('decimal(12,2) = NULL','decimal(12,2) = 10') + '; SELECT @result') 17 'execute DECLARE block'
+ Test-Scalar 'SELECT COUNT(*) FROM qs.Calls' 2 'two explicit procedure runs'
+ foreach($target in @('PROCEDURE qs.Calculate','VIEW qs.InvoiceView','FUNCTION qs.IncrementAmount','TRIGGER qs.InvoiceTrigger')){
+  $edit=Get-CommandEdit "ALTER $target"
+  if (!$edit) {throw "No edit for $target"}
+  Test-Value ($edit.Text.Trim() -replace '\s+', ' ').StartsWith("ALTER $target") $true "module header $target"
+  Invoke-Fixture $edit.Text
+ }
+ Test-Scalar 'SELECT qs.IncrementAmount(10)' 11 'call altered function'
+ Test-Scalar 'SELECT COUNT(*) FROM qs.InvoiceView' 3 'read altered view'
+ Test-Value (Get-CommandEdit 'ALTER PROC qs.HiddenProc') $null 'encrypted definition'
+ Test-Value (Get-CommandEdit 'ALTER PROC qs.InvoiceView') $null 'mismatched type'
+ Test-Value (Get-CommandEdit 'EXEC qs.Missing') $null 'missing procedure'
+ Test-Value (Get-CommandEdit 'UPDATE qs.InvoiceView') $null 'no table metadata for a view'
+ # Generate ALTER again after the server has stored the ALTER definition.
+ Test-Value ((Get-CommandEdit 'ALTER VIEW qs.InvoiceView').Text.Trim().StartsWith('ALTER VIEW')) $true 'repeat ALTER'
+ Test-Value (Get-CommandEdit 'UPDATE qs.AutoOnly') $null 'no writable columns'
+ Invoke-Fixture 'ALTER PROCEDURE qs.Calculate @n int=4 AS SELECT @n;'
+ Test-Scalar ((Get-CommandEdit 'EXEC qs.Calculate').Text) 4 'reload changed parameters'
+ $query='SELECT i.Tenant AS site, UPPER(i.Label) AS label, SUM(i.[Line total]) total, COUNT(*) n FROM qs.Invoice AS i GB'
+ $group=[TSqlFormatter.Core.Snippets.QuickSql]::Plan($query,$query.Length,$ct,$null)
+ Test-Value $group.GroupBy 'GROUP BY i.Tenant, UPPER(i.Label)' 'GROUP BY ignores aliases and aggregates'
+ Test-ParsedSql ($query.Replace(' GB',' '+$group.GroupBy))
+ Test-Scalar ('SELECT SUM(total) FROM (' + $query.Replace(' GB',' '+$group.GroupBy) + ') x') 93 'execute grouped query'
  $svc.Enabled=$false
  try { [void](Get-Snapshot);throw 'access still enabled' }catch {if($_.Exception.GetBaseException() -isnot [OperationCanceledException]){throw}}
  $svc.Enabled=$true

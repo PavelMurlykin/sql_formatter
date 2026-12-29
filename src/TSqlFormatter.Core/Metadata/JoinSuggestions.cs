@@ -41,7 +41,7 @@ public sealed partial class DatabaseCatalog
         var result = new List<JoinSuggestion>();
         var rules = JoinRule.Parse(mappings, out int errorLine);
         if (errorLine != 0 || plan.Action != QuickSqlAction.JoinCondition || ids.Length != plan.Sources.Count ||
-            ids.Length < 2 || ids.Any(id => !Objects.ContainsKey(id))) return new JoinSuggestions(result, errorLine);
+            ids.Length < 2 || ids.Any(id => !Objects.TryGetValue(id, out var item) || item.Kind is not ("U" or "V"))) return new JoinSuggestions(result, errorLine);
 
         int last = ids[ids.Length - 1];
         var seen = new HashSet<string>(StringComparer.Ordinal);

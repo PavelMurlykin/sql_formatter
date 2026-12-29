@@ -4,7 +4,7 @@ using TSqlFormatter.Core.Parsing;
 
 namespace TSqlFormatter.Core.Snippets;
 
-public enum QuickSqlAction { Snippet, Columns, JoinCondition }
+public enum QuickSqlAction { Snippet, Columns, JoinCondition, Command, GroupBy }
 
 /// <summary>One table occurrence in the FROM clause, including its query-local alias.</summary>
 public sealed class QuickSqlSource
@@ -15,6 +15,12 @@ public sealed class QuickSqlSource
         var quoted = string.Join(".", name.Identifiers.Select(id => "[" + id.Value.Replace("]", "]]") + "]"));
         ObjectName = quoted;
         Qualifier = (table.Alias ?? name.BaseIdentifier).Value;
+    }
+
+    internal QuickSqlSource(string objectName)
+    {
+        ObjectName = objectName;
+        Qualifier = "";
     }
 
     public string ObjectName { get; }
@@ -40,7 +46,7 @@ public sealed class QuickSqlKey
 }
 
 /// <summary>Describes a single edit without executing the SQL in the editor.</summary>
-public sealed class QuickSql
+public sealed partial class QuickSql
 {
     private QuickSql(QuickSqlAction action, SqlTextSpan span, IReadOnlyList<QuickSqlSource> sources, string? body = null, ColumnProjection? projection = null)
     {
@@ -66,7 +72,8 @@ public sealed class QuickSql
         if (caret == 0 || char.IsWhiteSpace(text[caret - 1])) return false;
         if (text[caret - 1] == '*' ||
             (shortcuts ?? SnippetShortcuts.Default).TryFind(text, caret, out _, out _)) return true;
-        return text.LastIndexOf("join", caret - 1, caret, StringComparison.OrdinalIgnoreCase) >= 0;
+        return CommandCandidate(text, caret) ||
+            text.LastIndexOf("join", caret - 1, caret, StringComparison.OrdinalIgnoreCase) >= 0;
     }
 
     public static QuickSql? Plan(string sql, int caret, CancellationToken token = default, SnippetShortcuts? shortcuts = null)
@@ -77,10 +84,15 @@ public sealed class QuickSql
         bool star = (caret < sql.Length && sql[caret] == '*') || (caret > 0 && sql[caret - 1] == '*');
         if (!star)
         {
+            if (CommandCandidate(sql, caret) && PlanCommand(sql, caret, token) is { } command) return command;
             if (shortcuts.TryFind(sql, caret, out int start, out string? body) &&
                 shortcuts.IsCode(sql, start, caret))
-                return new QuickSql(QuickSqlAction.Snippet, new SqlTextSpan(start, caret - start),
-                    Array.Empty<QuickSqlSource>(), body);
+            {
+                var shortcutSpan = new SqlTextSpan(start, caret - start);
+                if (body == "GROUP BY $columns$" && GroupColumns(sql, start, caret, token) is { } group)
+                    return new QuickSql(QuickSqlAction.GroupBy, shortcutSpan, Array.Empty<QuickSqlSource>(), body) { GroupBy = group };
+                return new QuickSql(QuickSqlAction.Snippet, shortcutSpan, Array.Empty<QuickSqlSource>(), body);
+            }
             if (caret == 0 || char.IsWhiteSpace(sql[caret - 1]) ||
                 sql.LastIndexOf("join", caret - 1, caret, StringComparison.OrdinalIgnoreCase) < 0) return null;
         }

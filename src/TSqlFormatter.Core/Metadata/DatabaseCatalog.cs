@@ -37,7 +37,7 @@ public sealed partial class DatabaseCatalog
 
     internal IReadOnlyList<QuickSqlColumn>? ResolveColumns(QuickSql plan, int[] ids)
     {
-        if (ids.Length != plan.Sources.Count || ids.Any(id => !Objects.ContainsKey(id))) return null;
+        if (ids.Length != plan.Sources.Count || ids.Any(id => !Objects.TryGetValue(id, out var item) || item.Kind is not ("U" or "V"))) return null;
         var primaryKeys = new HashSet<(int, int)>(Indexes.Where(i => i.PrimaryKey).Select(i => (i.ObjectId, i.IndexId)));
         var primaryColumns = new HashSet<(int, int)>(IndexColumns
             .Where(i => primaryKeys.Contains((i.ObjectId, i.IndexId)) && i.KeyOrdinal > 0)
@@ -50,17 +50,24 @@ public sealed partial class DatabaseCatalog
 
     private string ColumnType(CatalogColumn column)
     {
-        if (!Types.TryGetValue(column.TypeId, out var type)) return "";
+        return TypeText(column.TypeId, column.MaxLength, column.Precision, column.Scale);
+    }
+
+    private string TypeText(int id, int length, int precision, int scale)
+    {
+        if (!Types.TryGetValue(id, out var type)) return "";
         if (type.UserDefined) return type.Name;
         switch (type.Name)
         {
             case "nchar": case "nvarchar": case "binary": case "varbinary": case "char": case "varchar":
-                int size = type.Name.StartsWith("n", StringComparison.Ordinal) ? column.MaxLength / 2 : column.MaxLength;
-                return type.Name + "(" + (column.MaxLength == -1 ? "max" : size.ToString(System.Globalization.CultureInfo.InvariantCulture)) + ")";
+                int size = type.Name.StartsWith("n", StringComparison.Ordinal) ? length / 2 : length;
+                return type.Name + "(" + (length == -1 ? "max" : size.ToString(System.Globalization.CultureInfo.InvariantCulture)) + ")";
             case "decimal": case "numeric":
-                return $"{type.Name}({column.Precision},{column.Scale})";
+                return $"{type.Name}({precision},{scale})";
+            case "float" when precision == 24:
+                return "float(24)";
             case "time": case "datetime2": case "datetimeoffset":
-                return $"{type.Name}({column.Scale})";
+                return $"{type.Name}({scale})";
             default:
                 return type.Name;
         }

@@ -225,6 +225,8 @@ internal sealed class QuickSqlIntegration : IVsTextManagerEvents, IDisposable
         Trace(plan?.Action.ToString() ?? "no expansion");
         if (plan == null || (pick && plan.Action != QuickSqlAction.Columns)) return false;
         Trace(pick ? "Column Picker" : "Tab");
+        if (options.GenerateGroupBy && plan.GroupBy is { } group) return ApplyText(editor, snapshot, plan, group);
+        if (plan.Command is { } kind && !CanGenerate(kind)) return false;
         if (plan.SnippetBody is { } body)
         {
             int offset = plan.Span.StartOffset;
@@ -337,6 +339,13 @@ internal sealed class QuickSqlIntegration : IVsTextManagerEvents, IDisposable
         catch (OperationCanceledException) { }
     }
 
+    private bool CanGenerate(SqlCommandKind kind)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        return options.GenerateCommands &&
+            (options.DataSnippets || kind is not (SqlCommandKind.Insert or SqlCommandKind.Update));
+    }
+
     private async Task ApplyAsync(ActiveQueryEditor editor, ITextSnapshot snapshot, int caret, QuickSql plan,
         DbConnection active, DbConnection clone, string database, Guid? session, bool pick)
     {
@@ -346,12 +355,18 @@ internal sealed class QuickSqlIntegration : IVsTextManagerEvents, IDisposable
             timeout.CancelAfter(TimeSpan.FromSeconds(8));
             void Lookup(bool hit) => Trace(hit ? "catalog hit" : "catalog loaded");
             IReadOnlyList<QuickSqlColumn>? fields = null;
+            ExpandedSnippet? command = null;
+            bool comments = options.CommandTypes;
+            bool declareInputs = options.DeclareInputs;
             JoinSuggestions? joins = null;
             var rules = options.JoinRules;
             var byName = options.JoinByName;
             using (clone)
             {
-                if (plan.Action == QuickSqlAction.Columns)
+                if (plan.Action == QuickSqlAction.Command)
+                    command = await Task.Run(() => QuickSqlCatalog.ReadAsync(clone, database,
+                        (db, ct) => metadata.CommandAsync(db, plan, comments, declareInputs, Lookup, ct), timeout.Token), timeout.Token);
+                else if (plan.Action == QuickSqlAction.Columns)
                     fields = await Task.Run(() => QuickSqlCatalog.ReadAsync(clone, database,
                         (db, ct) => metadata.ColumnsAsync(db, plan, Lookup, ct), timeout.Token), timeout.Token);
                 else
@@ -360,8 +375,21 @@ internal sealed class QuickSqlIntegration : IVsTextManagerEvents, IDisposable
             }
             await tasks.SwitchToMainThreadAsync(shutdown);
             timeout.Token.ThrowIfCancellationRequested();
-            Trace(fields != null || joins?.Items.Count > 0 ? "resolved" : "no match");
+            Trace(command != null || fields != null || joins?.Items.Count > 0 ? "resolved" : "no match");
             if (!IsCurrent(editor, snapshot, caret, active, database, session)) return;
+            if (plan.Command is { } kind)
+            {
+                if (!CanGenerate(kind) || comments != options.CommandTypes || declareInputs != options.DeclareInputs) return;
+                if (command == null)
+                {
+                    Status(SettingsAppearance.Text("Нет подходящих метаданных или доступного определения объекта.",
+                        "No matching metadata or visible object definition."));
+                    return;
+                }
+                if (ApplyText(editor, snapshot, plan, command.Text) && command.Parameters.Count > 0)
+                    BeginFields(editor.View, command, plan.Span.StartOffset);
+                return;
+            }
             if (fields != null)
             {
                 ApplyColumns(editor, snapshot, caret, plan, fields, pick, active, database, session);

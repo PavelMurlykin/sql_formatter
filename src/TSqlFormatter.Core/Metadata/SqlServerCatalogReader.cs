@@ -18,7 +18,9 @@ FROM sys.objects AS o
 LEFT JOIN sys.sql_modules AS m ON m.object_id = o.object_id
 WHERE o.type IN ('U','V','P','PC','FN','IF','TF','FS','FT','TR','AF','TT');
 SELECT c.object_id, c.column_id, c.name, c.user_type_id, c.max_length, c.precision, c.scale,
-       c.is_nullable, c.is_identity, c.is_computed, c.is_hidden, c.collation_name
+       c.is_nullable, c.is_identity, c.is_computed, c.is_hidden, c.collation_name,
+       CAST(CASE WHEN c.generated_always_type <> 0 OR c.is_column_set = 1 THEN 1 ELSE 0 END AS bit),
+       CAST(CASE WHEN c.default_object_id <> 0 THEN 1 ELSE 0 END AS bit)
 FROM sys.columns AS c
 JOIN sys.objects AS obj ON obj.object_id = c.object_id
 WHERE obj.type IN ('U','V','P','PC','FN','IF','TF','FS','FT','TR','AF','TT')
@@ -72,8 +74,7 @@ ORDER BY principal_id, sid, usage;";
             }
             // Resolve one-part names and case sensitivity on the target server, even on a hit.
             query.Append(@") AS x(n, id) LEFT JOIN
-                (SELECT object_id, modify_date FROM sys.tables UNION ALL
-                 SELECT object_id, modify_date FROM sys.views) AS o ON o.object_id = x.id;");
+                sys.objects AS o ON o.object_id = x.id AND o.type IN ('U','V','P','FN','IF','TF','TR');");
         }
 
         command.CommandText = query.ToString();
@@ -154,7 +155,7 @@ ORDER BY principal_id, sid, usage;";
         await Read(() => objects.Add(Int(0), new CatalogObject(Int(0), Int(1), Str(2), Str(3).TrimEnd(),
             reader.GetDateTime(4), Bit(5)))).ConfigureAwait(false);
         await Read(() => columns.Add(new CatalogColumn(Int(0), Int(1), Str(2), Int(3), Int(4), Int(5), Int(6),
-            Bit(7), Bit(8), Bit(9), Bit(10), reader.IsDBNull(11) ? null : Str(11)))).ConfigureAwait(false);
+            Bit(7), Bit(8), Bit(9), Bit(10), reader.IsDBNull(11) ? null : Str(11), Bit(12), Bit(13)))).ConfigureAwait(false);
         await Read(() => indexes.Add(new CatalogIndex(Int(0), Int(1), Str(2), Bit(3), Bit(4), Bit(5), Str(6)))).ConfigureAwait(false);
         await Read(() => members.Add(new CatalogIndexColumn(Int(0), Int(1), Int(2), Int(3), Int(4), Bit(5), Bit(6)))).ConfigureAwait(false);
         await Read(() => keys.Add(new CatalogForeignKey(Int(0), Str(1), Int(2), Int(3), Bit(4), Bit(5)))).ConfigureAwait(false);

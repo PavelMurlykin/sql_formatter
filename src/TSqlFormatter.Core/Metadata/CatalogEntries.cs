@@ -48,7 +48,8 @@ public sealed class CatalogObject
 
 public sealed class CatalogColumn
 {
-    internal CatalogColumn(int objectId, int ordinal, string name, int typeId, int maxLength, int precision, int scale, bool nullable, bool identity, bool computed, bool hidden, string? collation = null)
+    internal CatalogColumn(int objectId, int ordinal, string name, int typeId, int maxLength, int precision, int scale, bool nullable, bool identity, bool computed, bool hidden, string? collation = null,
+        bool generated = false, bool hasDefault = false)
     {
         ObjectId = objectId;
         Ordinal = ordinal;
@@ -62,6 +63,8 @@ public sealed class CatalogColumn
         Computed = computed;
         Hidden = hidden;
         Collation = collation;
+        Generated = generated;
+        HasDefault = hasDefault;
     }
 
     public int ObjectId { get; }
@@ -76,6 +79,8 @@ public sealed class CatalogColumn
     public bool Computed { get; }
     public bool Hidden { get; }
     public string? Collation { get; }
+    public bool Generated { get; }
+    public bool HasDefault { get; }
 }
 
 public sealed class CatalogIndex

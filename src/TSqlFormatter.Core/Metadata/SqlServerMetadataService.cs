@@ -17,8 +17,36 @@ public sealed class SqlServerMetadataService
     public Task<DatabaseCatalog> ReadAsync(DbConnection connection, bool refresh, CancellationToken token)
         => ReadAsync(connection, refresh, null, null, token);
 
-    public Task<string?> ExpandAsync(DbConnection connection, QuickSql request, Action<bool>? onLookup,
-        CancellationToken token) => ResolveAsync<string>(connection, request, onLookup, token, (c, ids) => c.Expand(request, ids));
+    public async Task<string?> ExpandAsync(DbConnection connection, QuickSql request, Action<bool>? onLookup,
+        CancellationToken token)
+    {
+        if (request.GroupBy != null) return request.GroupBy;
+        if (request.Action == QuickSqlAction.Command)
+            return (await CommandAsync(connection, request, true, false, onLookup, token).ConfigureAwait(false))?.Text;
+        return await ResolveAsync<string>(connection, request, onLookup, token, (c, ids) => c.Expand(request, ids))
+            .ConfigureAwait(false);
+    }
+
+    public async Task<ExpandedSnippet?> CommandAsync(DbConnection connection, QuickSql request, bool comments,
+        bool declareInputs, Action<bool>? onLookup, CancellationToken token)
+    {
+        if (request.Command is not { } kind || request.Sources.Count != 1) return null;
+        int generation = cache.Generation;
+        int id = 0;
+        var catalog = await ReadAsync(connection, false, request, (ids, hit) =>
+        {
+            id = ids[0];
+            onLookup?.Invoke(hit);
+        }, token).ConfigureAwait(false);
+        if (!catalog.Objects.TryGetValue(id, out var target) || !DatabaseCatalog.Accepts(target, kind)) return null;
+        string? definition = null;
+        if (kind is not (SqlCommandKind.Insert or SqlCommandKind.Update))
+            definition = await ReadDefinitionAsync(connection, id, token).ConfigureAwait(false);
+        var result = catalog.Generate(target, kind, definition, comments, declareInputs, token);
+        token.ThrowIfCancellationRequested();
+        cache.Check(generation);
+        return result;
+    }
 
     public Task<IReadOnlyList<QuickSqlColumn>?> ColumnsAsync(DbConnection connection, QuickSql request, Action<bool>? onLookup,
         CancellationToken token) => ResolveAsync<IReadOnlyList<QuickSqlColumn>>(connection, request, onLookup, token, (c, ids) => c.ResolveColumns(request, ids));
