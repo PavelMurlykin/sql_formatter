@@ -1,25 +1,27 @@
 # Установка T-SQL Formatter
 
-Для проверки команд версии **1.0.10** в SSMS 20 или 22 наберите `SELECT 1; SELECT 2;`. Поставьте каретку внутри первого оператора и нажмите **Ctrl+Alt+Shift+S**. Проверьте выделение `SELECT 1;`. Команды собраны в **SQL Formatter → Quick SQL**. [Сочетания клавиш и примеры](../docs/user-manual.ru.md#команды-редактора-quick-sql).
+В SSMS 20 или 22 откройте **SQL Formatter → Настройки… → Быстрый ввод → Сниппеты**. Скопируйте `ssf`, задайте новое сокращение, сохраните настройки и проверьте вставку по **Tab** в запросе. [Настройки, горячие клавиши и перенос через JSON](../docs/user-manual.ru.md#настройки-быстрого-ввода).
 
-В SSMS 20 и 22 после установки **1.0.10** подключитесь к базе и наберите `EXEC dbo.GetClient` с именем вашей процедуры. Нажмите **Tab** после имени. Проверьте подставленные параметры. Для `INSERT` и `UPDATE` включите **Quick SQL → Enable data modification snippets**. [Генерация команд и GROUP BY](../docs/user-manual.ru.md#генерация-sql-команд-по-tab).
+Для проверки команд версии **1.0.11** в SSMS 20 или 22 наберите `SELECT 1; SELECT 2;`. Поставьте каретку внутри первого оператора и нажмите **Ctrl+Alt+Shift+S**. Проверьте выделение `SELECT 1;`. Команды собраны в **SQL Formatter → Quick SQL**. [Сочетания клавиш и примеры](../docs/user-manual.ru.md#команды-редактора-quick-sql).
 
-В **1.0.10** в подключённом редакторе SSMS 20 или 22 наберите `SELECT * FROM dbo.Clients p JOIN dbo.Contracts c` и нажмите **Tab** вплотную после `c`. Единственный вариант по проверенному внешнему ключу вставится сразу. В списке условий выберите строку и нажмите Enter. Esc закрывает окно. [Примеры правил и параметры JOIN](../docs/user-manual.ru.md#условия-join-по-tab).
+В SSMS 20 и 22 после установки **1.0.11** подключитесь к базе и наберите `EXEC dbo.GetClient` с именем вашей процедуры. Нажмите **Tab** после имени. Проверьте подставленные параметры. Для `INSERT` и `UPDATE` включите **Quick SQL → Enable data modification snippets**. [Генерация команд и GROUP BY](../docs/user-manual.ru.md#генерация-sql-команд-по-tab).
 
-В версии 1.0.10 поставьте каретку рядом с `*` в SELECT и нажмите **Tab** для раскрытия столбцов или **Shift+Tab** для [выбора полей](../docs/user-manual.ru.md#раскрытие-звёздочки-и-выбор-столбцов). Поддерживаются CTE, производные таблицы и локальные объявления в одном пакете.
+В **1.0.11** в подключённом редакторе SSMS 20 или 22 наберите `SELECT * FROM dbo.Clients p JOIN dbo.Contracts c` и нажмите **Tab** вплотную после `c`. Единственный вариант по проверенному внешнему ключу вставится сразу. В списке условий выберите строку и нажмите Enter. Esc закрывает окно. [Примеры правил и параметры JOIN](../docs/user-manual.ru.md#условия-join-по-tab).
+
+В версии 1.0.11 поставьте каретку рядом с `*` в SELECT и нажмите **Tab** для раскрытия столбцов или **Shift+Tab** для [выбора полей](../docs/user-manual.ru.md#раскрытие-звёздочки-и-выбор-столбцов). Поддерживаются CTE, производные таблицы и локальные объявления в одном пакете.
 
 Для раскрытия полей физических таблиц используется каталог SQL Server. Откройте подключённую вкладку запроса и нажмите **Ctrl+Shift+D** для принудительного обновления. Отключить чтение можно в **Quick SQL → Read catalog for * and JOIN**.
 
-В версии 1.0.10 есть 100 сниппетов, 8 категорий и 45 синонимов. Для быстрого поиска откройте SQL Formatter → Insert Snippet и введите `wrap`. Категория Data в SSMS по умолчанию отключена.
+В версии 1.0.11 есть 100 сниппетов, 8 категорий и 45 синонимов. Для быстрого поиска откройте SQL Formatter → Insert Snippet и введите `wrap`. Категория Data в SSMS по умолчанию отключена.
 
-Версия 1.0.10 для SSMS 20 и 22 раскрывает встроенные и пользовательские сокращения по Tab без подключения к БД. Попробуйте `ST250` для `SELECT TOP (250) * FROM ` или `SF` для запроса с двумя полями. Tab и Shift+Tab переключают поля, Esc завершает ввод. Раскрытие `*` и генерация ON используют отдельное подключение к каталогу текущей базы. Подробности и настройки приведены в [руководстве](../docs/user-manual.ru.md#быстрый-ввод-по-tab-в-ssms-20-и-22).
+Версия 1.0.11 для SSMS 20 и 22 раскрывает встроенные и пользовательские сокращения по Tab без подключения к БД. Попробуйте `ST250` для `SELECT TOP (250) * FROM ` или `SF` для запроса с двумя полями. Tab и Shift+Tab переключают поля, Esc завершает ввод. Раскрытие `*` и генерация ON используют отдельное подключение к каталогу текущей базы. Подробности и настройки приведены в [руководстве](../docs/user-manual.ru.md#быстрый-ввод-по-tab-в-ssms-20-и-22).
 
 | IDE | Файл | Версия расширения |
 | --- | --- | --- |
-| Visual Studio 2022 17.14.x, x64 | `TSqlFormatter.VS2022.vsix` | 1.0.10 |
-| Visual Studio 2026 18.x, x64 | `TSqlFormatter.VS2026.vsix` | 1.0.10 |
-| SSMS 20.x, x86 | `TSqlFormatter.SSMS20.vsix` + `Install-SSMS20.ps1` | 1.0.10 |
-| SSMS 22.x, x64 | `TSqlFormatter.SSMS22.vsix` | 1.0.10 |
+| Visual Studio 2022 17.14.x, x64 | `TSqlFormatter.VS2022.vsix` | 1.0.11 |
+| Visual Studio 2026 18.x, x64 | `TSqlFormatter.VS2026.vsix` | 1.0.11 |
+| SSMS 20.x, x86 | `TSqlFormatter.SSMS20.vsix` + `Install-SSMS20.ps1` | 1.0.11 |
+| SSMS 22.x, x64 | `TSqlFormatter.SSMS22.vsix` | 1.0.11 |
 
 Для готовых расширений .NET 10 SDK не нужен. Их целевая платформа — .NET Framework 4.7.2; зависимости форматирования включены в VSIX. VS 2022 старше 17.14 нужно обновить до ветки 17.14.
 
@@ -28,8 +30,8 @@
 Из корня репозитория установите локальную версию и проверьте файл без записи.
 
 ```powershell
-dotnet tool install TSqlFormatter.Tool --tool-path artifacts/tool-1.0.10 --source release --version 1.0.10
-.\artifacts\tool-1.0.10\tsqlformat.exe .\query.sql --check
+dotnet tool install TSqlFormatter.Tool --tool-path artifacts/tool-1.0.11 --source release --version 1.0.11
+.\artifacts\tool-1.0.11\tsqlformat.exe .\query.sql --check
 ```
 
 ## Visual Studio 2022 и 2026
@@ -210,4 +212,4 @@ UTF-8 с BOM, проверьте `charset = utf-8-bom` и `end_of_line = crlf` �
 
 Ближайший `.tsqlformatter.json` имеет приоритет над выбранным профилем IDE. Для настроек проекта можно экспортировать собственные настройки в JSON под этим именем рядом с SQL-файлами, предварительно сохранив существующую конфигурацию.
 
-[Результаты проверок](VALIDATION.md), [русское руководство](../docs/user-manual.ru.md), [English installation guide](README.en.md). `release-manifest.json` содержит SHA-256 установочных файлов и конфигураций. Пакет CLI `TSqlFormatter.Tool.1.0.10.nupkg` требует .NET 10 Runtime.
+[Результаты проверок](VALIDATION.md), [русское руководство](../docs/user-manual.ru.md), [English installation guide](README.en.md). `release-manifest.json` содержит SHA-256 установочных файлов и конфигураций. Пакет CLI `TSqlFormatter.Tool.1.0.11.nupkg` требует .NET 10 Runtime.

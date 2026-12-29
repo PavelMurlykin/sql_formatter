@@ -61,6 +61,8 @@ internal sealed partial class QuickSqlIntegration : IVsTextManagerEvents, IDispo
         this.tasks = tasks;
         this.options = options;
         metadata.Enabled = options.QuickSqlCatalog;
+        metadata.CacheMinutes = options.Input.CacheMinutes;
+        options.InputChanged += SettingsChanged;
         options.CatalogChanged += CatalogChanged;
         this.profile = profile;
         this.showDialog = showDialog;
@@ -121,6 +123,7 @@ internal sealed partial class QuickSqlIntegration : IVsTextManagerEvents, IDispo
         ThreadHelper.ThrowIfNotOnUIThread();
         if (windows != null) windows.WindowActivated -= WindowActivated;
         events?.Unadvise(cookie);
+        options.InputChanged -= SettingsChanged;
         options.CatalogChanged -= CatalogChanged;
         metadata.Enabled = false;
         reads.Cancel();
@@ -132,7 +135,7 @@ internal sealed partial class QuickSqlIntegration : IVsTextManagerEvents, IDispo
     internal bool BeginFields(IVsTextView view, ExpandedSnippet snippet, int start)
     {
         ThreadHelper.ThrowIfNotOnUIThread();
-        if (!options.QuickSql || !filters.TryGetValue(view, out var filter) ||
+        if (!options.QuickSql || !options.Input.NavigateFields || !filters.TryGetValue(view, out var filter) ||
             adapters.GetWpfTextView(view) is not { } textView) return false;
         filter.Session?.Dispose();
         filter.Session = new QuickSqlSession(textView, snippet, start);
@@ -143,7 +146,7 @@ internal sealed partial class QuickSqlIntegration : IVsTextManagerEvents, IDispo
     internal bool NextField(IVsTextView view)
     {
         ThreadHelper.ThrowIfNotOnUIThread();
-        return options.QuickSql && filters.TryGetValue(view, out var filter) &&
+        return options.QuickSql && options.Input.NavigateFields && filters.TryGetValue(view, out var filter) &&
             filter.Session?.Navigate(false, false, cycle: true) == true;
     }
 
@@ -183,13 +186,16 @@ internal sealed partial class QuickSqlIntegration : IVsTextManagerEvents, IDispo
                         Session.Dispose();
                         Session = null;
                     }
-                    if (command == VSConstants.VSStd2KCmdID.TYPECHAR && input != IntPtr.Zero &&
-                        owner.options.QuickSql && owner.options.SurroundSelection &&
-                        System.Runtime.InteropServices.Marshal.GetObjectForNativeVariant(input) is ushort typed &&
-                        owner.TrySurround(view, (char)typed))
-                        return VSConstants.S_OK;
-                    if (command == VSConstants.VSStd2KCmdID.TAB && owner.TryExpand(view)) return VSConstants.S_OK;
-                    if (command == VSConstants.VSStd2KCmdID.BACKTAB && owner.TryExpand(view, pick: true)) return VSConstants.S_OK;
+                    if (command == VSConstants.VSStd2KCmdID.TYPECHAR && input != IntPtr.Zero && owner.options.QuickSql &&
+                        (owner.options.SurroundSelection || owner.options.Input.ExpandOnSpace) &&
+                        System.Runtime.InteropServices.Marshal.GetObjectForNativeVariant(input) is ushort typed)
+                    {
+                        if (typed == ' ' && owner.options.Input.ExpandOnSpace && owner.TryExpand(view, space: true))
+                            return VSConstants.S_OK;
+                        if (owner.TrySurround(view, (char)typed)) return VSConstants.S_OK;
+                    }
+                    if (command == VSConstants.VSStd2KCmdID.TAB && owner.options.Input.ExpandOnTab && owner.TryExpand(view)) return VSConstants.S_OK;
+                    if (command == VSConstants.VSStd2KCmdID.BACKTAB && owner.options.Input.ExpandOnTab && owner.TryExpand(view, pick: true)) return VSConstants.S_OK;
                 }
                 catch (Exception ex)
                 {
@@ -209,7 +215,7 @@ internal sealed partial class QuickSqlIntegration : IVsTextManagerEvents, IDispo
             Status(SettingsAppearance.Text("Поставьте каретку рядом со звёздочкой в SELECT.", "Place the caret next to a SELECT star."));
     }
 
-    private bool TryExpand(IVsTextView? view, bool pick = false)
+    private bool TryExpand(IVsTextView? view, bool pick = false, bool space = false)
     {
         ThreadHelper.ThrowIfNotOnUIThread();
         if (shutdown.IsCancellationRequested || !options.QuickSql ||
@@ -225,12 +231,15 @@ internal sealed partial class QuickSqlIntegration : IVsTextManagerEvents, IDispo
         int start = Math.Max(0, caret - 1024);
         if (pick && (caret == 0 || snapshot[caret - 1] != '*') &&
             (caret == snapshot.Length || snapshot[caret] != '*')) return false;
-        var catalog = shortcuts.Get(options.DataSnippets);
+        var catalog = shortcuts.Get(options.DataSnippets, options.Input);
         if (!QuickSql.IsCandidate(snapshot.GetText(start, Math.Min(snapshot.Length, caret + 1) - start), caret - start, catalog))
             return false;
         var plan = QuickSql.Plan(snapshot.GetText(), caret, shutdown, catalog);
         Trace(plan?.Action.ToString() ?? "no expansion");
-        if (plan == null || (pick && plan.Action != QuickSqlAction.Columns)) return false;
+        if (plan == null || (pick && plan.Action != QuickSqlAction.Columns) ||
+            space && plan.Action != QuickSqlAction.Snippet ||
+            plan.Action == QuickSqlAction.Columns && !options.Input.ExpandStars) return false;
+        if (plan.Action == QuickSqlAction.Columns) pick |= options.Input.PickColumns;
         Trace(pick ? "Column Picker" : "Tab");
         if (plan.ClipboardKey is { } key) return BeginPaste(editor, snapshot, caret, plan, key);
         if (options.GenerateGroupBy && plan.GroupBy is { } group) return ApplyText(editor, snapshot, plan, group);
@@ -238,10 +247,10 @@ internal sealed partial class QuickSqlIntegration : IVsTextManagerEvents, IDispo
         if (plan.SnippetBody is { } body)
         {
             int offset = plan.Span.StartOffset;
-            var expanded = SnippetInsertion.Prepare(body, editor.Path, profile(), snapshot, offset);
+            var expanded = SnippetInsertion.Prepare(body, editor.Path, profile(), snapshot, offset, format: options.Input.FormatTemplates);
             if (!editor.TryApplyEdit(snapshot, offset, plan.Span.Length, expanded.Text,
                 "Expand SQL snippet", adapters, undo)) return false;
-            if (expanded.Parameters.Count > 0) BeginFields(view, expanded, offset);
+            if (expanded.Parameters.Count > 0 && options.Input.NavigateFields) BeginFields(view, expanded, offset);
             else SnippetInsertion.Position(textView, expanded, offset);
             return true;
         }
@@ -272,6 +281,21 @@ internal sealed partial class QuickSqlIntegration : IVsTextManagerEvents, IDispo
 
     private readonly TSqlFormatter.Core.Metadata.SqlServerMetadataService metadata = new();
     private CancellationTokenSource reads = new();
+
+    private void SettingsChanged()
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        shortcuts.Reset();
+        foreach (var filter in filters.Values)
+        {
+            filter.Session?.Dispose();
+            filter.Session = null;
+        }
+        // Invalidate pending catalog reads even when only column formatting or rules changed.
+        CatalogChanged(false);
+        metadata.CacheMinutes = options.Input.CacheMinutes;
+        metadata.Enabled = options.QuickSqlCatalog;
+    }
 
     private void CatalogChanged(bool enabled)
     {
@@ -319,7 +343,7 @@ internal sealed partial class QuickSqlIntegration : IVsTextManagerEvents, IDispo
         try
         {
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(shutdown, reads.Token);
-            timeout.CancelAfter(TimeSpan.FromSeconds(20));
+            timeout.CancelAfter(TimeSpan.FromSeconds(Math.Max(20, options.Input.TimeoutSeconds)));
             using (clone)
             {
                 var catalog = await Task.Run(() => QuickSqlCatalog.ReadAsync(clone, database,
@@ -360,7 +384,7 @@ internal sealed partial class QuickSqlIntegration : IVsTextManagerEvents, IDispo
         try
         {
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(shutdown, reads.Token);
-            timeout.CancelAfter(TimeSpan.FromSeconds(8));
+            timeout.CancelAfter(TimeSpan.FromSeconds(options.Input.TimeoutSeconds));
             void Lookup(bool hit) => Trace(hit ? "catalog hit" : "catalog loaded");
             IReadOnlyList<QuickSqlColumn>? fields = null;
             ExpandedSnippet? command = null;
@@ -423,7 +447,7 @@ internal sealed partial class QuickSqlIntegration : IVsTextManagerEvents, IDispo
                 return;
             }
 
-            string? replacement = joins.Automatic;
+            string? replacement = options.Input.AutoJoin ? joins.Automatic : null;
             if (replacement == null)
             {
                 using var picker = new JoinPicker(joins.Items);
@@ -466,10 +490,12 @@ internal sealed partial class QuickSqlIntegration : IVsTextManagerEvents, IDispo
         var settings = profile();
         int start = plan.Span.StartOffset;
         int offset = start - snapshot.GetLineFromPosition(start).Start.Position;
+        bool qualify = options.Input.ColumnPrefixes;
+        bool? stack = options.Input.ColumnLayout switch { "Inline" => false, "Stack" => true, _ => null };
         string text;
         if (pick)
         {
-            using var picker = new ColumnPicker(fields, QuickSqlColumn.Stack(settings, offset, fields));
+            using var picker = new ColumnPicker(fields, stack ?? QuickSqlColumn.Stack(settings, offset, fields), qualify);
             Trace("picker opened");
             if (showDialog(picker) != System.Windows.Forms.DialogResult.OK) return true;
             // The modal form can close before SSMS restores keyboard focus. Still require the
@@ -481,7 +507,7 @@ internal sealed partial class QuickSqlIntegration : IVsTextManagerEvents, IDispo
             }
             text = picker.Render(settings, offset);
         }
-        else text = QuickSqlColumn.Render(fields, true, settings, offset);
+        else text = QuickSqlColumn.Render(fields, qualify, settings, offset, stack);
         return ApplyText(editor, snapshot, plan, text);
     }
 

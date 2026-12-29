@@ -23,7 +23,7 @@ internal sealed class ColumnPicker : Form
     private readonly HashSet<QuickSqlColumn> selected;
     private bool filtering;
 
-    internal ColumnPicker(IReadOnlyList<QuickSqlColumn> columns, bool stack)
+    internal ColumnPicker(IReadOnlyList<QuickSqlColumn> columns, bool stack, bool prefixes = true)
     {
         string Label(string ru, string en) => SettingsAppearance.Text(ru, en);
         Text = Label("Выбор столбцов", "Column Picker");
@@ -77,6 +77,7 @@ internal sealed class ColumnPicker : Form
         var layout = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true };
         qualify.Text = Label("Добавлять псевдоним источника", "Qualify column names");
         onePerLine.Text = Label("Каждый столбец с новой строки", "One column per line");
+        qualify.Checked = prefixes;
         onePerLine.Checked = stack;
         layout.Controls.Add(qualify);
         layout.Controls.Add(onePerLine);

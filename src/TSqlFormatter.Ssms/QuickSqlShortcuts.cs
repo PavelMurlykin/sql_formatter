@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using TSqlFormatter.Configuration;
 using TSqlFormatter.Core.Snippets;
 
 namespace TSqlFormatter.Ssms;
@@ -13,10 +14,12 @@ internal sealed class QuickSqlShortcuts : IDisposable
     private volatile bool dirty = true;
 
     private bool includeData;
+    private QuickSqlSettings? previous;
 
-    internal SnippetShortcuts Get(bool allowData)
+    internal SnippetShortcuts Get(bool allowData, QuickSqlSettings settings)
     {
-        if (current != null && !dirty && includeData == allowData) return current;
+        if (current != null && !dirty && includeData == allowData && ReferenceEquals(previous, settings)) return current;
+        previous = settings;
         includeData = allowData;
         if (watcher == null)
         {
@@ -38,7 +41,14 @@ internal sealed class QuickSqlShortcuts : IDisposable
             }
         }
         dirty = watcher == null;
-        return current = new SnippetShortcuts(System.Linq.Enumerable.Where(store.Load(), s => allowData || !s.ChangesData));
+        // The legacy General switch can be edited without replacing the advanced settings object.
+        var effective = settings;
+        if (settings.DataSnippets != allowData)
+        {
+            effective = settings.Copy();
+            effective.DataSnippets = allowData;
+        }
+        return current = new SnippetShortcuts(effective.Available(store.Load()), settings.IgnoreCase);
     }
 
     internal void Reset() => dirty = true;

@@ -8,11 +8,61 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 using TSqlFormatter.Configuration;
 using TSqlFormatter.Core.Formatting;
+using TSqlFormatter.Core.Snippets;
 using TSqlFormatter.IdeShared;
 
 namespace TSqlFormatter.SettingsUiSmoke;
 internal static class Program
 {
+    private static void VerifyQuick(FullSettingsControl editor, SettingsAppearance theme, bool english, bool dark)
+    {
+        IEnumerable<Control> All(Control root)
+        {
+            yield return root;
+            foreach (Control child in root.Controls)
+                foreach (var nested in All(child)) yield return nested;
+        }
+        void Check(bool passed, string message)
+        {
+            if (!passed) throw new InvalidOperationException(message);
+        }
+        var tabs = All(editor).OfType<SettingsTabControl>().First();
+        Check(tabs.TabPages.Count == 3, "Shared page changed");
+        var source = new QuickSqlSettings { JoinRules = "dbo.Orders.UserId = dbo.Users.Id" };
+        editor.LoadQuick(source, () => SnippetStore.BuiltIn);
+        editor.ApplyAppearance(theme);
+        var quick = editor.QuickPage!;
+        var controls = All(quick).ToArray();
+        Check(tabs.TabPages.Count == 4 && tabs.TabPages[3].Text == (english ? "Quick SQL" : "Быстрый ввод"), "Fourth tab");
+        var nav = controls.OfType<ListBox>().Single(c => c.AccessibleName == "QuickSqlSections");
+        Check(nav.Items.Count == 7, "Quick SQL sections");
+        Check(controls.OfType<DataGridView>().Single(c => c.AccessibleName == "SnippetLibrary").Rows.Count >= 100, "Library");
+        Check(controls.Count(c => c.AccessibleName?.StartsWith("QuickKey.") == true) == QuickSqlKeys.Commands.Count, "Commands");
+        var space = controls.OfType<CheckBox>().Single(c => c.AccessibleName == "Quick.ExpandOnSpace");
+        Check(space.Text.Contains(english ? "Space" : "пробел") && !space.Checked, "Localized defaults");
+        Check(space.ForeColor == theme.Foreground && nav.BackColor == theme.Input, "Theme");
+        space.Checked = true;
+        var changed = quick.ValidatedDraft("");
+        Check(changed.ExpandOnSpace && !source.ExpandOnSpace && !quick.Original.ExpandOnSpace, "Draft isolation");
+        var field = controls.OfType<TextBox>().Single(t => t.AccessibleName == "SnippetBody");
+        var shortcut = controls.OfType<TextBox>().Single(t => t.AccessibleName == "SnippetShortcut");
+        var key = shortcut.Text;
+        Check(key.Length != 0, "Primary shortcut");
+        field.Text = "SELECT N'Ω';";
+        changed = quick.ValidatedDraft("");
+        Check(changed.Templates.Count == 1 && changed.Templates.Single().Body == field.Text, "Edited template");
+        var roundTrip = QuickSqlExchange.Export(changed, SnippetStore.BuiltIn);
+        quick.LoadDraft(new QuickSqlSettings());
+        quick.ImportText(roundTrip);
+        Check(quick.ValidatedDraft("").ExpandOnSpace && !quick.Original.ExpandOnSpace, "Import and cancel");
+        try { quick.ImportText("{\"Version\":777}"); throw new InvalidOperationException("Bad import accepted"); }
+        catch (ArgumentException) { }
+        Check(quick.ValidatedDraft("").Templates.Single().Shortcut == key, "Import lost draft");
+        editor.LoadQuick(source, () => SnippetStore.BuiltIn);
+        Check(tabs.TabPages.Count == 4 && !space.Checked && quick.ValidatedDraft("").Templates.Count == 0, "Reload");
+        Console.WriteLine("PASS headless Quick SQL: " + (english ? "en" : "ru") + " / " + (dark ? "dark" : "light"));
+    }
+
     [STAThread]
     private static int Main(string[] args)
     {
@@ -24,6 +74,12 @@ internal static class Program
         var theme = dark ? new SettingsAppearance(Color.FromArgb(30, 30, 30), Color.FromArgb(220, 220, 220), Color.FromArgb(45, 45, 48), Color.FromArgb(0, 122, 204)) : SettingsAppearance.Light;
         using var window = new FormattingSettingsWindow(editor);
         theme.Apply(window); editor.ApplyAppearance(theme);
+        // Instantiate and dispose the real controls without creating a visible desktop window.
+        if (args.Contains("--quick-sql-headless"))
+        {
+            VerifyQuick(editor, theme, english, dark);
+            return 0;
+        }
         bool manual = !args.Contains("--verify"); int exitCode = 0;
         if (!manual)
         {

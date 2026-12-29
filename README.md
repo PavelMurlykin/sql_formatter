@@ -6,12 +6,16 @@ command-line tool for formatting and static analysis. All four IDE adapters and
 the CLI share the same ScriptDom-based engine. Formatting and analysis work
 locally without executing SQL or requiring a database connection.
 
-The current local release is **1.0.10**. The original extension roadmap (stages 1–12) is
-complete. The separate Quick SQL plan is at stage 8 of 11. All interactive
+The current local release is **1.0.11**. The original extension roadmap (stages 1–12) is
+complete. The separate Quick SQL plan is at stage 9 of 11. All interactive
 host checks using Computer Use are scheduled for stage 11.
 
 [Русское руководство](docs/user-manual.ru.md) · [English manual](docs/user-manual.en.md) ·
 [Changelog](CHANGELOG.md) · [План Quick SQL для SSMS](docs/development/quick-sql-plan.ru.md)
+
+SSMS 20 and 22 users can open **SQL Formatter → Settings… → Quick SQL**
+to edit snippets, configure Tab expansion and JOIN mappings, assign shortcuts
+and transfer settings. [Quick SQL settings](docs/user-manual.en.md#quick-sql-settings)
 
 ## Installation
 
@@ -24,7 +28,7 @@ and include the formatter dependencies.
 | Visual Studio 2026 | 18.x, x64 | [VS2026.vsix](release/TSqlFormatter.VS2026.vsix) |
 | SSMS 20 | 20.x, x86 | [SSMS20.vsix](release/TSqlFormatter.SSMS20.vsix) + [Install-SSMS20.ps1](release/Install-SSMS20.ps1) |
 | SSMS 22 | 22.x, x64 | [SSMS22.vsix](release/TSqlFormatter.SSMS22.vsix) |
-| CLI | .NET 10 Runtime | [TSqlFormatter.Tool.1.0.10.nupkg](release/TSqlFormatter.Tool.1.0.10.nupkg) |
+| CLI | .NET 10 Runtime | [TSqlFormatter.Tool.1.0.11.nupkg](release/TSqlFormatter.Tool.1.0.11.nupkg) |
 
 SSMS 20 uses the bundled PowerShell installer. SSMS 22 uses the VSIX Installer
 supplied with SSMS. Restart the IDE after installation. See the installation and
@@ -114,7 +118,7 @@ Install the local .NET tool from the repository root using the .NET SDK.
 Running the tool requires the .NET 10 Runtime.
 
 ```powershell
-dotnet tool install TSqlFormatter.Tool --tool-path artifacts/tool-bin --source release --version 1.0.10
+dotnet tool install TSqlFormatter.Tool --tool-path artifacts/tool-bin --source release --version 1.0.11
 ./artifacts/tool-bin/tsqlformat.exe query.sql --check
 ```
 
@@ -174,8 +178,10 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Verify-SettingsUi.ps
 
 The suite covers Core, configuration, real CLI processes, valid and malformed
 SQL corpora, golden formatting cases and seeded property/fuzz checks. The
-standalone Windows settings smoke exercises all three tabs, profiles, preview,
+standalone Windows settings smoke exercises the three shared tabs, profiles, preview,
 editor feature settings, and dialog layout in Russian/English and light/dark.
+Use `TSqlFormatter.SettingsUiSmoke.exe --quick-sql-headless` to construct the
+SSMS tab without showing windows. Add `--english` or `--dark` for other variants.
 The [GitHub Actions workflow](.github/workflows/ci.yml) runs Core/CLI and golden
 tests on Linux and Windows, CLI packaging smoke, and Windows VSIX/settings
 verification.

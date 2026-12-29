@@ -4,7 +4,7 @@ using TSqlFormatter.Core.Parsing;
 namespace TSqlFormatter.Core.Metadata;
 
 /// <summary>One configured line describes an entire relationship, never a SQL fragment to paste.</summary>
-internal sealed class JoinRule
+public sealed class JoinRule
 {
     internal int Line { get; }
     internal string Left { get; }
@@ -16,6 +16,12 @@ internal sealed class JoinRule
         Line = line;
         Left = left;
         Right = right;
+    }
+
+    public static int InvalidLine(string? rules)
+    {
+        Parse(rules, out int line);
+        return line;
     }
 
     internal static IReadOnlyList<JoinRule> Parse(string? rules, out int errorLine)

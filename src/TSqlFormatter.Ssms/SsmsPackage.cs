@@ -64,7 +64,29 @@ public sealed class SsmsPackage : AsyncPackage
         fullSettings.SqlPathProvider = () => ActiveQueryEditor.TryRead(textManager, out var editor, monitorSelection) ? editor.Path : null;
         ActivityLog.LogInformation("T-SQL Formatter SSMS", "SSMS spike package initialized.");
         fullSettings.ShortcutProvider = () => IdeHostIntegration.Shortcut(dte, CommandSet);
-        fullSettings.ShortcutApply = value => IdeHostIntegration.SetShortcut(dte, CommandSet, value);
+        var quickOptions = (SsmsOptionsPage)GetDialogPage(typeof(SsmsOptionsPage));
+        quickOptions.LoadQuickInput();
+        fullSettings.QuickProvider = () =>
+        {
+            var draft = quickOptions.ReadQuickInput();
+            QuickSqlBindings.Read(dte, CommandSet, draft.Keys);
+            return draft;
+        };
+        fullSettings.QuickApply = (draft, original, format) =>
+        {
+            string prior = IdeHostIntegration.Shortcut(dte, CommandSet);
+            QuickSqlBindings.Apply(dte, CommandSet, original.Keys, draft.Keys, () =>
+            {
+                IdeHostIntegration.SetShortcut(dte, CommandSet, format);
+                try { quickOptions.SaveQuickInput(draft); }
+                catch
+                {
+                    if (format != prior) IdeHostIntegration.SetShortcut(dte, CommandSet, prior);
+                    throw;
+                }
+            });
+            snippetSession = null;
+        };
         runningDocumentTable = await GetServiceAsync(typeof(SVsRunningDocumentTable)) as IVsRunningDocumentTable;
         fullSettings.LegacyHistoryEnabledProvider = () => ((SsmsOptionsPage)GetDialogPage(typeof(SsmsOptionsPage))).KeepEditorHistory;
         if (runningDocumentTable != null)
@@ -810,7 +832,8 @@ public sealed class SsmsPackage : AsyncPackage
         System.Collections.Generic.IReadOnlyList<SqlSnippet> snippets;
         try
         {
-            snippets = await Task.Run(() => new SnippetStore().Load(), DisposalToken);
+            var input = ((SsmsOptionsPage)GetDialogPage(typeof(SsmsOptionsPage))).ReadQuickInput();
+            snippets = await Task.Run(() => input.Available(new SnippetStore().Load()), DisposalToken);
         }
         catch (OperationCanceledException) { return; }
 
@@ -821,8 +844,6 @@ public sealed class SsmsPackage : AsyncPackage
             return;
         }
 
-        if (!((SsmsOptionsPage)GetDialogPage(typeof(SsmsOptionsPage))).DataSnippets)
-            snippets = System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Where(snippets, s => !s.ChangesData));
         using var picker = new SnippetPickerWindow(snippets);
         if (!ShowSnippetPicker(picker) || picker.SelectedSnippet is not { } snippet)
         {
@@ -846,7 +867,8 @@ public sealed class SsmsPackage : AsyncPackage
         }
 
         var defaults = ((FullSettingsOptionsPage)GetDialogPage(typeof(FullSettingsOptionsPage))).ResolveOptions(((SsmsOptionsPage)GetDialogPage(typeof(SsmsOptionsPage))).CreateOptions());
-        var expanded = SnippetInsertion.Prepare(snippet.Body, editor.Path, defaults, snapshot, start, length);
+        var quick = ((SsmsOptionsPage)GetDialogPage(typeof(SsmsOptionsPage))).ReadQuickInput();
+        var expanded = SnippetInsertion.Prepare(snippet.Body, editor.Path, defaults, snapshot, start, length, quick.FormatTemplates);
         if (!editor.TryApplyEdit(snapshot, start, length, expanded.Text,
                 "Insert T-SQL Snippet", editorAdapters, undoRegistry))
         {
@@ -855,8 +877,8 @@ public sealed class SsmsPackage : AsyncPackage
         }
 
         var updated = textView.TextBuffer.CurrentSnapshot;
-        if (expanded.Parameters.Count == 0) SnippetInsertion.Position(textView, expanded, start);
-        if (expanded.Parameters.Count > 0 && quickSql?.BeginFields(editor.View, expanded, start) != true)
+        if (expanded.Parameters.Count == 0 || !quick.QuickSql || !quick.NavigateFields) SnippetInsertion.Position(textView, expanded, start);
+        if (quick.QuickSql && quick.NavigateFields && expanded.Parameters.Count > 0 && quickSql?.BeginFields(editor.View, expanded, start) != true)
         {
             var absolute = new SqlTextSpan[expanded.Parameters.Count];
             for (var index = 0; index < expanded.Parameters.Count; index++)

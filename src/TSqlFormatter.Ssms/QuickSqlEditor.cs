@@ -146,6 +146,12 @@ internal sealed partial class QuickSqlIntegration
                     name => !string.IsNullOrEmpty(name) && name!.Length <= 64 && char.IsLetter(name[0]) &&
                         name.All(c => char.IsLetterOrDigit(c) || c == '_'));
                 if (showDialog(dialog) != System.Windows.Forms.DialogResult.OK || !Current()) return;
+                if (options.Input.Templates.Any(t => !t.Removed && t.ToSnippet().Triggers.Any(k =>
+                    k.Equals(dialog.NewName, StringComparison.OrdinalIgnoreCase))))
+                {
+                    Status(SettingsAppearance.Text("Сокращение уже используется: ", "Shortcut is already in use: ") + dialog.NewName);
+                    return;
+                }
                 new SnippetStore().SaveSelection(dialog.NewName, text);
                 shortcuts.Reset();
                 Status(SettingsAppearance.Text("Сниппет сохранён. ", "Snippet saved. ") + dialog.NewName);
@@ -185,7 +191,7 @@ internal sealed partial class QuickSqlIntegration
         var database = active.Database;
         var session = QuickSqlCatalog.SessionId(active);
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(shutdown, reads.Token);
-        timeout.CancelAfter(TimeSpan.FromSeconds(8));
+        timeout.CancelAfter(TimeSpan.FromSeconds(options.Input.TimeoutSeconds));
         var span = await Task.Run(() => QueryNavigation.Find(sql, caret, EditorCommand.QualifyNames, timeout.Token), timeout.Token);
         if (span == null)
         {

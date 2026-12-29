@@ -8,6 +8,12 @@ namespace TSqlFormatter.Core.Metadata;
 public sealed partial class SqlServerMetadataService
 {
     private readonly MetadataCache cache = new();
+    public int CacheMinutes
+    {
+        get => cache.Minutes;
+        set => cache.Minutes = value;
+    }
+
     public bool Enabled
     {
         get => cache.Enabled;
@@ -112,7 +118,23 @@ public sealed partial class SqlServerMetadataService
 internal sealed class MetadataCache
 {
     private const int Capacity = 4;
-    private static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(2);
+    private int minutes = 2;
+
+    internal int Minutes
+    {
+        get { lock (sync) return minutes; }
+        set
+        {
+            if (value is < 0 or > 60) throw new ArgumentOutOfRangeException(nameof(value));
+            lock (sync)
+            {
+                if (minutes == value) return;
+                minutes = value;
+                generation++;
+                entries.Clear();
+            }
+        }
+    }
     private readonly object sync = new();
     private readonly Dictionary<string, (DateTime Created, DatabaseCatalog Value)> entries = new(StringComparer.Ordinal);
     private readonly SemaphoreSlim fills = new(1, 1);
@@ -164,7 +186,7 @@ internal sealed class MetadataCache
             {
                 Check(current);
                 var now = utcNow();
-                foreach (var old in entries.Where(e => now < e.Value.Created || now - e.Value.Created >= Lifetime).ToArray())
+                foreach (var old in entries.Where(e => now < e.Value.Created || now - e.Value.Created >= TimeSpan.FromMinutes(minutes)).ToArray())
                     entries.Remove(old.Key);
                 if (!refresh && entries.TryGetValue(scope, out var item) && valid(item.Value))
                     return (item.Value, true);
@@ -178,7 +200,7 @@ internal sealed class MetadataCache
                 Check(current);
                 if (entries.Count >= Capacity)
                     entries.Remove(entries.OrderBy(x => x.Value.Created).First().Key);
-                entries[scope] = (utcNow(), snapshot);
+                if (minutes > 0) entries[scope] = (utcNow(), snapshot);
                 return (snapshot, false);
             }
         }

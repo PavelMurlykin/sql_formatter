@@ -17,6 +17,74 @@ public enum SsmsProfileId
 /// <summary>Per-user SSMS defaults; a nearby .tsqlformatter.json overrides them.</summary>
 public sealed class SsmsOptionsPage : DialogPage
 {
+    // The General page remains the source for legacy properties, including upgrades from 1.0.10.
+    [Browsable(false), DefaultValue("")]
+    public string QuickInputJson { get; set; } = "";
+
+    internal QuickSqlSettings Input { get; private set; } = new();
+    internal event Action? InputChanged;
+
+    internal QuickSqlSettings ReadQuickInput()
+    {
+        var draft = Input.Copy();
+        ReadGeneral(draft);
+        return draft;
+    }
+
+    private void ReadGeneral(QuickSqlSettings draft)
+    {
+        draft.DataSnippets = DataSnippets;
+        draft.QuickSql = QuickSql;
+        draft.QuickSqlCatalog = QuickSqlCatalog;
+        draft.SurroundSelection = SurroundSelection;
+        draft.GenerateCommands = GenerateCommands;
+        draft.GenerateGroupBy = GenerateGroupBy;
+        draft.CommandTypes = CommandTypes;
+        draft.DeclareInputs = DeclareInputs;
+        draft.SuggestJoins = SuggestJoins;
+        draft.JoinByName = JoinByName;
+        draft.JoinRules = JoinRules;
+    }
+
+    internal void LoadQuickInput() => Input = QuickSqlSettings.FromStorage(QuickInputJson, ReadGeneral);
+
+    internal void SaveQuickInput(QuickSqlSettings draft)
+    {
+        var before = ReadQuickInput();
+        string old = QuickInputJson;
+        var active = Input;
+        try
+        {
+            QuickInputJson = draft.Serialize();
+            UpdateQuickInput(draft);
+            SaveSettingsToStorage();
+        }
+        catch
+        {
+            QuickInputJson = old;
+            UpdateQuickInput(before);
+            Input = active;
+            throw;
+        }
+        InputChanged?.Invoke();
+    }
+
+    private void UpdateQuickInput(QuickSqlSettings draft)
+    {
+        Input = draft;
+        DataSnippets = draft.DataSnippets;
+        QuickSql = draft.QuickSql;
+        QuickSqlCatalog = draft.QuickSqlCatalog;
+        SurroundSelection = draft.SurroundSelection;
+        GenerateCommands = draft.GenerateCommands;
+        GenerateGroupBy = draft.GenerateGroupBy;
+        CommandTypes = draft.CommandTypes;
+        DeclareInputs = draft.DeclareInputs;
+        SuggestJoins = draft.SuggestJoins;
+        JoinByName = draft.JoinByName;
+        JoinRules = draft.JoinRules;
+    }
+
     private int maxLineLength = 100;
     private int indentSize = 4;
 

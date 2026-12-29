@@ -10,7 +10,7 @@ namespace TSqlFormatter.IdeShared;
 internal static class SnippetInsertion
 {
     internal static ExpandedSnippet Prepare(string body, string path, FormattingOptions defaults,
-        ITextSnapshot snapshot, int start, int selectedLength = 0)
+        ITextSnapshot snapshot, int start, int selectedLength = 0, bool format = true)
     {
         var selected = snapshot.GetText(start, selectedLength);
         var line = snapshot.GetLineFromPosition(start);
@@ -22,7 +22,7 @@ internal static class SnippetInsertion
         {
             var resolved = new SqlFormatterConfigurationResolver().ResolveForSqlFile(path, defaults);
             if (resolved.Succeeded) options = resolved.Options!;
-            return SnippetFormatting.Prepare(body, options, selected, indent, ending);
+            return SnippetFormatting.Prepare(body, options, selected, indent, ending, format);
         }
         catch (Exception ex) when (ex is System.IO.IOException or ArgumentException or InvalidOperationException
             or UnauthorizedAccessException or NotSupportedException)

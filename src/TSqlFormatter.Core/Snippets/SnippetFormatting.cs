@@ -12,7 +12,7 @@ public static class SnippetFormatting
     private static readonly Regex Field = new(@"\$([^\s$]+)\$", RegexOptions.CultureInvariant);
 
     public static ExpandedSnippet Prepare(string body, FormattingOptions options, string selected = "",
-        string indentation = "", string? newline = null)
+        string indentation = "", string? newline = null, bool format = true)
     {
         newline ??= options.General.Newline;
         var normalized = body.Replace("\r\n", "\n").Replace('\r', '\n');
@@ -25,7 +25,7 @@ public static class SnippetFormatting
         }
 
         string template = string.Join("\n", lines);
-        if (template.Length <= 16384 && template.IndexOf("__qsf", StringComparison.OrdinalIgnoreCase) < 0)
+        if (format && template.Length <= 16384 && template.IndexOf("__qsf", StringComparison.OrdinalIgnoreCase) < 0)
             template = FormatTemplate(template, options);
 
         template = template.Replace("\r\n", "\n").Replace('\r', '\n').Replace("\n", newline + indentation);

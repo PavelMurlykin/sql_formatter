@@ -112,10 +112,30 @@ internal sealed class FullSettingsControl : UserControl
     internal bool UseFullSettings => true;
     internal string Shortcut { get => shortcut.Text; set => shortcut.Text = value; }
     internal event Action? SaveRequested;
+    internal QuickSqlSettingsControl? QuickPage { get; private set; }
+
+    // Only the SSMS package supplies Quick SQL. The shared Visual Studio control retains three tabs.
+    internal void LoadQuick(QuickSqlSettings? settings, Func<System.Collections.Generic.IReadOnlyList<TSqlFormatter.Core.Snippets.SqlSnippet>>? load = null)
+    {
+        if (settings == null) return;
+        if (QuickPage == null)
+        {
+            QuickPage = new QuickSqlSettingsControl(load) { Dock = DockStyle.Fill };
+            QuickPage.SaveRequested += () => Save();
+            QuickPage.FormatShortcut = () => Shortcut;
+            var tab = new TabPage(T("Быстрый ввод", "Quick SQL")) { AccessibleName = "QuickSqlTab" };
+            tab.Controls.Add(QuickPage);
+            tabs.TabPages.Add(tab);
+        }
+        QuickPage.LoadDraft(settings);
+        QuickPage.ApplyAppearance(appearance);
+    }
+
     internal void ShowProfiles() => tabs.SelectedIndex = 0;
     internal void ApplyAppearance(SettingsAppearance value)
     {
         appearance = value; appearance.Apply(this); sample.ApplyAppearance(value); result.ApplyAppearance(value); tabs.Accent = value.Accent; tabs.Invalidate();
+        QuickPage?.ApplyAppearance(value);
     }
     internal void LoadDraft(FormattingOptions options, UserProfileStore store, bool useFullSettings)
     {
@@ -258,6 +278,7 @@ internal sealed class FullSettingsControl : UserControl
     }
     internal void PrepareSave()
     {
+        QuickPage?.ValidateDraft(Shortcut);
         _ = features.Settings; // Validate the entire editor draft before updating a named profile.
         if (dirty)
         {

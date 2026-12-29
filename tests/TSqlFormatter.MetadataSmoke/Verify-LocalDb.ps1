@@ -5,7 +5,7 @@ $ErrorActionPreference='Stop'
 $root=(Resolve-Path "$PSScriptRoot/../..").Path
 $dir=Join-Path $root "src/TSqlFormatter.Ssms20/bin/Release/net472"
 if ($AssemblyDirectory) { $dir=(Resolve-Path -LiteralPath $AssemblyDirectory).Path }
-foreach ($dll in @('Microsoft.SqlServer.TransactSql.ScriptDom','Newtonsoft.Json','TSqlFormatter.Core')) {
+foreach ($dll in @('Microsoft.SqlServer.TransactSql.ScriptDom','Newtonsoft.Json','TSqlFormatter.Core','TSqlFormatter.Configuration')) {
  [void][Reflection.Assembly]::LoadFrom((Resolve-Path "$dir/$dll.dll"))
 }
 $ct=[Threading.CancellationToken]::None
@@ -417,6 +417,39 @@ INSERT dbo.QuickLabels VALUES (1,N'One'),(2,N'Two');
   throw 'accepted duplicate TSV headers'
  } catch { if($_.Exception.GetBaseException() -isnot [TSqlFormatter.Core.QueryResults.ResultDataException]){throw} }
  Test-Scalar 'SELECT COUNT(*) FROM dbo.QuickLabels' 4 'invalid clipboard data left rows intact'
+ # Stage 9. Round-trip a user draft before using it with this active catalog.
+ $settings=[TSqlFormatter.Configuration.QuickSqlSettings]::new()
+ $settings.CacheMinutes=0
+ $settings.JoinRules='dbo.Sales.SiteNo = dbo.Clients.ClientId'
+ $settings.JoinByName=$false
+ $settings.IgnoreCase=$false
+ $settings.DeclareInputs=$true
+ $settings.CommandTypes=$false
+ $library=[TSqlFormatter.Configuration.QuickSnippetLibrary]::new([TSqlFormatter.Core.Snippets.SnippetStore]::BuiltIn,$settings)
+ $sample=$library.Add('Quick sum',$null)
+ $sample.Shortcut='stageNine'
+ $sample.Body='SELECT SUM(Id) FROM dbo.QuickLabels;'
+ $library.SaveTo($settings)
+ $saved=[TSqlFormatter.Configuration.QuickSqlSettings]::Parse($settings.Serialize())
+ $effective=$saved.Available([TSqlFormatter.Core.Snippets.SnippetStore]::BuiltIn)
+ $catalogKeys=[TSqlFormatter.Core.Snippets.SnippetShortcuts]::new($effective,$saved.IgnoreCase)
+ $entry=[TSqlFormatter.Core.Snippets.QuickSql]::Plan('stageNine',9,$ct,$catalogKeys)
+ Test-Scalar $entry.SnippetBody 10 'settings template returned the expected sum'
+ Test-Value ([TSqlFormatter.Core.Snippets.QuickSql]::Plan('stagenine',9,$ct,$catalogKeys)) $null 'case-sensitive expansion'
+ $restored=Get-Join $mappedSql $saved.JoinRules $saved.JoinByName
+ Test-Value (Read-Join $mappedSql ($restored.Items[0].Condition+' ORDER BY s.SaleId')) '10/North,20/East' 'round trip configured JOIN'
+ $execTemplate=Get-CommandEdit 'EXEC qs.Calculate' $saved.CommandTypes $saved.DeclareInputs
+ Test-Value ($execTemplate.Text.Contains('/*')) $false 'profile disables type comments'
+ Test-Scalar $execTemplate.Text 4 'run procedure with reloaded settings'
+ $svc.CacheMinutes=$saved.CacheMinutes
+ $firstRead=Get-Snapshot
+ Test-Value ([object]::ReferenceEquals((Get-Snapshot),$firstRead)) $false 'zero lifetime bypasses the catalog cache'
+ $svc.CacheMinutes=4
+ $nextRead=Get-Snapshot
+ Test-Value ([object]::ReferenceEquals((Get-Snapshot),$nextRead)) $true 'cache reuse after re-enabling'
+ $settings.Templates[0].Enabled=$false
+ $inactive=[TSqlFormatter.Core.Snippets.SnippetShortcuts]::new($settings.Available([TSqlFormatter.Core.Snippets.SnippetStore]::BuiltIn),$settings.IgnoreCase)
+ Test-Value ([TSqlFormatter.Core.Snippets.QuickSql]::Plan('stageNine',9,$ct,$inactive)) $null 'disabled snippet has no expansion'
  $svc.Enabled=$false
  try { [void](Get-Snapshot);throw 'access still enabled' }catch {if($_.Exception.GetBaseException() -isnot [OperationCanceledException]){throw}}
  $svc.Enabled=$true

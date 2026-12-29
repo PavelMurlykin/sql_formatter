@@ -28,11 +28,11 @@ To use the parser in your C# project, add a reference to `src/TSqlFormatter.Core
 
 ## Local dotnet tool and CI examples
 
-The CLI packs as `TSqlFormatter.Tool` version `1.0.10` with the `tsqlformat` command. Building needs a .NET 10 SDK and running needs a .NET 10 Runtime; a .NET 8 Runtime alone is insufficient. From the repository root, build and install into a Git-ignored directory (PowerShell):
+The CLI packs as `TSqlFormatter.Tool` version `1.0.11` with the `tsqlformat` command. Building needs a .NET 10 SDK and running needs a .NET 10 Runtime; a .NET 8 Runtime alone is insufficient. From the repository root, build and install into a Git-ignored directory (PowerShell):
 
 ```powershell
 dotnet pack src/TSqlFormatter.Cli/TSqlFormatter.Cli.csproj -c Release -o release
-dotnet tool install TSqlFormatter.Tool --tool-path artifacts/tool-bin --source release --version 1.0.10
+dotnet tool install TSqlFormatter.Tool --tool-path artifacts/tool-bin --source release --version 1.0.11
 .\artifacts\tool-bin\tsqlformat.exe query.sql --check
 ```
 
@@ -44,7 +44,7 @@ The repository also has an active [GitHub Actions workflow](../.github/workflows
 
 ## Installers and local release
 
-The repository-root `release/` directory contains four version **1.0.10** packages and CLI `1.0.10`. Choose `TSqlFormatter.VS2022.vsix` for VS 2022 17.14 (x64), `TSqlFormatter.VS2026.vsix` for VS 2026 18.x (x64), `TSqlFormatter.SSMS20.vsix` for SSMS 20 (x86) or `TSqlFormatter.SSMS22.vsix` for SSMS 22 (x64). Running the extensions does not require the .NET 10 SDK.
+The repository-root `release/` directory contains four version **1.0.11** packages and CLI `1.0.11`. Choose `TSqlFormatter.VS2022.vsix` for VS 2022 17.14 (x64), `TSqlFormatter.VS2026.vsix` for VS 2026 18.x (x64), `TSqlFormatter.SSMS20.vsix` for SSMS 20 (x86) or `TSqlFormatter.SSMS22.vsix` for SSMS 22 (x64). Running the extensions does not require the .NET 10 SDK.
 
 Close the IDE before installation. For Visual Studio, open the corresponding VSIX. For SSMS 22, use the VSIX Installer from its installation directory. For SSMS 20, keep the VSIX beside `Install-SSMS20.ps1` and run `powershell -NoProfile -ExecutionPolicy Bypass -File .\Install-SSMS20.ps1` from that folder in an Administrator PowerShell. The script checks the generation and backs up an earlier installation when updating; the standard VSIX Installer does not work for this legacy shell. See the [installation guide](../release/README.en.md) for details and custom paths.
 
@@ -107,7 +107,7 @@ Write parameters as `$name$`. The first parameter is selected on insertion. In V
 
 ### SQL snippet library
 
-Version 1.0.10 includes 100 templates in eight categories and 45 alternative shortcuts. Open **SQL Formatter → Insert Snippet** and search by category, name, description or any shortcut. In SSMS 20 and 22, type a shortcut and press **Tab**. For an inline expression, type `SELECT now` and press **Tab** right after `now` to get `SELECT GETDATE()`. Both `DBNAME` and `SDB` at the start of a query insert `SELECT DB_NAME();`.
+Version 1.0.11 includes 100 templates in eight categories and 45 alternative shortcuts. Open **SQL Formatter → Insert Snippet** and search by category, name, description or any shortcut. In SSMS 20 and 22, type a shortcut and press **Tab**. For an inline expression, type `SELECT now` and press **Tab** right after `now` to get `SELECT GETDATE()`. Both `DBNAME` and `SDB` at the start of a query insert `SELECT DB_NAME();`.
 
 In SSMS the **Data** category is hidden in the picker and disabled for Tab by default. To enable its seven templates, open **Tools → Options → T-SQL Formatter (SSMS) → General → Quick SQL → Enable data modification snippets**. UPDATE and DELETE templates contain `WHERE 1 = 0`. Check the table and replace the predicate before executing. TRUNCATE applies to an entire table. This setting controls template categories. Review the SQL in your custom templates before running it.
 
@@ -174,6 +174,24 @@ For custom JSON snippets, set `shortcut` to a word made of letters, digits and u
 3. Place the caret immediately before or after `*` and press **Tab**. The resulting list shows visible columns in source and column order, for example `c.CustomerId, c.Name, c.[Order], o.OrderId, o.CustomerId, o.Amount`. Use `c.*` for one table only.
 
 For catalog-backed actions the extension reads the current database catalog over a separate connection. It never runs the SQL in the editor. Wait for the edit to appear. Changing the text or moving the caret discards the pending result.
+
+### Quick SQL settings
+
+In SSMS 20 or 22, open **SQL Formatter → Settings… → Quick SQL**. Upgrading keeps your switches and JOIN rules from **Quick SQL** on the SSMS **General** options page. Choose a section on the left to edit the draft. **Save** applies your changes. Cancelling the dialog discards edits made since the last save.
+
+| Section | What you can change |
+| --- | --- |
+| General | By default, both `ssf` and `SSF` expand with Tab. Enable Space separately for snippets. You can also adjust formatting, field navigation, wrapping a selection and access to the Data category. |
+| Snippets | Search by name or shortcut. Duplicate a snippet, edit its SQL, context, description, category and aliases, disable it or delete it. **Restore** restores the original version of an edited built-in or file-based snippet. |
+| Column expansion | For `*` and `alias.*`, choose prefixes and the layout from your profile, inline or one column per line. You can open the column picker first. |
+| JOIN conditions | Choose whether to insert a single trusted foreign key automatically and compare names and types. Enter one mapping per line, for example `dbo.Orders.ClientId = dbo.Clients.Id`. Combine parts of a composite key with `AND`. |
+| SQL generation | Configure SQL commands, GROUP BY, type comments and EXEC input declarations. To generate INSERT and UPDATE with Tab, also enable Data under General. |
+| Metadata | Set the cache lifetime to 0–60 minutes (default 2) and the suggestion timeout to 1–60 seconds (default 8). Zero disables caching. To stop catalog reads and clear the cache, disable database metadata and save. |
+| Keyboard shortcuts | Focus one of the 17 command fields and press Ctrl or Alt with a Latin letter or digit, or use F1–F24. Shift is optional. Delete clears the binding. **Reset** restores the command default. If a shortcut conflicts, choose another and save again. |
+
+To add a query, choose **Snippets → New**, enter the shortcut `mycount`, a name and the template `SELECT COUNT(*) FROM $table$;`. Select **Statement** and save. Type `mycount` at the start of a query and press **Tab**. Replace the `table` field with your table name. Separate aliases with commas. Each active shortcut or alias must be unique.
+
+**Export…** writes all seven draft sections, key assignments and personal templates, including those from the snippets folder. Review SQL text and object names in JOIN mappings before sharing the file. Unmodified built-ins come from the installed version. **Import…** accepts JSON up to 4 MiB. A full file replaces the Quick SQL draft. A snippet file merges into the library by shortcut. Review the draft and click **Save**. **Reset Quick SQL** resets all seven sections and keeps your personal files on disk.
 
 ### Quick SQL editor commands
 
@@ -293,7 +311,7 @@ The first metadata expansion loads the catalog asynchronously. For `SELECT * FRO
 
 The catalog combines visible schemas, types, tables, views, columns, indexes and their key and included columns, foreign keys and column pairs, and procedure and function parameters. The service reads SQL module definitions separately by ID when permitted. Encrypted or inaccessible text is unavailable. The cache holds no passwords, connection strings or module definitions.
 
-The extension keeps up to four snapshots in memory for two minutes. Each lookup checks server, database, login, database user and access context. It also checks visibility and modification dates of the requested objects. After DDL or a permissions change, press **Ctrl+Shift+D** to force a reload. Expansion times out after 8 seconds and manual refresh after 20 seconds. Each snapshot is limited to 250,000 metadata rows. Interrupted reads leave the SQL intact.
+By default the extension keeps up to four snapshots in memory for two minutes. Change the lifetime in **Settings… → Quick SQL → Metadata**. Each lookup checks server, database, login, database user and access context. It also checks visibility and modification dates of the requested objects. After DDL or a permissions change, press **Ctrl+Shift+D** to force a reload. Expansion times out after 8 seconds and manual refresh after 20 seconds. Each snapshot is limited to 250,000 metadata rows. Interrupted reads leave the SQL intact.
 
 To turn off catalog access entirely, clear **Read catalog for * and JOIN** under **Tools → Options → T-SQL Formatter (SSMS) → General → Quick SQL**. This cancels pending reads, clears cached entries and disables manual refresh. Local snippets and field navigation remain available. **Expand SQL with Tab** controls keyboard expansion separately.
 
@@ -352,7 +370,7 @@ SSMS integration remains experimental. Tested generations, close scenarios and c
 ## VS and SSMS: environments and dangerous commands
 
 Stage 10 is included in the ready-made `release/` packages dated 2026-12-27:
-VS VSIX 1.0.10 / SSMS 1.0.10. Install the package matching your IDE generation
+VS VSIX 1.0.11 / SSMS 1.0.11. Install the package matching your IDE generation
 and restart the IDE; these features do not require a source build. Package
 contents and actual checks are recorded in [release validation](../release/VALIDATION.md).
 
@@ -403,7 +421,7 @@ appears in the dialog. Actual evidence and limits are in
 
 ## VS and SSMS: saving a result grid
 
-In version 1.0.10, wait for **Results to Grid** to finish loading. Right-click the desired grid and choose **Save As → Excel (\*.xlsx)…**, **JSON (\*.json)…** or **XML (\*.xml)…**. Choose a destination and save the file. The command exports all rows and columns in that grid regardless of the selection. Save each grid separately when a query returns multiple results. The extension reads the grid without rerunning SQL or accessing the clipboard.
+In version 1.0.11, wait for **Results to Grid** to finish loading. Right-click the desired grid and choose **Save As → Excel (\*.xlsx)…**, **JSON (\*.json)…** or **XML (\*.xml)…**. Choose a destination and save the file. The command exports all rows and columns in that grid regardless of the selection. Save each grid separately when a query returns multiple results. The extension reads the grid without rerunning SQL or accessing the clipboard.
 
 * **XLSX** includes headers, numbers, Boolean values and dates. Long identifiers, exact numbers at risk of rounding, dates with offsets and timestamps finer than milliseconds are written as text. Strings starting with `=` stay text. SQL `NULL` produces a blank cell. Each sheet holds up to 1,048,575 data rows and repeats the headers. Use JSON or XML for cells longer than 32,767 characters or grids wider than 16,384 columns.
 * **JSON** contains an array of objects. A `bit` becomes `true` or `false` and SQL `NULL` becomes `null`. Large integers and decimals at risk of losing precision become strings. In JSON and XLSX, unnamed columns receive positional names (`Column1`, `Column2`) and duplicate names receive suffixes such as `_2` and `_3`.
@@ -414,7 +432,7 @@ JSON and XML use ISO 8601 dates. All three formats use Base64 for binary data. I
 ## VS and SSMS: query results through the clipboard
 
 Stage 11 is included in the ready-made `release/` packages dated 2026-12-27:
-**VS 1.0.10 / SSMS 1.0.10**, stages 1–11. Install the VSIX for your IDE generation
+**VS 1.0.11 / SSMS 1.0.11**, stages 1–11. Install the VSIX for your IDE generation
 and restart the IDE; use the bundled installer script for SSMS20. A source build
 is unnecessary. [Package validation](../release/VALIDATION.md) is separate from
 [the VS2022 implementation check](development/stage-11-validation.md).
@@ -565,7 +583,7 @@ A changed value for a listed rule becomes an active override. Importing, saving,
 editing and exporting a complete profile retain the full rule set. Use an extension
 or CLI build that understands `materializedDefaults` before importing such a file.
 
-This interface ships in VS **1.0.10** and SSMS **1.0.10** packages. Shared WinForms editor scenarios cover Russian/English and light/dark themes; this is separate from installed Visual Studio validation. See [UI validation](settings-ui-validation.md).
+This interface ships in VS **1.0.11** and SSMS **1.0.11** packages. Shared WinForms editor scenarios cover Russian/English and light/dark themes; this is separate from installed Visual Studio validation. See [UI validation](settings-ui-validation.md).
 
 ### Indentation units and formatting safety
 
@@ -1773,7 +1791,7 @@ The same section includes two more optional settings, both off by default.
 
 #### Comment between MATCHED and AND
 
-In version 1.0.10, open
+In version 1.0.11, open
 **Formatting → Data changes → MERGE → WHEN branches**.
 Select **Inline as /* … */** for this conversion. In the JSON `rules` object this is
 `"layout.mergeConditionComments": "inlineBlock"`.
@@ -1804,7 +1822,7 @@ protected regions remain intact.
 
 #### Consecutive comments
 
-In version 1.0.10, open **Global → Basics** and find
+In version 1.0.11, open **Global → Basics** and find
 `layout.combineCommentGroups` and `layout.quoteCommentedStarProjection`.
 Their default value is `false`.
 
@@ -1817,11 +1835,11 @@ a selection.
 The second setting works with the first. It wraps a recognized commented
 projection ending with an asterisk in backticks, for example
 ``/* `, p.price, p.*` */``. The asterisk stays in the text. The preview explains skips due to directives,
-embedded delimiters and unsuitable content. Version 1.0.10 includes both settings.
+embedded delimiters and unsuitable content. Version 1.0.11 includes both settings.
 
 #### Comment dividers and decoration
 
-In version 1.0.10, open **Global → Basics** and find
+In version 1.0.11, open **Global → Basics** and find
 **Normalize comment dividers and decoration** (`layout.normalizeCommentDecorations` in
 `rules`). It defaults to off.
 
@@ -1840,7 +1858,7 @@ decoration. Include the whole comment when formatting a selection.
 
 #### Nested REPLACE and protected regions
 
-In version 1.0.10, open **Global → Basics** and find
+In version 1.0.11, open **Global → Basics** and find
 **Nested REPLACE width**. Select
 **Fit the configured width** (`"layout.nestedReplace": "fitWidth"` in
 `rules`). Profiles without this key use `inherit`.

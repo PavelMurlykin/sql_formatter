@@ -25,6 +25,19 @@ public abstract class FullSettingsPageBase : DialogPage
     internal Func<string?>? SqlPathProvider { get; set; }
     internal Func<string>? ShortcutProvider { get; set; }
     internal Action<string>? ShortcutApply { get; set; }
+    internal Func<QuickSqlSettings>? QuickProvider { get; set; }
+    internal Action<QuickSqlSettings, QuickSqlSettings, string>? QuickApply { get; set; }
+
+    private void ApplyShortcuts(FullSettingsControl editor)
+    {
+        if (QuickApply != null && editor.QuickPage is { } page)
+        {
+            var draft = page.ValidatedDraft(editor.Shortcut);
+            QuickApply(draft, page.Original, editor.Shortcut);
+            page.Accept(draft);
+        }
+        else ShortcutApply?.Invoke(editor.Shortcut);
+    }
 
     public FormattingOptions ResolveOptions(FormattingOptions legacy) => UseFullSettings
         ? StoredDraft(legacy) : legacy;
@@ -50,6 +63,7 @@ public abstract class FullSettingsPageBase : DialogPage
             UserProfileStore.Deserialize(ProfilesJson), UseFullSettings);
         editor.Shortcut = ShortcutProvider?.Invoke() ?? "";
         editor.Features = ResolveEditorFeatures();
+        editor.LoadQuick(QuickProvider?.Invoke());
         editor.SaveRequested += () => SaveEditor(editor);
         if (showProfiles) editor.ShowProfiles();
         using var dialog = new FormattingSettingsWindow(editor);
@@ -63,7 +77,7 @@ public abstract class FullSettingsPageBase : DialogPage
 
     private void SaveEditor(FullSettingsControl editor)
     {
-        ShortcutApply?.Invoke(editor.Shortcut);
+        ApplyShortcuts(editor);
         ConfigurationJson = editor.Model.Export();
         ProfilesJson = editor.Profiles.Serialize();
         UseFullSettings = editor.UseFullSettings;
@@ -90,6 +104,7 @@ public abstract class FullSettingsPageBase : DialogPage
                 UserProfileStore.Deserialize(ProfilesJson), UseFullSettings);
             control.Shortcut = ShortcutProvider?.Invoke() ?? "";
             control.Features = ResolveEditorFeatures();
+            control.LoadQuick(QuickProvider?.Invoke());
             control.ApplyAppearance(IdeHostIntegration.Appearance());
             control.SaveRequested -= SaveControl;
             control.SaveRequested += SaveControl;
@@ -106,7 +121,7 @@ public abstract class FullSettingsPageBase : DialogPage
     {
         if (control is not null && opened)
         {
-            try { control.PrepareSave(); ShortcutApply?.Invoke(control.Shortcut); }
+            try { control.PrepareSave(); ApplyShortcuts(control); }
             catch (Exception ex)
             {
                 if (ex is not OperationCanceledException) MessageBox.Show(ex.Message, "SQL Formatter", MessageBoxButtons.OK, MessageBoxIcon.Error);

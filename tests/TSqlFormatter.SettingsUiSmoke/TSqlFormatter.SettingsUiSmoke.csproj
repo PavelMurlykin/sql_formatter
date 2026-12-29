@@ -6,6 +6,8 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../src/TSqlFormatter.IdeShared/FullSettingsControl.cs" Link="FullSettingsControl.cs" />
+    <Compile Include="../../src/TSqlFormatter.IdeShared/QuickSqlSettingsControl.cs" Link="QuickSqlSettingsControl.cs" />
+    <Compile Include="../../src/TSqlFormatter.IdeShared/QuickSnippetEditor.cs" Link="QuickSnippetEditor.cs" />
     <Compile Include="../../src/TSqlFormatter.IdeShared/EditorFeaturesControl.cs" Link="EditorFeaturesControl.cs" />
     <Compile Include="../../src/TSqlFormatter.IdeShared/EnvironmentRulesControl.cs" Link="EnvironmentRulesControl.cs" />
     <Compile Include="../../src/TSqlFormatter.IdeShared/DangerousCommandsWindow.cs" Link="DangerousCommandsWindow.cs" />

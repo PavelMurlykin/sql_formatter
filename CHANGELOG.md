@@ -1,7 +1,13 @@
 # Changelog
 
-The current local release is 1.0.10. The entries below describe locally built
+The current local release is 1.0.11. The entries below describe locally built
 packages and earlier previews.
+
+## Quick SQL settings in SSMS 20 and 22 — 1.0.11
+
+- Edit snippets, aliases and templates on the fourth settings tab. Review imports and reset the draft before saving. Existing Quick SQL switches and JOIN mappings carry over from General.
+- Configure expansion on Tab or Space, case matching, column layout, JOIN confirmation, SQL generation and metadata cache lifetime and timeouts.
+- Set shortcuts for 17 commands and check for conflicting assignments. Transfer Quick SQL settings and personal templates as JSON. [English manual](docs/user-manual.en.md#quick-sql-settings) · [Руководство](docs/user-manual.ru.md#настройки-быстрого-ввода).
 
 ## Quick SQL editor commands for SSMS 20 and 22 — 1.0.10
 

@@ -7,10 +7,13 @@ namespace TSqlFormatter.Core.Snippets;
 public sealed class SnippetShortcuts
 {
     internal static readonly SnippetShortcuts Default = new(SnippetStore.BuiltIn);
-    private readonly Dictionary<string, SqlSnippet> templates = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, SqlSnippet> templates;
+    private readonly bool ignoreCase;
 
-    public SnippetShortcuts(IEnumerable<SqlSnippet> snippets)
+    public SnippetShortcuts(IEnumerable<SqlSnippet> snippets, bool ignoreCase = true)
     {
+        this.ignoreCase = ignoreCase;
+        templates = new Dictionary<string, SqlSnippet>(ignoreCase ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
         foreach (var snippet in snippets)
             foreach (var trigger in snippet.Triggers) templates[trigger] = snippet;
     }
@@ -45,16 +48,17 @@ public sealed class SnippetShortcuts
         if (caret < 1 || caret > text.Length || caret < text.Length && IsPart(text[caret])) return false;
         while (start > 0 && IsWord(text[start - 1])) start--;
         if (caret - start is < 4 or > 5 || start > 0 && (IsPart(text[start - 1]) || text[start - 1] == '.')) return false;
-        var word = text.Substring(start, caret - start).ToUpperInvariant();
+        var word = text.Substring(start, caret - start);
+        if (ignoreCase) word = word.ToUpperInvariant();
         if (word is not ("INCL" or "NINCL" or "INSCL" or "VALCL" or "TTCL") || templates.ContainsKey(word)) return false;
         key = word;
         return true;
     }
 
-    private static bool IsTop(string key, out long count)
+    private bool IsTop(string key, out long count)
     {
         count = 0;
-        return key.Length > 2 && key.StartsWith("st", StringComparison.OrdinalIgnoreCase) &&
+        return key.Length > 2 && key.StartsWith("st", ignoreCase ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal) &&
             long.TryParse(key.Substring(2), NumberStyles.None, CultureInfo.InvariantCulture, out count);
     }
 
