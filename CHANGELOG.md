@@ -1,7 +1,13 @@
 # Changelog
 
-The current local release is 1.0.7. The entries below describe locally built
+The current local release is 1.0.8. The entries below describe locally built
 packages and earlier previews.
+
+## JOIN conditions in SSMS 20 and 22 — 1.0.8
+
+- Press Tab after the new source or alias. Only a sole trusted and enabled foreign key inserts ON directly. Composite keys preserve pair order and use AND.
+- Choose among relationships to earlier aliases, including both directions of a self-join. Filter by condition, constraint or source. Enter confirms, Esc cancels.
+- Set per-user schema-qualified JOIN mappings and choose whether to include same-name, compatible-type matches. Rules and inferred matches require confirmation.
 
 ## SELECT star expansion in SSMS 20 and 22 — 1.0.7
 

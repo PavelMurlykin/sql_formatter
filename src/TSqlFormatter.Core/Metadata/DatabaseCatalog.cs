@@ -3,7 +3,7 @@ using TSqlFormatter.Core.Snippets;
 namespace TSqlFormatter.Core.Metadata;
 
 /// <summary>Identifiers and type IDs are local to this catalog. Collections are read-only snapshots.</summary>
-public sealed class DatabaseCatalog
+public sealed partial class DatabaseCatalog
 {
     internal DatabaseCatalog(Dictionary<int, string> schemas, Dictionary<int, SqlTypeInfo> types,
         Dictionary<int, CatalogObject> objects, List<CatalogColumn> columns, List<CatalogIndex> indexes,
@@ -73,20 +73,6 @@ public sealed class DatabaseCatalog
             var fields = ResolveColumns(plan, ids);
             return fields == null ? null : QuickSqlColumn.Render(fields);
         }
-        if (ids.Length == 0 || ids.Length != plan.Sources.Count || ids.Any(id => !Objects.ContainsKey(id))) return null;
-        var matches = new List<QuickSqlKey>();
-        int last = ids[ids.Length - 1];
-        foreach (var key in ForeignKeys)
-        {
-            if (key.Disabled || key.ChildId == key.ParentId || (key.ChildId != last && key.ParentId != last)) continue;
-            bool child = last == key.ChildId;
-            for (int i = 0; i < ids.Length - 1; i++)
-            {
-                if (ids[i] != (child ? key.ParentId : key.ChildId)) continue;
-                foreach (var pair in byConstraint[key.Id])
-                    matches.Add(new QuickSqlKey(key.Id, i, child ? pair.Child : pair.Parent, child ? pair.Parent : pair.Child));
-            }
-        }
-        return plan.ExpandJoin(matches);
+        return SuggestJoins(plan, ids, null, true).Automatic;
     }
 }

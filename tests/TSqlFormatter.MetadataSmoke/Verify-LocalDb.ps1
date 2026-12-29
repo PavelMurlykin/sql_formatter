@@ -29,6 +29,20 @@ function Test-Expansion([string]$query,$value){
  $text=$svc.ExpandAsync($con,$plan,$null,$ct).GetAwaiter().GetResult()
  Test-Value $text $value $query
 }
+function Get-Join([string]$sql,[string]$mapping='', [bool]$byName=$true){
+ $plan=[TSqlFormatter.Core.Snippets.QuickSql]::Plan($sql,$sql.Length,$ct,$null)
+ if(!$plan){throw 'Missing JOIN plan'}
+ $svc.JoinsAsync($con,$plan,$mapping,$byName,$null,$ct).GetAwaiter().GetResult()
+}
+function Read-Join([string]$sql,[string]$condition){
+ $cmd=$con.CreateCommand()
+ $cmd.CommandText=$sql+$condition
+ try {
+  $reader=$cmd.ExecuteReader()
+  $values=@(while($reader.Read()){"$($reader[0])/$($reader[1])"})
+  $values -join ','
+ }finally{if($reader){$reader.Close()};$cmd.Dispose()}
+}
 try {
  $admin.Open()
  Invoke-DDL $admin "CREATE DATABASE [$catalog];"
@@ -102,6 +116,98 @@ GRANT SELECT ON qs.VisibleOrders TO CatalogReader;
  Test-Expansion 'SELECT *| FROM qs.VisibleOrders v' 'v.Id, v.Value'
  Test-Expansion 'SELECT * FROM qs.Regions r JOIN qs.Orders o|' ' ON o.TenantId = r.TenantId AND o.RegionId = r.RegionId'
  Test-Expansion 'SELECT * FROM qs.Orders o JOIN qs.Regions r|' ' ON r.TenantId = o.TenantId AND r.RegionId = o.RegionId'
+ Invoke-Fixture @'
+CREATE TABLE dbo.Clients (
+ ClientId int NOT NULL PRIMARY KEY,
+ ClientName nvarchar(32) NOT NULL
+);
+CREATE TABLE dbo.Contracts (
+ ContractId int PRIMARY KEY,
+ BillingId int NOT NULL,
+ ShippingId int NOT NULL,
+ CONSTRAINT FK_Billing FOREIGN KEY (BillingId) REFERENCES dbo.Clients(ClientId),
+ CONSTRAINT FK_Shipping FOREIGN KEY (ShippingId) REFERENCES dbo.Clients(ClientId)
+);
+CREATE TABLE dbo.Sales (
+ SaleId int NOT NULL PRIMARY KEY,
+ SiteNo int NOT NULL,
+ Price decimal(10,2) NOT NULL
+);
+CREATE TABLE dbo.Regions (
+ SiteNo int NOT NULL PRIMARY KEY,
+ Area nvarchar(32) NOT NULL
+);
+CREATE TABLE dbo.Managers (
+ ManagerId int NOT NULL PRIMARY KEY,
+ SupervisorId int NULL CONSTRAINT FK_Supervisor REFERENCES dbo.Managers(ManagerId)
+);
+CREATE TABLE dbo.Locations (
+ TenantId int NOT NULL,
+ LocationId int NOT NULL,
+ Label nvarchar(32) NOT NULL,
+ CONSTRAINT PK_Locations PRIMARY KEY(TenantId, LocationId)
+);
+CREATE TABLE dbo.Deliveries (
+ DeliveryId int NOT NULL PRIMARY KEY,
+ TenantId int NOT NULL,
+ LocationId int NOT NULL,
+ CONSTRAINT FK_DeliveryLocation FOREIGN KEY(TenantId, LocationId) REFERENCES dbo.Locations(TenantId, LocationId)
+);
+INSERT dbo.Clients VALUES (1,N'North'),(2,N'East');
+INSERT dbo.Contracts VALUES(100,1,2),(200,2,1);
+INSERT dbo.Sales VALUES (10,1,39.50),(20,2,94.25);
+INSERT dbo.Regions VALUES (1,N'North'),(2,N'East');
+INSERT dbo.Managers VALUES(1,NULL),(2,1);
+INSERT dbo.Locations VALUES (1,5,N'North'),(2,5,N'East');
+INSERT dbo.Deliveries VALUES(10,1,5),(20,2,5);
+'@
+ $null=Get-Snapshot $true
+ $fk='SELECT d.DeliveryId, l.Label FROM dbo.Locations l JOIN dbo.Deliveries d'
+ $unique=Get-Join $fk
+ Test-Value $unique.Automatic ' ON d.TenantId = l.TenantId AND d.LocationId = l.LocationId' 'Composite ON automatic'
+ Test-Value (Read-Join $fk ($unique.Automatic+' ORDER BY d.DeliveryId')) '10/North,20/East' 'Execute composite ON'
+ $two='SELECT c.ContractId, p.ClientName FROM dbo.Clients p LEFT JOIN dbo.Contracts AS c'
+ $choices=Get-Join $two
+ Test-Value $choices.Items.Count 2 'two FK choices'
+ Test-Value $choices.Automatic $null 'ambiguous FK requires confirmation'
+ Test-Value (Read-Join $two ($choices.Items[0].Condition+' ORDER BY c.ContractId')) '100/North,200/East' 'execute billing'
+ Test-Value (Read-Join $two ($choices.Items[1].Condition+' ORDER BY c.ContractId')) '100/East,200/North' 'execute shipping'
+ $loop=Get-Join 'SELECT e.ManagerId AS Staff, m.ManagerId AS Supervisor FROM dbo.Managers e JOIN dbo.Managers m'
+ Test-Value $loop.Items.Count 2 'both self-join directions'
+ Test-Value $loop.Automatic $null 'self-join confirmation'
+ $guess=Get-Join 'SELECT s.Price, a.Area FROM dbo.Sales s JOIN dbo.Regions a'
+ Test-Value $guess.Items[0].Condition ' ON a.SiteNo = s.SiteNo' 'same name and type'
+ Test-Value $guess.Automatic $null 'single guess requires confirmation'
+ Test-Value (Get-Join 'SELECT s.Price, a.Area FROM dbo.Sales s JOIN dbo.Regions a' '' $false).Items.Count 0 'name matching disabled'
+ $manual=Get-Join 'SELECT s.Price, a.Area FROM dbo.Sales s JOIN dbo.Regions a' 'dbo.Sales.SiteNo = dbo.Regions.SiteNo' $false
+ Test-Value $manual.Items[0].Origin.ToString() 'Rule' 'manual mapping'
+ Test-Value $manual.Automatic $null 'manual rule needs approval'
+ Test-Value (Get-Join 'SELECT * FROM dbo.Sales s JOIN dbo.Clients p').Items.Count 0 'no matching columns'
+ $constrained=Get-Join $fk 'dbo.Deliveries.TenantId = dbo.Locations.TenantId AND dbo.Deliveries.LocationId = dbo.Locations.LocationId'
+ Test-Value $constrained.Items.Count 1 'identical conditions collapsed'
+
+ # Execute accepted conditions on known data. Client code never executes the editor text.
+ $namedSql='SELECT s.SaleId, a.Area FROM dbo.Sales s JOIN dbo.Regions a'
+ Test-Value (Read-Join $namedSql ($guess.Items[0].Condition+' ORDER BY s.SaleId')) '10/North,20/East' 'execute name match'
+ $mappedSql='SELECT s.SaleId, p.ClientName FROM dbo.Sales s JOIN dbo.Clients p'
+ $configured=Get-Join $mappedSql 'dbo.Sales.SiteNo = dbo.Clients.ClientId' $false
+ Test-Value $configured.Items[0].Condition ' ON p.ClientId = s.SiteNo' 'different names by rule'
+ Test-Value (Read-Join $mappedSql ($configured.Items[0].Condition+' ORDER BY s.SaleId')) '10/North,20/East' 'execute mapped pair'
+ $hierarchy='SELECT e.ManagerId, m.ManagerId FROM dbo.Managers e JOIN dbo.Managers m'
+ Test-Value (Read-Join $hierarchy $loop.Items[0].Condition) '1/2' 'execute supervisor to employee'
+ Test-Value (Read-Join $hierarchy $loop.Items[1].Condition) '2/1' 'execute employee to supervisor'
+ Invoke-Fixture 'ALTER TABLE dbo.Deliveries NOCHECK CONSTRAINT FK_DeliveryLocation'
+ $null=Get-Snapshot $true
+ Test-Value (Get-Join $fk '' $false).Items.Count 0 'disabled foreign key ignored'
+ Invoke-Fixture 'ALTER TABLE dbo.Deliveries WITH NOCHECK CHECK CONSTRAINT FK_DeliveryLocation'
+ $null=Get-Snapshot $true
+ $untrusted=Get-Join $fk
+ Test-Value $untrusted.Automatic $null 'untrusted foreign key needs confirmation'
+ Test-Value $untrusted.Items[0].Origin.ToString() 'UntrustedKey' 'untrusted foreign key labelled'
+ Invoke-Fixture 'ALTER TABLE dbo.Deliveries WITH CHECK CHECK CONSTRAINT FK_DeliveryLocation'
+ $null=Get-Snapshot $true
+ Test-Value (Get-Join $fk).Automatic $unique.Automatic 'foreign key trusted after validation'
+
  $b=Get-Snapshot $true
  Test-Value ([object]::ReferenceEquals($a,$b)) $false 'forced refresh'
  Invoke-Fixture "EXECUTE AS USER = 'CatalogReader'"

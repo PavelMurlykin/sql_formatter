@@ -12,6 +12,7 @@ using Microsoft.VisualStudio.Text;
 using Microsoft.VisualStudio.Text.Operations;
 using Microsoft.VisualStudio.TextManager.Interop;
 using Microsoft.VisualStudio.Threading;
+using TSqlFormatter.Core.Metadata;
 using TSqlFormatter.Core.Snippets;
 using TSqlFormatter.IdeShared;
 using Task = System.Threading.Tasks.Task;
@@ -20,7 +21,7 @@ using IConnectionPointContainer = System.Runtime.InteropServices.ComTypes.IConne
 
 namespace TSqlFormatter.Ssms;
 
-/// <summary>One command filter per view. BackTab and Escape are reserved only during field navigation.</summary>
+/// <summary>One command filter per view. Snippet navigation takes precedence over query expansion.</summary>
 internal sealed class QuickSqlIntegration : IVsTextManagerEvents, IDisposable
 {
     private readonly IVsTextManager manager;
@@ -242,7 +243,7 @@ internal sealed class QuickSqlIntegration : IVsTextManagerEvents, IDisposable
             if (fields == null) return false;
             return ApplyColumns(editor, snapshot, caret, plan, fields, pick, null, null, null);
         }
-        if (!options.QuickSqlCatalog) return false;
+        if (!options.QuickSqlCatalog || (plan.Action == QuickSqlAction.JoinCondition && !options.SuggestJoins)) return false;
         var active = QuickSqlCatalog.Active(selection);
         Trace(active?.GetType().Name ?? "no connection");
         if (active == null)
@@ -345,33 +346,57 @@ internal sealed class QuickSqlIntegration : IVsTextManagerEvents, IDisposable
             timeout.CancelAfter(TimeSpan.FromSeconds(8));
             void Lookup(bool hit) => Trace(hit ? "catalog hit" : "catalog loaded");
             IReadOnlyList<QuickSqlColumn>? fields = null;
-            string? replacement = null;
+            JoinSuggestions? joins = null;
+            var rules = options.JoinRules;
+            var byName = options.JoinByName;
             using (clone)
             {
                 if (plan.Action == QuickSqlAction.Columns)
                     fields = await Task.Run(() => QuickSqlCatalog.ReadAsync(clone, database,
                         (db, ct) => metadata.ColumnsAsync(db, plan, Lookup, ct), timeout.Token), timeout.Token);
                 else
-                    replacement = await Task.Run(() => QuickSqlCatalog.ReadAsync(clone, database,
-                        (db, ct) => metadata.ExpandAsync(db, plan, Lookup, ct), timeout.Token), timeout.Token);
+                    joins = await Task.Run(() => QuickSqlCatalog.ReadAsync(clone, database,
+                        (db, ct) => metadata.JoinsAsync(db, plan, rules, byName, Lookup, ct), timeout.Token), timeout.Token);
             }
             await tasks.SwitchToMainThreadAsync(shutdown);
             timeout.Token.ThrowIfCancellationRequested();
-            Trace(fields != null || replacement != null ? "resolved" : "no match");
+            Trace(fields != null || joins?.Items.Count > 0 ? "resolved" : "no match");
             if (!IsCurrent(editor, snapshot, caret, active, database, session)) return;
             if (fields != null)
             {
                 ApplyColumns(editor, snapshot, caret, plan, fields, pick, active, database, session);
                 return;
             }
-            if (replacement == null)
+            if (plan.Action != QuickSqlAction.JoinCondition)
             {
-                Status(plan.Action == QuickSqlAction.JoinCondition
-                    ? SettingsAppearance.Text("Нет однозначной связи по внешнему ключу.", "No unique foreign key relationship.")
-                    : SettingsAppearance.Text("Не удалось определить все столбцы.", "Could not resolve every column."));
+                Status(SettingsAppearance.Text("Не удалось определить все столбцы.", "Could not resolve every column."));
                 return;
             }
 
+            bool SameOptions() => options.SuggestJoins && options.JoinRules == rules && options.JoinByName == byName;
+            if (joins == null || !SameOptions()) return;
+            if (joins.ErrorLine > 0)
+            {
+                Status(SettingsAppearance.Text($"Ошибка в строке {joins.ErrorLine} правил JOIN. Проверьте Quick SQL.",
+                    $"Invalid JOIN mapping on line {joins.ErrorLine}. Check Quick SQL options."));
+                return;
+            }
+            if (joins.Items.Count == 0)
+            {
+                Status(SettingsAppearance.Text("Нет подходящих условий JOIN.", "No matching JOIN conditions."));
+                return;
+            }
+
+            string? replacement = joins.Automatic;
+            if (replacement == null)
+            {
+                using var picker = new JoinPicker(joins.Items);
+                Trace("join picker opened");
+                if (showDialog(picker) != System.Windows.Forms.DialogResult.OK || picker.Condition == null) return;
+                if (!SameOptions() || !IsCurrent(editor, snapshot, caret, active, database, session, requireFocus: false)) return;
+                replacement = picker.Condition;
+            }
+            Trace(joins.Automatic == null ? "join confirmed" : "join automatic");
             ApplyText(editor, snapshot, plan, replacement);
         }
         catch (OperationCanceledException) when (!metadata.Enabled) { }

@@ -23,6 +23,10 @@ public sealed class SqlServerMetadataService
     public Task<IReadOnlyList<QuickSqlColumn>?> ColumnsAsync(DbConnection connection, QuickSql request, Action<bool>? onLookup,
         CancellationToken token) => ResolveAsync<IReadOnlyList<QuickSqlColumn>>(connection, request, onLookup, token, (c, ids) => c.ResolveColumns(request, ids));
 
+    public Task<JoinSuggestions?> JoinsAsync(DbConnection connection, QuickSql request, string? mappings, bool byName,
+        Action<bool>? onLookup, CancellationToken token) => ResolveAsync<JoinSuggestions>(connection, request,
+            onLookup, token, (catalog, ids) => catalog.SuggestJoins(request, ids, mappings, byName, token));
+
     private async Task<T?> ResolveAsync<T>(DbConnection connection, QuickSql request, Action<bool>? onLookup,
         CancellationToken token, Func<DatabaseCatalog, int[], T?> expand) where T : class
     {

@@ -28,11 +28,11 @@ To use the parser in your C# project, add a reference to `src/TSqlFormatter.Core
 
 ## Local dotnet tool and CI examples
 
-The CLI packs as `TSqlFormatter.Tool` version `1.0.7` with the `tsqlformat` command. Building needs a .NET 10 SDK and running needs a .NET 10 Runtime; a .NET 8 Runtime alone is insufficient. From the repository root, build and install into a Git-ignored directory (PowerShell):
+The CLI packs as `TSqlFormatter.Tool` version `1.0.8` with the `tsqlformat` command. Building needs a .NET 10 SDK and running needs a .NET 10 Runtime; a .NET 8 Runtime alone is insufficient. From the repository root, build and install into a Git-ignored directory (PowerShell):
 
 ```powershell
 dotnet pack src/TSqlFormatter.Cli/TSqlFormatter.Cli.csproj -c Release -o release
-dotnet tool install TSqlFormatter.Tool --tool-path artifacts/tool-bin --source release --version 1.0.7
+dotnet tool install TSqlFormatter.Tool --tool-path artifacts/tool-bin --source release --version 1.0.8
 .\artifacts\tool-bin\tsqlformat.exe query.sql --check
 ```
 
@@ -44,7 +44,7 @@ The repository also has an active [GitHub Actions workflow](../.github/workflows
 
 ## Installers and local release
 
-The repository-root `release/` directory contains four version **1.0.7** packages and CLI `1.0.7`. Choose `TSqlFormatter.VS2022.vsix` for VS 2022 17.14 (x64), `TSqlFormatter.VS2026.vsix` for VS 2026 18.x (x64), `TSqlFormatter.SSMS20.vsix` for SSMS 20 (x86) or `TSqlFormatter.SSMS22.vsix` for SSMS 22 (x64). Running the extensions does not require the .NET 10 SDK.
+The repository-root `release/` directory contains four version **1.0.8** packages and CLI `1.0.8`. Choose `TSqlFormatter.VS2022.vsix` for VS 2022 17.14 (x64), `TSqlFormatter.VS2026.vsix` for VS 2026 18.x (x64), `TSqlFormatter.SSMS20.vsix` for SSMS 20 (x86) or `TSqlFormatter.SSMS22.vsix` for SSMS 22 (x64). Running the extensions does not require the .NET 10 SDK.
 
 Close the IDE before installation. For Visual Studio, open the corresponding VSIX. For SSMS 22, use the VSIX Installer from its installation directory. For SSMS 20, keep the VSIX beside `Install-SSMS20.ps1` and run `powershell -NoProfile -ExecutionPolicy Bypass -File .\Install-SSMS20.ps1` from that folder in an Administrator PowerShell. The script checks the generation and backs up an earlier installation when updating; the standard VSIX Installer does not work for this legacy shell. See the [installation guide](../release/README.en.md) for details and custom paths.
 
@@ -107,7 +107,7 @@ Write parameters as `$name$`. The first parameter is selected on insertion. In V
 
 ### SQL snippet library
 
-Version 1.0.7 includes 100 templates in eight categories and 45 alternative shortcuts. Open **SQL Formatter → Insert Snippet** and search by category, name, description or any shortcut. In SSMS 20 and 22, type a shortcut and press **Tab**. For an inline expression, type `SELECT now` and press **Tab** right after `now` to get `SELECT GETDATE()`. Both `DBNAME` and `SDB` at the start of a query insert `SELECT DB_NAME();`.
+Version 1.0.8 includes 100 templates in eight categories and 45 alternative shortcuts. Open **SQL Formatter → Insert Snippet** and search by category, name, description or any shortcut. In SSMS 20 and 22, type a shortcut and press **Tab**. For an inline expression, type `SELECT now` and press **Tab** right after `now` to get `SELECT GETDATE()`. Both `DBNAME` and `SDB` at the start of a query insert `SELECT DB_NAME();`.
 
 In SSMS the **Data** category is hidden in the picker and disabled for Tab by default. To enable its seven templates, open **Tools → Options → T-SQL Formatter (SSMS) → General → Quick SQL → Enable data modification snippets**. UPDATE and DELETE templates contain `WHERE 1 = 0`. Check the table and replace the predicate before executing. TRUNCATE applies to an entire table. This setting controls template categories. Review the SQL in your custom templates before running it.
 
@@ -170,10 +170,39 @@ For custom JSON snippets, set `shortcut` to a word made of letters, digits and u
 ### Working with metadata
 
 1. At the start of a query, type `SSF` and press **Tab**. This inserts `SELECT * FROM ` with a trailing space. The shortcut is case insensitive and works offline. You can override the `ssf` snippet in JSON.
-2. Type `dbo.Customers AS c LEFT JOIN dbo.Orders AS o` and press **Tab** immediately after `o`, before a space. If `Orders.CustomerId` references `Customers.CustomerId`, the extension adds ` ON o.CustomerId = c.CustomerId`.
+2. Type `dbo.Customers AS c LEFT JOIN dbo.Orders AS o` and press **Tab** immediately after `o`, before a space. If the sole option is the trusted foreign key `Orders.CustomerId → Customers.CustomerId`, the editor inserts ` ON o.CustomerId = c.CustomerId`. For other options, pick the condition from the list.
 3. Place the caret immediately before or after `*` and press **Tab**. The resulting list shows visible columns in source and column order, for example `c.CustomerId, c.Name, c.[Order], o.OrderId, o.CustomerId, o.Amount`. Use `c.*` for one table only.
 
-For catalog-backed actions the extension reads the current database catalog over a separate connection. It never runs the SQL in the editor. Wait for the edit to appear. Changing the text or moving the caret discards the pending result. Generating `ON` requires exactly one matching enabled foreign key. Composite keys use `AND`. Missing or ambiguous relationships leave the condition blank.
+For catalog-backed actions the extension reads the current database catalog over a separate connection. It never runs the SQL in the editor. Wait for the edit to appear. Changing the text or moving the caret discards the pending result.
+
+### JOIN conditions with Tab
+
+In a connected SSMS 20 or 22 query tab, place the caret immediately after the new table name or its alias, before a space, and press **Tab**. The extension compares the new table with each earlier source in the same join. Aliases from other query scopes do not participate.
+
+```sql
+SELECT c.ContractId, p.ClientName
+FROM dbo.Clients p
+LEFT JOIN dbo.Contracts AS c
+```
+
+With two foreign keys, choose which client to show. For example, `FK_Billing` produces `ON c.BillingId = p.ClientId` and `FK_Shipping` produces `ON c.ShippingId = p.ClientId`. **Choose JOIN condition** shows the full text and its source. Filter by constraint, column or alias. Use **↑** and **↓** to change the selection. **Enter**, double-click or **Insert** confirms the condition. **Esc** closes the list and keeps the original query. **Ctrl+Z** undoes the insertion. Press **F5** separately to execute the query in SSMS.
+
+Insertion is automatic only when the sole distinct condition comes from an enabled, trusted foreign key. A composite constraint produces all pairs in key order separated by `AND`. Disabled keys are skipped. Untrusted keys (`is_not_trusted = 1`), rules and name/type matches require confirmation even for a single option. For a self-join, assign distinct aliases and choose the direction. If there are no matches, the status bar reports this.
+
+Open **Tools → Options → T-SQL Formatter (SSMS) → General → Quick SQL**. In addition to **Expand SQL with Tab** and **Read catalog for * and JOIN**, the following settings are available:
+
+- **Suggest JOIN conditions** defaults to on. Clear this option to disable JOIN suggestions.
+- **Match JOIN columns by name and type** defaults to on. Matches require case-sensitive identical visible column names, compatible types and matching string collations. Supported pairs include identical comparable system types, any two integer types and decimal/numeric. Same-name guesses are skipped for self-joins. Clear this option to keep only foreign keys and mappings.
+- **JOIN mapping rules** starts empty. Click the value and open its multiline editor. Enter one relationship per nonblank line. Click **OK** to save. The first example maps different names. The second matches two pairs together.
+
+```text
+dbo.Contracts.BillingId = dbo.Clients.ClientId
+dbo.Deliveries.TenantId = dbo.Locations.TenantId AND dbo.Deliveries.LocationId = dbo.Locations.LocationId
+```
+
+Use `schema.object.column` with catalog spelling, including case. Use brackets around spaces and reserved words. You can define up to 256 relationships, with up to 32 pairs and 4096 characters per line. Each line contains equality comparisons between the same two objects in the same direction. The extension handles reversed JOIN order. Omit `ON`, semicolons and expressions. Mappings apply across connections in the current SSMS profile. The extension builds SQL from catalog fields and query aliases. Identical conditions appear once, with the highest-priority source first. A missing or incompatible field skips the entire rule. A syntax error cancels expansion and reports the line in the status bar.
+
+Use ordinary tables and views visible in the current database catalog. Condition expansion skips `CROSS JOIN`, existing `ON`, CTEs, derived tables and temporary tables. Press **Ctrl+Shift+D** after changing keys. Changes to the text, tab, caret or connection invalidate a pending edit.
 
 ### Star expansion and Column Picker
 
@@ -260,7 +289,7 @@ SSMS integration remains experimental. Tested generations, close scenarios and c
 ## VS and SSMS: environments and dangerous commands
 
 Stage 10 is included in the ready-made `release/` packages dated 2026-12-27:
-VS VSIX 1.0.7 / SSMS 1.0.7. Install the package matching your IDE generation
+VS VSIX 1.0.8 / SSMS 1.0.8. Install the package matching your IDE generation
 and restart the IDE; these features do not require a source build. Package
 contents and actual checks are recorded in [release validation](../release/VALIDATION.md).
 
@@ -311,7 +340,7 @@ appears in the dialog. Actual evidence and limits are in
 
 ## VS and SSMS: saving a result grid
 
-In version 1.0.7, wait for **Results to Grid** to finish loading. Right-click the desired grid and choose **Save As → Excel (\*.xlsx)…**, **JSON (\*.json)…** or **XML (\*.xml)…**. Choose a destination and save the file. The command exports all rows and columns in that grid regardless of the selection. Save each grid separately when a query returns multiple results. The extension reads the grid without rerunning SQL or accessing the clipboard.
+In version 1.0.8, wait for **Results to Grid** to finish loading. Right-click the desired grid and choose **Save As → Excel (\*.xlsx)…**, **JSON (\*.json)…** or **XML (\*.xml)…**. Choose a destination and save the file. The command exports all rows and columns in that grid regardless of the selection. Save each grid separately when a query returns multiple results. The extension reads the grid without rerunning SQL or accessing the clipboard.
 
 * **XLSX** includes headers, numbers, Boolean values and dates. Long identifiers, exact numbers at risk of rounding, dates with offsets and timestamps finer than milliseconds are written as text. Strings starting with `=` stay text. SQL `NULL` produces a blank cell. Each sheet holds up to 1,048,575 data rows and repeats the headers. Use JSON or XML for cells longer than 32,767 characters or grids wider than 16,384 columns.
 * **JSON** contains an array of objects. A `bit` becomes `true` or `false` and SQL `NULL` becomes `null`. Large integers and decimals at risk of losing precision become strings. In JSON and XLSX, unnamed columns receive positional names (`Column1`, `Column2`) and duplicate names receive suffixes such as `_2` and `_3`.
@@ -322,7 +351,7 @@ JSON and XML use ISO 8601 dates. All three formats use Base64 for binary data. I
 ## VS and SSMS: query results through the clipboard
 
 Stage 11 is included in the ready-made `release/` packages dated 2026-12-27:
-**VS 1.0.7 / SSMS 1.0.7**, stages 1–11. Install the VSIX for your IDE generation
+**VS 1.0.8 / SSMS 1.0.8**, stages 1–11. Install the VSIX for your IDE generation
 and restart the IDE; use the bundled installer script for SSMS20. A source build
 is unnecessary. [Package validation](../release/VALIDATION.md) is separate from
 [the VS2022 implementation check](development/stage-11-validation.md).
@@ -473,7 +502,7 @@ A changed value for a listed rule becomes an active override. Importing, saving,
 editing and exporting a complete profile retain the full rule set. Use an extension
 or CLI build that understands `materializedDefaults` before importing such a file.
 
-This interface ships in VS **1.0.7** and SSMS **1.0.7** packages. Shared WinForms editor scenarios cover Russian/English and light/dark themes; this is separate from installed Visual Studio validation. See [UI validation](settings-ui-validation.md).
+This interface ships in VS **1.0.8** and SSMS **1.0.8** packages. Shared WinForms editor scenarios cover Russian/English and light/dark themes; this is separate from installed Visual Studio validation. See [UI validation](settings-ui-validation.md).
 
 ### Indentation units and formatting safety
 
@@ -1681,7 +1710,7 @@ The same section includes two more optional settings, both off by default.
 
 #### Comment between MATCHED and AND
 
-In version 1.0.7, open
+In version 1.0.8, open
 **Formatting → Data changes → MERGE → WHEN branches**.
 Select **Inline as /* … */** for this conversion. In the JSON `rules` object this is
 `"layout.mergeConditionComments": "inlineBlock"`.
@@ -1712,7 +1741,7 @@ protected regions remain intact.
 
 #### Consecutive comments
 
-In version 1.0.7, open **Global → Basics** and find
+In version 1.0.8, open **Global → Basics** and find
 `layout.combineCommentGroups` and `layout.quoteCommentedStarProjection`.
 Their default value is `false`.
 
@@ -1725,11 +1754,11 @@ a selection.
 The second setting works with the first. It wraps a recognized commented
 projection ending with an asterisk in backticks, for example
 ``/* `, p.price, p.*` */``. The asterisk stays in the text. The preview explains skips due to directives,
-embedded delimiters and unsuitable content. Version 1.0.7 includes both settings.
+embedded delimiters and unsuitable content. Version 1.0.8 includes both settings.
 
 #### Comment dividers and decoration
 
-In version 1.0.7, open **Global → Basics** and find
+In version 1.0.8, open **Global → Basics** and find
 **Normalize comment dividers and decoration** (`layout.normalizeCommentDecorations` in
 `rules`). It defaults to off.
 
@@ -1748,7 +1777,7 @@ decoration. Include the whole comment when formatting a selection.
 
 #### Nested REPLACE and protected regions
 
-In version 1.0.7, open **Global → Basics** and find
+In version 1.0.8, open **Global → Basics** and find
 **Nested REPLACE width**. Select
 **Fit the configured width** (`"layout.nestedReplace": "fitWidth"` in
 `rules`). Profiles without this key use `inherit`.

@@ -18,7 +18,7 @@ FROM sys.objects AS o
 LEFT JOIN sys.sql_modules AS m ON m.object_id = o.object_id
 WHERE o.type IN ('U','V','P','PC','FN','IF','TF','FS','FT','TR','AF','TT');
 SELECT c.object_id, c.column_id, c.name, c.user_type_id, c.max_length, c.precision, c.scale,
-       c.is_nullable, c.is_identity, c.is_computed, c.is_hidden
+       c.is_nullable, c.is_identity, c.is_computed, c.is_hidden, c.collation_name
 FROM sys.columns AS c
 JOIN sys.objects AS obj ON obj.object_id = c.object_id
 WHERE obj.type IN ('U','V','P','PC','FN','IF','TF','FS','FT','TR','AF','TT')
@@ -154,7 +154,7 @@ ORDER BY principal_id, sid, usage;";
         await Read(() => objects.Add(Int(0), new CatalogObject(Int(0), Int(1), Str(2), Str(3).TrimEnd(),
             reader.GetDateTime(4), Bit(5)))).ConfigureAwait(false);
         await Read(() => columns.Add(new CatalogColumn(Int(0), Int(1), Str(2), Int(3), Int(4), Int(5), Int(6),
-            Bit(7), Bit(8), Bit(9), Bit(10)))).ConfigureAwait(false);
+            Bit(7), Bit(8), Bit(9), Bit(10), reader.IsDBNull(11) ? null : Str(11)))).ConfigureAwait(false);
         await Read(() => indexes.Add(new CatalogIndex(Int(0), Int(1), Str(2), Bit(3), Bit(4), Bit(5), Str(6)))).ConfigureAwait(false);
         await Read(() => members.Add(new CatalogIndexColumn(Int(0), Int(1), Int(2), Int(3), Int(4), Bit(5), Bit(6)))).ConfigureAwait(false);
         await Read(() => keys.Add(new CatalogForeignKey(Int(0), Str(1), Int(2), Int(3), Bit(4), Bit(5)))).ConfigureAwait(false);

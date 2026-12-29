@@ -6,11 +6,12 @@ command-line tool for formatting and static analysis. All four IDE adapters and
 the CLI share the same ScriptDom-based engine. Formatting and analysis work
 locally without executing SQL or requiring a database connection.
 
-The current local release is **1.0.7**. The extension roadmap (stages 1–12) is
-complete.
+The current local release is **1.0.8**. The original extension roadmap (stages 1–12) is
+complete. The separate Quick SQL plan is at stage 6 of 11. All interactive
+host checks using Computer Use are scheduled for stage 11.
 
 [Русское руководство](docs/user-manual.ru.md) · [English manual](docs/user-manual.en.md) ·
-[Changelog](CHANGELOG.md)
+[Changelog](CHANGELOG.md) · [План Quick SQL для SSMS](docs/development/quick-sql-plan.ru.md)
 
 ## Installation
 
@@ -23,7 +24,7 @@ and include the formatter dependencies.
 | Visual Studio 2026 | 18.x, x64 | [VS2026.vsix](release/TSqlFormatter.VS2026.vsix) |
 | SSMS 20 | 20.x, x86 | [SSMS20.vsix](release/TSqlFormatter.SSMS20.vsix) + [Install-SSMS20.ps1](release/Install-SSMS20.ps1) |
 | SSMS 22 | 22.x, x64 | [SSMS22.vsix](release/TSqlFormatter.SSMS22.vsix) |
-| CLI | .NET 10 Runtime | [TSqlFormatter.Tool.1.0.7.nupkg](release/TSqlFormatter.Tool.1.0.7.nupkg) |
+| CLI | .NET 10 Runtime | [TSqlFormatter.Tool.1.0.8.nupkg](release/TSqlFormatter.Tool.1.0.8.nupkg) |
 
 SSMS 20 uses the bundled PowerShell installer. SSMS 22 uses the VSIX Installer
 supplied with SSMS. Restart the IDE after installation. See the installation and
@@ -50,6 +51,7 @@ In Solution Explorer, right-click a SQL file, folder or project to format the se
 
 | Area | Available functionality |
 | --- | --- |
+| JOIN conditions (SSMS 20 and 22) | Press **Tab** after a JOIN table or alias. A single trusted foreign key expands immediately. [Choose a condition](docs/user-manual.en.md#join-conditions-with-tab) for competing keys, rules and matches by name and type. |
 | Expand SELECT columns (SSMS 20 and 22) | Press **Tab** at `*` or `alias.*` for all fields, **Shift+Tab** for [Column Picker](docs/user-manual.en.md#star-expansion-and-column-picker). CTEs, derived tables and batch-local declarations are supported. |
 | SQL Server metadata (SSMS 20 and 22) | Press **Ctrl+Shift+D** in a connected tab to refresh the catalog used by column lists and JOINs. Catalog access is optional and reads metadata using the connection login. |
 | Quick SQL (SSMS 20 and 22) | Search 100 templates in eight categories by name, category, shortcut or alias. Press Tab after a snippet shortcut such as `SF`, `SSF`, `SCF` or `ST250`. Tab and Shift+Tab move between fields and Esc ends editing. Snippets work offline. Expanding `*`, `alias.*` or a JOIN reads the current catalog over a separate connection. ON requires one unambiguous enabled foreign key. |
@@ -110,7 +112,7 @@ Install the local .NET tool from the repository root using the .NET SDK.
 Running the tool requires the .NET 10 Runtime.
 
 ```powershell
-dotnet tool install TSqlFormatter.Tool --tool-path artifacts/tool-bin --source release --version 1.0.7
+dotnet tool install TSqlFormatter.Tool --tool-path artifacts/tool-bin --source release --version 1.0.8
 ./artifacts/tool-bin/tsqlformat.exe query.sql --check
 ```
 

@@ -44,6 +44,22 @@ public sealed class SsmsOptionsPage : DialogPage
         }
     }
 
+    [Category("Quick SQL"), DisplayName("Suggest JOIN conditions")]
+    [Description("Press Tab immediately after a joined table or its alias. Only a single trusted foreign key is automatic.")]
+    [DefaultValue(true)]
+    public bool SuggestJoins { get; set; } = true;
+
+    [Category("Quick SQL"), DisplayName("Match JOIN columns by name and type")]
+    [Description("Include suggestions for same-name columns with compatible SQL types. Requires confirmation.")]
+    [DefaultValue(true)]
+    public bool JoinByName { get; set; } = true;
+
+    [Category("Quick SQL"), DisplayName("JOIN mapping rules")]
+    [Description("One relationship per line. Example: dbo.Orders.OwnerId = dbo.Users.Id. Use AND for composite relationships. Match catalog spelling, including schema. Rules always require confirmation.")]
+    [Editor(typeof(System.ComponentModel.Design.MultilineStringEditor), typeof(System.Drawing.Design.UITypeEditor))]
+    [DefaultValue("")]
+    public string JoinRules { get; set; } = "";
+
     private bool catalog = true;
     internal event Action<bool>? CatalogChanged;
 
