@@ -1,6 +1,6 @@
 # Run in a fresh PowerShell process after a Release build or point -AssemblyDirectory at extracted VSIX libraries.
 # Only this harness creates a disposable LocalDB fixture. The catalog reader has no DDL.
-param([string]$AssemblyDirectory)
+param([string]$AssemblyDirectory, [switch]$LargeCatalog)
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path "$PSScriptRoot/../..").Path
 $dir=Join-Path $root "src/TSqlFormatter.Ssms20/bin/Release/net472"
@@ -459,6 +459,53 @@ INSERT dbo.QuickLabels VALUES (1,N'One'),(2,N'Two');
  Invoke-Fixture 'ALTER VIEW qs.VisibleOrders AS SELECT Id, TenantId, [Order] AS [Value] FROM qs.Orders;'
  Test-Expansion 'SELECT *| FROM qs.VisibleOrders v' 'v.Id, v.TenantId, v.Value'
  Test-Value ([object]::ReferenceEquals((Get-Snapshot),$old)) $false 'changed view invalidates snapshot'
+ # Stage 10. Run last: earlier checks use exact counts in the smaller fixture.
+ if ($LargeCatalog) {
+  $baseline=Get-Snapshot
+  $fields=(1..22 | ForEach-Object { 'Metric{0:D2} int NULL' -f $_ }) -join ','
+  foreach ($index in 1..32) {
+   $schemaName='bench{0:D2}' -f $index
+   Invoke-Fixture "CREATE SCHEMA $schemaName;"
+   $ddl=foreach ($number in 1..32) {
+    $table='Fact{0:D2}' -f $number
+    "CREATE TABLE $schemaName.$table (Id int PRIMARY KEY, RefId int NOT NULL REFERENCES $schemaName.LookupItem(Id), $fields);"
+   }
+   Invoke-Fixture ("CREATE TABLE $schemaName.LookupItem (Id int PRIMARY KEY, Caption varchar(10));" +
+     "INSERT $schemaName.LookupItem VALUES (1,'site$index');" + ($ddl -join "`n") +
+     "INSERT $schemaName.Fact32(Id,RefId) VALUES ($index,1);")
+  }
+  $names=1..256 | ForEach-Object { 'Field{0:D3}' -f $_ }
+  $columns=($names | ForEach-Object { "$_ int NULL" }) -join ','
+  Invoke-Fixture "CREATE TABLE bench32.WideRow ($columns); INSERT bench32.WideRow (Field256) VALUES (812);"
+  $watch=[Diagnostics.Stopwatch]::StartNew()
+  $large=Get-Snapshot $true
+  $initial=$watch.ElapsedMilliseconds
+  Test-Value ($large.Objects.Count-$baseline.Objects.Count) 1057 'large catalog table count'
+  Test-Value ($large.Columns.Count-$baseline.Columns.Count) 24896 'large catalog column count'
+  Test-Value ($large.ForeignKeys.Count-$baseline.ForeignKeys.Count) 1024 'large catalog FK count'
+  $watch.Restart()
+  $query='SELECT f.Id, d.Caption FROM bench32.Fact32 f JOIN bench32.LookupItem d'
+  $ambiguous=Get-Join $query
+  Test-Value $ambiguous.Items.Count 2 'two candidates with the same Id column'
+  Test-Value $ambiguous.Automatic $null 'large catalog ambiguity needs confirmation'
+  $join=Get-Join $query '' $false
+  Test-Value $join.Automatic ' ON d.Id = f.RefId' 'large catalog schema-qualified FK'
+  Test-Value (Read-Join $query $join.Automatic) '32/site32' 'large catalog last schema'
+  Test-Value (Read-Join ($query.Replace('bench32','bench01')) $join.Automatic) '1/site1' 'same table names in another schema'
+  $expected=($names | ForEach-Object { "w.$_" }) -join ', '
+  Test-Expansion 'SELECT w.*| FROM bench32.WideRow w' $expected
+  Test-Scalar "SELECT Field256 FROM (SELECT $expected FROM bench32.WideRow w) x" 812 'wide projection result'
+  $edit=Get-CommandEdit 'INSERT INTO bench32.Fact32'
+  Test-Value $edit.Parameters.Count 24 'all writable inputs in large catalog'
+  Test-Value ([object]::ReferenceEquals((Get-Snapshot),$large)) $true 'large catalog cache hit'
+  $warm=$watch.ElapsedMilliseconds
+  Invoke-Fixture 'ALTER TABLE bench32.WideRow ADD TailValue int NULL;'
+  Test-Expansion 'SELECT w.*| FROM bench32.WideRow w' ($expected+', w.TailValue')
+  $fresh=Get-Snapshot
+  Test-Value ($fresh.Columns.Count-$large.Columns.Count) 1 'large catalog refreshed after DDL'
+  Test-Value ([object]::ReferenceEquals((Get-Snapshot),$fresh)) $true 'updated large catalog cached'
+  "TIMING initial catalog ${initial}ms; cached operations ${warm}ms"
+ }
 }finally{
  $con.Dispose()
  try {

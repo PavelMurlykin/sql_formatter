@@ -1,4 +1,4 @@
-param([string]$RestoreSource = '', [switch]$SkipRestore)
+param([string]$RestoreSource = '', [switch]$SkipRestore, [switch]$Headless)
 
 $ErrorActionPreference = 'Stop'
 $repository = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
@@ -51,7 +51,7 @@ try {
     }
     Copy-Item -LiteralPath 'scripts\Install-SSMS20.ps1' -Destination $release
     $deliverables += [ordered]@{ file = 'Install-SSMS20.ps1'; kind = 'SSMS20-installer' }
-    & (Join-Path $PSScriptRoot 'Verify-SettingsUi.ps1') -SkipRestore
+    & (Join-Path $PSScriptRoot 'Verify-SettingsUi.ps1') -SkipRestore -Headless:$Headless
     if ($LASTEXITCODE -ne 0) { throw 'Settings UI verification failed.' }
 
     $cliOutput = Join-Path $repository ('artifacts\release-cli-' + [Guid]::NewGuid().ToString('N'))

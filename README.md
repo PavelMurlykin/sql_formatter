@@ -6,8 +6,8 @@ command-line tool for formatting and static analysis. All four IDE adapters and
 the CLI share the same ScriptDom-based engine. Formatting and analysis work
 locally without executing SQL or requiring a database connection.
 
-The current local release is **1.0.11**. The original extension roadmap (stages 1–12) is
-complete. The separate Quick SQL plan is at stage 9 of 11. All interactive
+The current local release is **1.0.12**. The original extension roadmap (stages 1–12) is
+complete. The separate Quick SQL plan is at stage 10 of 11. All interactive
 host checks using Computer Use are scheduled for stage 11.
 
 [Русское руководство](docs/user-manual.ru.md) · [English manual](docs/user-manual.en.md) ·
@@ -28,7 +28,7 @@ and include the formatter dependencies.
 | Visual Studio 2026 | 18.x, x64 | [VS2026.vsix](release/TSqlFormatter.VS2026.vsix) |
 | SSMS 20 | 20.x, x86 | [SSMS20.vsix](release/TSqlFormatter.SSMS20.vsix) + [Install-SSMS20.ps1](release/Install-SSMS20.ps1) |
 | SSMS 22 | 22.x, x64 | [SSMS22.vsix](release/TSqlFormatter.SSMS22.vsix) |
-| CLI | .NET 10 Runtime | [TSqlFormatter.Tool.1.0.11.nupkg](release/TSqlFormatter.Tool.1.0.11.nupkg) |
+| CLI | .NET 10 Runtime | [TSqlFormatter.Tool.1.0.12.nupkg](release/TSqlFormatter.Tool.1.0.12.nupkg) |
 
 SSMS 20 uses the bundled PowerShell installer. SSMS 22 uses the VSIX Installer
 supplied with SSMS. Restart the IDE after installation. See the installation and
@@ -118,7 +118,7 @@ Install the local .NET tool from the repository root using the .NET SDK.
 Running the tool requires the .NET 10 Runtime.
 
 ```powershell
-dotnet tool install TSqlFormatter.Tool --tool-path artifacts/tool-bin --source release --version 1.0.11
+dotnet tool install TSqlFormatter.Tool --tool-path artifacts/tool-bin --source release --version 1.0.12
 ./artifacts/tool-bin/tsqlformat.exe query.sql --check
 ```
 
@@ -187,6 +187,17 @@ tests on Linux and Windows, CLI packaging smoke, and Windows VSIX/settings
 verification.
 
 ### Local release
+
+For a Windows build without opening windows, run these commands from the repository root.
+The second command requires SQL Server LocalDB with the `MSSQLLocalDB` instance and permission to create a database.
+It verifies the six file hashes, then checks each SSMS package in its own PowerShell process and disposable database.
+
+```powershell
+powershell -NoProfile -File scripts/Build-Release.ps1 -Headless
+powershell -NoProfile -File scripts/Verify-QuickSqlRelease.ps1
+```
+
+The headless check constructs the settings controls in memory. The following default build also runs the interactive settings smoke test.
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Build-Release.ps1

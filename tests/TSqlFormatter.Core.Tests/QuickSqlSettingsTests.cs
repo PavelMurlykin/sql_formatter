@@ -7,6 +7,29 @@ namespace TSqlFormatter.Core.Tests;
 public sealed class QuickSqlSettingsTests
 {
     [Fact]
+    public void Settings_exported_by_1_0_11_survives_import_save_and_restart()
+    {
+        // Keep the fixture independent of the current serializer and its defaults.
+        string json = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "quick-sql-1.0.11.json"));
+        var source = SnippetStore.BuiltIn;
+        var imported = QuickSqlExchange.Import(json, source, () => throw new InvalidOperationException());
+        var saved = QuickSqlSettings.FromStorage(imported.Serialize(), _ => { });
+        var shortcuts = new SnippetShortcuts(saved.Available(source), saved.IgnoreCase);
+
+        Assert.True(saved.ExpandOnSpace);
+        Assert.Equal(0, saved.CacheMinutes);
+        Assert.Equal("sales.Invoice.ClientId = sales.Client.Id", saved.JoinRules);
+        Assert.Equal("Ctrl+Alt+J", saved.Keys["02C1"]);
+        Assert.False(shortcuts.TryFind("ssf", 3, out _, out _));
+        Assert.False(shortcuts.TryFind("star", 4, out _, out _));
+        Assert.True(shortcuts.TryFind("sum_q9", 6, out _, out var body));
+        Assert.Equal("SELECT SUM(Amount) FROM sales.Invoice;", body);
+        string exported = QuickSqlExchange.Export(saved, source);
+        Assert.True(System.Text.Json.Nodes.JsonNode.DeepEquals(
+            System.Text.Json.Nodes.JsonNode.Parse(json), System.Text.Json.Nodes.JsonNode.Parse(exported)));
+    }
+
+    [Fact]
     public void Shortcut_reset_matches_the_registered_ssms_commands()
     {
         var menu = System.Xml.Linq.XDocument.Load(Path.Combine(AppContext.BaseDirectory, "Menus", "Ssms.vsct"));

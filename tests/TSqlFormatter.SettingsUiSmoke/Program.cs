@@ -35,7 +35,10 @@ internal static class Program
         var controls = All(quick).ToArray();
         Check(tabs.TabPages.Count == 4 && tabs.TabPages[3].Text == (english ? "Quick SQL" : "Быстрый ввод"), "Fourth tab");
         var nav = controls.OfType<ListBox>().Single(c => c.AccessibleName == "QuickSqlSections");
-        Check(nav.Items.Count == 7, "Quick SQL sections");
+        var sections = english
+            ? new[] { "General", "Snippets", "Column expansion", "JOIN conditions", "SQL generation", "Metadata", "Keyboard shortcuts" }
+            : new[] { "Основные", "Сниппеты", "Раскрытие столбцов", "Условия JOIN", "Генерация запросов", "Метаданные", "Горячие клавиши" };
+        Check(nav.Items.Cast<string>().SequenceEqual(sections), "Localized Quick SQL sections");
         Check(controls.OfType<DataGridView>().Single(c => c.AccessibleName == "SnippetLibrary").Rows.Count >= 100, "Library");
         Check(controls.Count(c => c.AccessibleName?.StartsWith("QuickKey.") == true) == QuickSqlKeys.Commands.Count, "Commands");
         var space = controls.OfType<CheckBox>().Single(c => c.AccessibleName == "Quick.ExpandOnSpace");

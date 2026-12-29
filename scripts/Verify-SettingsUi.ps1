@@ -1,4 +1,4 @@
-﻿param([string]$RestoreSource = '', [switch]$SkipRestore)
+﻿param([string]$RestoreSource = '', [switch]$SkipRestore, [switch]$Headless)
 
 $ErrorActionPreference = 'Stop'
 $project = Join-Path $PSScriptRoot '..\tests\TSqlFormatter.SettingsUiSmoke\TSqlFormatter.SettingsUiSmoke.csproj'
@@ -12,7 +12,8 @@ if (-not $SkipRestore) {
 & dotnet build $project -c Release --no-restore
 if ($LASTEXITCODE -ne 0) { throw 'Settings UI build failed.' }
 $executable = Join-Path $PSScriptRoot '..\tests\TSqlFormatter.SettingsUiSmoke\bin\Release\net472\TSqlFormatter.SettingsUiSmoke.exe'
+$mode = if ($Headless) { '--quick-sql-headless' } else { '--verify' }
 foreach ($variant in @(@(), @('--english'), @('--dark'), @('--english', '--dark'))) {
-    & $executable --verify @variant
+    & $executable $mode @variant
     if ($LASTEXITCODE -ne 0) { throw 'Settings UI smoke failed.' }
 }

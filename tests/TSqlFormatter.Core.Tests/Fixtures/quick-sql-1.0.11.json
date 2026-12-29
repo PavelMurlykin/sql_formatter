@@ -1,0 +1,59 @@
+{
+  "Version": 1,
+  "DataSnippets": false,
+  "QuickSql": true,
+  "QuickSqlCatalog": true,
+  "SurroundSelection": false,
+  "GenerateCommands": true,
+  "GenerateGroupBy": true,
+  "CommandTypes": true,
+  "DeclareInputs": false,
+  "SuggestJoins": true,
+  "JoinByName": true,
+  "JoinRules": "sales.Invoice.ClientId = sales.Client.Id",
+  "ExpandOnTab": true,
+  "ExpandOnSpace": true,
+  "IgnoreCase": true,
+  "FormatTemplates": true,
+  "NavigateFields": true,
+  "ExpandStars": true,
+  "ColumnPrefixes": true,
+  "PickColumns": false,
+  "AutoJoin": true,
+  "CacheMinutes": 0,
+  "TimeoutSeconds": 8,
+  "ColumnLayout": "Profile",
+  "Templates": [
+    {
+      "Original": "ssf",
+      "Name": "SELECT all columns",
+      "Shortcut": "ssf",
+      "Body": "SELECT * FROM ",
+      "Description": "",
+      "Category": "Queries",
+      "Context": "statement",
+      "Aliases": [
+        "star"
+      ],
+      "Enabled": false,
+      "Removed": false
+    },
+    {
+      "Original": "f86a8d4c35d240c098e93593e41af673",
+      "Name": "Invoice total",
+      "Shortcut": "total_q9",
+      "Body": "SELECT SUM(Amount) FROM sales.Invoice;",
+      "Description": "",
+      "Category": "Custom",
+      "Context": "statement",
+      "Aliases": [
+        "sum_q9"
+      ],
+      "Enabled": true,
+      "Removed": false
+    }
+  ],
+  "Keys": {
+    "02C1": "Ctrl+Alt+J"
+  }
+}

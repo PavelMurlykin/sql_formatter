@@ -30,6 +30,7 @@
 
   <ItemGroup>
     <None Include="CrashCorpus\*.sql" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Fixtures\quick-sql-1.0.11.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="ProfileA\*.sql" CopyToOutputDirectory="PreserveNewest" />
     <None Include="ProfileASyntax\**\*.sql" CopyToOutputDirectory="PreserveNewest" />
     <None Include="ProfileABlocks\**\*.sql" CopyToOutputDirectory="PreserveNewest" />
