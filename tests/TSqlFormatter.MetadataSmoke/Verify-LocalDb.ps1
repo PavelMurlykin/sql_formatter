@@ -333,6 +333,90 @@ AS
  Test-Value $group.GroupBy 'GROUP BY i.Tenant, UPPER(i.Label)' 'GROUP BY ignores aliases and aggregates'
  Test-ParsedSql ($query.Replace(' GB',' '+$group.GroupBy))
  Test-Scalar ('SELECT SUM(total) FROM (' + $query.Replace(' GB',' '+$group.GroupBy) + ') x') 93 'execute grouped query'
+ # Stage 8. The input is literal TSV. No clipboard or editor automation is involved.
+ $editorSql="SELECT N'GO;';`r`nGO`r`nBEGIN SELECT CASE WHEN 1=1 THEN 42 END; END;"
+ function Find-SqlPart([string]$sql,[int]$at,[string]$action){
+  $part=[TSqlFormatter.Core.Navigation.QueryNavigation]::Find($sql,$at,$action,$ct)
+  if($null -eq $part){throw "No destination for $action"}
+  $sql.Substring($part.StartOffset,$part.Length)
+ }
+ $statement=Find-SqlPart $editorSql $editorSql.IndexOf('42') 'SelectStatement'
+ Test-Scalar $statement 42 'execute selected nested statement'
+ Test-Value (Find-SqlPart $editorSql $editorSql.IndexOf('BEGIN') 'NextStatement') $statement 'navigate into BEGIN'
+ Test-Value (Find-SqlPart $editorSql $editorSql.IndexOf('CASE') 'MatchPair') 'END' 'CASE navigation'
+ Test-Value (Find-SqlPart $editorSql $editorSql.LastIndexOf('END') 'MatchPair') 'BEGIN' 'BEGIN navigation'
+ $pair='INSERT qs.Invoice (Tenant, [Line total]) VALUES (2,18.75),(3,21.50);'
+ Test-Value (Find-SqlPart $pair $pair.IndexOf('21.50') 'MatchPair') '[Line total]' 'VALUES to column'
+ Test-Value (Find-SqlPart $pair $pair.IndexOf('Tenant') 'MatchPair') '2' 'column to VALUES'
+
+ function Resolve-Names([string]$sql){
+  $svc.QualifyAsync($con,$sql,$ct).GetAwaiter().GetResult()
+ }
+ Invoke-Fixture @'
+CREATE TABLE dbo.[Quick items] (Id int NOT NULL, [Gross amount] decimal(12,2));
+INSERT dbo.[Quick items] VALUES (1,10.25),(2,20.50);
+CREATE TABLE dbo.QuickLabels (Id int NOT NULL, Label nvarchar(10));
+INSERT dbo.QuickLabels VALUES (1,N'One'),(2,N'Two');
+'@
+ $source='SELECT SUM([Gross amount]) AS total FROM [Quick items] i JOIN QuickLabels l ON i.Id=l.Id WHERE Label <> N''Id'';'
+ $bound=Resolve-Names $source
+ Test-Value $bound 'SELECT SUM(i.[Gross amount]) AS total FROM dbo.[Quick items] i JOIN dbo.QuickLabels l ON i.Id=l.Id WHERE l.Label <> N''Id'';' 'schema and unique column qualification'
+ Test-Scalar $source 30.75 'original joined SELECT'
+ Test-Scalar $bound 30.75 'rewritten joined SELECT'
+ Test-Value (Resolve-Names $bound) $null 'second qualification is a no-op'
+ Test-Value (Resolve-Names 'SELECT Id FROM dbo.[Quick items] i JOIN dbo.QuickLabels l ON l.Id=i.Id;') $null 'ambiguous Id left alone'
+ Test-Value (Resolve-Names 'SELECT Label FROM UnknownTable;') $null 'unknown source'
+ Test-Value (Resolve-Names 'SELECT TOP 1 x.Id FROM (SELECT Id FROM QuickLabels) x') $null 'nested scope'
+ Test-Value (Resolve-Names 'SELECT Id FROM #local;') $null 'no temp binding'
+ Test-Value (Resolve-Names 'USE master; SELECT Id FROM QuickLabels;') $null 'no database switch'
+ Test-Value (Resolve-Names 'UPDATE QuickLabels SET Label=N''Changed'' WHERE Id=2;') 'UPDATE dbo.QuickLabels SET Label=N''Changed'' WHERE Id=2;' 'DML object qualification'
+ Test-Scalar "SELECT COUNT(*) FROM dbo.QuickLabels WHERE Label=N'Changed'" 0 'qualification did not run DML'
+ function Wrap-Sql([string]$sql,[string]$mode){
+  $wrapped=[TSqlFormatter.Core.Navigation.SqlSurround]::Wrap($sql,$mode,'',"`r`n",$ct)
+  if(!$wrapped){throw "No wrapper for $mode"}
+  $wrapped
+ }
+ $inner="SELECT SUM([Gross amount]) AS total FROM dbo.[Quick items]; -- keep"
+ foreach($mode in @('Cte','DerivedTable','TryCatch','Transaction')){
+  $wrapped=Wrap-Sql $inner $mode
+  Test-ParsedSql $wrapped
+  Test-Scalar $wrapped 30.75 "execute $mode"
+ }
+ Test-Scalar (Wrap-Sql 'SELECT SUM([Gross amount]) FROM dbo.[Quick items]' 'Cte') 30.75 'CTE supplies an output name'
+ Test-Scalar (Wrap-Sql 'SELECT 19' 'DerivedTable') 19 'derived unnamed expression'
+ Test-Scalar (Wrap-Sql $inner 'Exists') 1 'execute EXISTS'
+ Test-Scalar ('SELECT '+(Wrap-Sql '6+2' 'Parentheses')+'*3') 24 'expression precedence'
+ Test-Scalar ('SELECT '+(Wrap-Sql "O'Brien" 'QuotedText')) "O'Brien" 'quoted SQL literal'
+ $escaped=Wrap-Sql 'a]b' 'Brackets'
+ Test-Scalar "SELECT $escaped FROM (SELECT 2 AS $escaped) x;" 2 'escaped identifier'
+ $change=Wrap-Sql "UPDATE dbo.QuickLabels SET Label=N'Changed' WHERE Id=2; THROW 51000, 'rollback check', 1;" 'Transaction'
+ try { Invoke-Fixture $change; throw 'expected test exception' }
+ catch { if($_.Exception.GetBaseException().Number -ne 51000){throw} }
+ Test-Scalar 'SELECT @@TRANCOUNT' 0 'transaction closed after exception'
+ Test-Scalar "SELECT COUNT(*) FROM dbo.QuickLabels WHERE Label=N'Two'" 1 'failed transaction rolled back'
+
+ $format=[TSqlFormatter.Core.Formatting.FormattingOptions]::Default
+ $opt=[TSqlFormatter.Core.QueryResults.QueryResultOptions]::new($true,$false)
+ $cells=[TSqlFormatter.Core.QueryResults.TsvTable]::Parse("Id`tLabel`r`n3`tO'Brien`r`n4`tFour",$ct)
+ $ids=[TSqlFormatter.Core.QueryResults.TsvTable]::Parse("Id`r`n1`r`n3",$ct)
+ $inList=[TSqlFormatter.Core.QueryResults.QueryResultSql]::CreateIn($ids,$opt,$format,$ct)
+ $outside=[TSqlFormatter.Core.QueryResults.QueryResultSql]::CreateNotIn($ids,$opt,$format,$ct)
+ $ins=[TSqlFormatter.Core.QueryResults.QueryResultSql]::CreateInsert($cells,'dbo.QuickLabels',$opt,$format,$ct)
+ $rows=[TSqlFormatter.Core.QueryResults.QueryResultSql]::CreateValues($cells,$opt,$format,$ct)
+ $tmp=[TSqlFormatter.Core.QueryResults.QueryResultSql]::CreateTempTable($cells,$opt,$format,$ct)
+ Test-Scalar 'SELECT COUNT(*) FROM dbo.QuickLabels' 2 'preview generation did not run INSERT'
+ Invoke-Fixture $ins
+ Test-Scalar "SELECT COUNT(*) FROM dbo.QuickLabels WHERE Id $inList" 2 'execute INCL'
+ Test-Scalar "SELECT SUM(Id) FROM dbo.QuickLabels WHERE Id $outside" 6 'execute NINCL'
+ Test-Scalar "SELECT COUNT(*) FROM dbo.QuickLabels WHERE Label=N'O''Brien'" 1 'execute INSCL'
+ Test-Scalar "SELECT SUM(Id) FROM ($rows) v(Id, Label);" 7 'execute VALCL'
+ Test-Scalar ($tmp+' SELECT SUM(Id) FROM #Clipboard;') 7 'execute TTCL'
+ $dupes=[TSqlFormatter.Core.QueryResults.TsvTable]::Parse("Id`tId`r`n1`t2",$ct)
+ try {
+  [void][TSqlFormatter.Core.QueryResults.QueryResultSql]::CreateTempTable($dupes,$opt,$format,$ct)
+  throw 'accepted duplicate TSV headers'
+ } catch { if($_.Exception.GetBaseException() -isnot [TSqlFormatter.Core.QueryResults.ResultDataException]){throw} }
+ Test-Scalar 'SELECT COUNT(*) FROM dbo.QuickLabels' 4 'invalid clipboard data left rows intact'
  $svc.Enabled=$false
  try { [void](Get-Snapshot);throw 'access still enabled' }catch {if($_.Exception.GetBaseException() -isnot [OperationCanceledException]){throw}}
  $svc.Enabled=$true

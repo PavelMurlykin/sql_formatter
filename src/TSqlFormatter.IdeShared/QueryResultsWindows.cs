@@ -6,7 +6,7 @@ using TSqlFormatter.Core.QueryResults;
 
 namespace TSqlFormatter.IdeShared;
 
-internal enum ClipboardResultKind { In, Insert, Statistics }
+internal enum ClipboardResultKind { In, Insert, Statistics, NotIn, Values, TempTable }
 
 internal sealed class QueryResultsOptionsWindow : Form
 {
@@ -64,6 +64,9 @@ internal sealed class QueryResultsOptionsWindow : Form
     {
         ClipboardResultKind.In => T("Вставить как IN (…) — буфер обмена", "Paste as IN (…) — Clipboard"),
         ClipboardResultKind.Insert => T("Сформировать INSERT — буфер обмена", "Generate INSERT — Clipboard"),
+        ClipboardResultKind.NotIn => T("Вставить как NOT IN (…)", "Paste as NOT IN (…)"),
+        ClipboardResultKind.Values => T("Вставить строки VALUES", "Paste VALUES rows"),
+        ClipboardResultKind.TempTable => T("Создать временную таблицу #Clipboard", "Create temporary table #Clipboard"),
         _ => T("Статистика выделенного — буфер обмена", "Selection Statistics — Clipboard")
     };
     private static string T(string ru, string en) => SettingsAppearance.Text(ru, en);

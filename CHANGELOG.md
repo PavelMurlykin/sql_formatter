@@ -1,7 +1,13 @@
 # Changelog
 
-The current local release is 1.0.9. The entries below describe locally built
+The current local release is 1.0.10. The entries below describe locally built
 packages and earlier previews.
+
+## Quick SQL editor commands for SSMS 20 and 22 — 1.0.10
+
+- Select a statement, move through batches and jump between paired constructs or INSERT columns and VALUES.
+- Qualify objects and unambiguous SELECT columns using the current database. Changing the document, selection, caret or connection discards pending edits.
+- Wrap selected text, create a user snippet and preview clipboard rows as IN, NOT IN, INSERT, VALUES or a local temporary table. All generated SQL stays in the editor for review.
 
 ## SQL command generation in SSMS 20 and 22 — 1.0.9
 

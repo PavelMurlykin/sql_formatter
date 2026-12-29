@@ -4,7 +4,7 @@ using TSqlFormatter.Core.Parsing;
 
 namespace TSqlFormatter.Core.Snippets;
 
-public enum QuickSqlAction { Snippet, Columns, JoinCondition, Command, GroupBy }
+public enum QuickSqlAction { Snippet, Columns, JoinCondition, Command, GroupBy, Clipboard }
 
 /// <summary>One table occurrence in the FROM clause, including its query-local alias.</summary>
 public sealed class QuickSqlSource
@@ -63,6 +63,7 @@ public sealed partial class QuickSql
     public SqlTextSpan Span { get; }
     public IReadOnlyList<QuickSqlSource> Sources { get; }
     public string? SnippetBody { get; }
+    public string? ClipboardKey { get; private set; }
 
     // Called with only a small window around the caret before copying any editor buffer.
     public static bool IsCandidate(string text, int caret, SnippetShortcuts? shortcuts = null)
@@ -72,7 +73,8 @@ public sealed partial class QuickSql
         if (caret == 0 || char.IsWhiteSpace(text[caret - 1])) return false;
         if (text[caret - 1] == '*' ||
             (shortcuts ?? SnippetShortcuts.Default).TryFind(text, caret, out _, out _)) return true;
-        return CommandCandidate(text, caret) ||
+        return (shortcuts ?? SnippetShortcuts.Default).TryClipboard(text, caret, out _, out _) ||
+            CommandCandidate(text, caret) ||
             text.LastIndexOf("join", caret - 1, caret, StringComparison.OrdinalIgnoreCase) >= 0;
     }
 
@@ -85,6 +87,9 @@ public sealed partial class QuickSql
         if (!star)
         {
             if (CommandCandidate(sql, caret) && PlanCommand(sql, caret, token) is { } command) return command;
+            if (shortcuts.TryClipboard(sql, caret, out int offset, out var key) && shortcuts.IsCode(sql, offset, caret))
+                return new QuickSql(QuickSqlAction.Clipboard, new SqlTextSpan(offset, caret - offset),
+                    Array.Empty<QuickSqlSource>()) { ClipboardKey = key };
             if (shortcuts.TryFind(sql, caret, out int start, out string? body) &&
                 shortcuts.IsCode(sql, start, caret))
             {

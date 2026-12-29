@@ -23,9 +23,27 @@ public sealed class SettingsPresentationTests
         var buttons = document.Descendants(ns + "Button").ToArray();
         var bindings = document.Descendants(ns + "KeyBinding").ToArray();
         bool ssms = adapter == "Ssms";
-        Assert.Equal(ssms ? 2 : 1, bindings.Length);
+        Assert.Equal(ssms ? 7 : 1, bindings.Length);
         if (ssms)
         {
+            var quick = new Dictionary<string, string>
+            {
+                ["cmdSelectStatement"] = "S", ["cmdPreviousStatement"] = "P", ["cmdNextStatement"] = "N",
+                ["cmdMatchPair"] = "M", ["cmdQualifyNames"] = "Q"
+            };
+            foreach (var item in quick)
+            {
+                var shortcut = Assert.Single(bindings, b => (string?)b.Attribute("id") == item.Key);
+                Assert.Equal("GUID_TextEditorFactory", (string?)shortcut.Attribute("editor"));
+                Assert.Equal("Ctrl Shift Alt", (string?)shortcut.Attribute("mod1"));
+                Assert.Equal(item.Value, (string?)shortcut.Attribute("key1"));
+            }
+            Assert.Distinct(bindings.Select(b => ((string?)b.Attribute("editor"),
+                (string?)b.Attribute("mod1"), (string?)b.Attribute("key1"))));
+            Assert.Equal(6, buttons.Count(b => (string?)b.Element(ns + "Parent")?.Attribute("id") == "grpQuickEditor"));
+            Assert.Equal(8, buttons.Count(b => (string?)b.Element(ns + "Parent")?.Attribute("id") == "grpQuickSurround"));
+            foreach (var paste in new[] { "cmdPasteNotIn", "cmdPasteValues", "cmdPasteTempTable" })
+                Assert.Contains(buttons, b => (string?)b.Attribute("id") == paste);
             var picker = Assert.Single(buttons, b => (string?)b.Attribute("id") == "cmdPickColumns");
             Assert.Equal("SQLFormatter.ColumnPicker", (string?)picker.Element(ns + "Strings")!.Element(ns + "CanonicalName"));
             var refresh = Assert.Single(bindings, b => (string?)b.Attribute("id") == "cmdRefreshMetadata");
@@ -41,7 +59,7 @@ public sealed class SettingsPresentationTests
         Assert.Equal("GUID_TextEditorFactory", (string?)binding.Attribute("editor"));
         Assert.Equal("F", (string?)binding.Attribute("key1"));
         Assert.Equal("Shift Alt", (string?)binding.Attribute("mod1"));
-        Assert.Equal(ssms ? 26 : 24, buttons.Length);
+        Assert.Equal(ssms ? 43 : 24, buttons.Length);
         var save = Assert.Single(menus, m => (string?)m.Attribute("id") == "menuSaveResults");
         Assert.Equal("grpResultGrid", (string?)save.Element(ns + "Parent")!.Attribute("id"));
         var grid = Assert.Single(document.Descendants(ns + "Group"), g => (string?)g.Attribute("id") == "grpResultGrid");
@@ -52,11 +70,13 @@ public sealed class SettingsPresentationTests
         Assert.Contains(buttons, b => (string?)b.Attribute("id") == "cmdCheckDangerousCommands");
         var menuGroups = document.Descendants(ns + "Group").Where(g =>
             (string?)g.Element(ns + "Parent")?.Attribute("id") == "menuSqlFormatter").ToArray();
-        Assert.Equal(new[] { "grpSqlFormatter", "grpSettings" }, menuGroups.Select(g => (string?)g.Attribute("id")));
-        Assert.True(StringComparer.Ordinal.Compare((string?)menuGroups[0].Attribute("priority"), (string?)menuGroups[1].Attribute("priority")) < 0);
+        var groups = ssms ? new[] { "grpSqlFormatter", "grpQuickRoot", "grpSettings" } : new[] { "grpSqlFormatter", "grpSettings" };
+        Assert.Equal(groups, menuGroups.Select(g => (string?)g.Attribute("id")));
+        var priorities = menuGroups.Select(g => (string)g.Attribute("priority")!).ToArray();
+        Assert.Equal(priorities.OrderBy(p => p, StringComparer.Ordinal), priorities);
         var settings = Assert.Single(buttons, b => (string?)b.Element(ns + "Parent")?.Attribute("id") == "grpSettings");
         Assert.Equal("cmdSettings", (string?)settings.Attribute("id"));
-        Assert.Equal(ssms ? 19 : 17, buttons.Count(b => (string?)b.Element(ns + "Parent")?.Attribute("id") == "grpSqlFormatter"));
+        Assert.Equal(ssms ? 22 : 17, buttons.Count(b => (string?)b.Element(ns + "Parent")?.Attribute("id") == "grpSqlFormatter"));
         Assert.Contains(buttons, b => (string?)b.Attribute("id") == "cmdFormatDocument");
         Assert.Contains(buttons, b => (string?)b.Attribute("id") == "cmdFormatProtectedRegion"
             && (string?)b.Element(ns + "Parent")!.Attribute("id") == "grpSqlFormatter");

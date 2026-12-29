@@ -5,7 +5,7 @@ namespace TSqlFormatter.Core.Metadata;
 
 /// <summary>One instance per host. The caller owns a dedicated, open connection.
 /// Cache entries never retain a provider, connection string, SQL text or module definition.</summary>
-public sealed class SqlServerMetadataService
+public sealed partial class SqlServerMetadataService
 {
     private readonly MetadataCache cache = new();
     public bool Enabled
@@ -33,7 +33,7 @@ public sealed class SqlServerMetadataService
         if (request.Command is not { } kind || request.Sources.Count != 1) return null;
         int generation = cache.Generation;
         int id = 0;
-        var catalog = await ReadAsync(connection, false, request, (ids, hit) =>
+        var catalog = await ReadAsync(connection, false, request.Sources, (ids, hit) =>
         {
             id = ids[0];
             onLookup?.Invoke(hit);
@@ -60,7 +60,7 @@ public sealed class SqlServerMetadataService
     {
         if (request.Action == QuickSqlAction.Snippet) return null;
         var ids = new int[request.Sources.Count];
-        var catalog = await ReadAsync(connection, false, request, (resolved, hit) =>
+        var catalog = await ReadAsync(connection, false, request.Sources, (resolved, hit) =>
         {
             ids = resolved;
             onLookup?.Invoke(hit);
@@ -68,12 +68,12 @@ public sealed class SqlServerMetadataService
         return expand(catalog, ids);
     }
 
-    private async Task<DatabaseCatalog> ReadAsync(DbConnection connection, bool refresh, QuickSql? request,
+    private async Task<DatabaseCatalog> ReadAsync(DbConnection connection, bool refresh, IReadOnlyList<QuickSqlSource>? sources,
         Action<int[], bool>? lookup, CancellationToken token)
     {
         int generation = cache.Generation;
         token.ThrowIfCancellationRequested();
-        string[] names = request?.Sources.Select(source => source.ObjectName).ToArray() ?? Array.Empty<string>();
+        string[] names = sources?.Select(source => source.ObjectName).ToArray() ?? Array.Empty<string>();
         var context = await SqlServerCatalogReader.ProbeAsync(connection, names, token).ConfigureAwait(false);
         bool IsCurrent(DatabaseCatalog catalog)
         {

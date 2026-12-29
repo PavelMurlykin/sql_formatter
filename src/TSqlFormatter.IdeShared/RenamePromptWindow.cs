@@ -13,6 +13,17 @@ public sealed class RenamePromptWindow : Form
     private readonly Func<string?, bool> validator;
     private readonly string validationError;
 
+    internal RenamePromptWindow(string title, string label, string error, Func<string?, bool> validate)
+        : this("", default)
+    {
+        Text = title;
+        currentLabel.Text = label;
+        validator = validate;
+        validationError = error;
+    }
+
+    private readonly Label currentLabel;
+
     public RenamePromptWindow(string currentName, RenameSymbolKind kind)
     {
         validator = kind == RenameSymbolKind.LocalVariable
@@ -34,7 +45,7 @@ public sealed class RenamePromptWindow : Form
         Size = new Size(480, 190);
         FormBorderStyle = FormBorderStyle.FixedDialog;
 
-        var current = new Label
+        var current = currentLabel = new Label
         {
             Dock = DockStyle.Top,
             Text = SettingsAppearance.Text("Текущее имя: ", "Current name: ") + currentName,

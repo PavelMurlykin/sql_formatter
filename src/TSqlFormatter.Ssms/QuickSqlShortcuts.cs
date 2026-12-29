@@ -41,7 +41,8 @@ internal sealed class QuickSqlShortcuts : IDisposable
         return current = new SnippetShortcuts(System.Linq.Enumerable.Where(store.Load(), s => allowData || !s.ChangesData));
     }
 
-    private void Invalidate(object sender, EventArgs args) => dirty = true;
+    internal void Reset() => dirty = true;
+    private void Invalidate(object sender, EventArgs args) => Reset();
 
     public void Dispose() => watcher?.Dispose();
 }

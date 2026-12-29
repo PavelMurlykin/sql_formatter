@@ -3,6 +3,7 @@ using System.Text;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
 using TSqlFormatter.Core.Formatting;
 using TSqlFormatter.Core.Parsing;
+using TSqlFormatter.Core.Formatting.Builders;
 
 namespace TSqlFormatter.Core.QueryResults;
 
@@ -33,31 +34,64 @@ public static class QueryResultSql
         return sql.Substring(first.Offset, last.Offset + last.Text.Length - first.Offset);
     }
 
+    public static string CreateNotIn(TsvTable table, QueryResultOptions options, FormattingOptions formatting,
+        CancellationToken token = default) => "NOT " + CreateIn(table, options, formatting, token);
+
+    public static string CreateValues(TsvTable table, QueryResultOptions options, FormattingOptions formatting,
+        CancellationToken token = default)
+    {
+        Validate(table, options, formatting, token);
+        string rows = ValueRows(Literals(table, options, token));
+        // Format in a legal derived table context, then return only the VALUES source.
+        string sql = Format("SELECT * FROM (VALUES\n" + rows + ") AS v " + Header(table, options) + ";", formatting, token);
+        var parsed = new ScriptDomSqlParser().Parse(sql, SqlDialectVersion.Auto, token);
+        var source = new SqlFragmentWalker().Walk(parsed.Root!, token).OfType<InlineDerivedTable>().Single();
+        var last = source.RowValues.Last();
+        var first = source.ScriptTokenStream.Skip(source.FirstTokenIndex).First(t => t.TokenType == TSqlTokenType.Values);
+        return sql.Substring(first.Offset, last.StartOffset + last.FragmentLength - first.Offset);
+    }
+
+    public static string CreateTempTable(TsvTable table, QueryResultOptions options, FormattingOptions formatting,
+        CancellationToken token = default)
+    {
+        Validate(table, options, formatting, token);
+        string rows = ValueRows(Literals(table, options, token));
+        return Format("SELECT * INTO #Clipboard\nFROM (VALUES\n" + rows + ") AS v " + Header(table, options) + ";", formatting, token);
+    }
+
     public static string CreateInsert(TsvTable table, string target, QueryResultOptions options, FormattingOptions formatting,
         CancellationToken cancellationToken = default)
     {
         Validate(table, options, formatting, cancellationToken);
         string name = NormalizeTableName(target);
-        string columns = "";
+        string columns = options.FirstRowHeaders ? " " + Header(table, options) : "";
+        var rows = Literals(table, options, cancellationToken);
+        var sql = new StringBuilder();
+        // SQL Server limits INSERT ... VALUES to 1000 rows per statement.
+        for (int start = 0; start < rows.Count; start += 1000)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            sql.Append("INSERT INTO ").Append(name).Append(columns).AppendLine(" VALUES");
+            sql.Append(ValueRows(rows.Skip(start).Take(1000)));
+            sql.AppendLine(";");
+        }
+        return Format(sql.ToString(), formatting, cancellationToken);
+    }
+
+    private static string ValueRows(IEnumerable<string[]> rows) =>
+        string.Join(",\n", rows.Select(r => "(" + string.Join(", ", r) + ")"));
+
+    private static string Header(TsvTable table, QueryResultOptions options)
+    {
         if (options.FirstRowHeaders)
         {
             var headers = table.Rows[0].Select(c => c.Text).ToArray();
             if (headers.Any(h => string.IsNullOrWhiteSpace(h) || h.Length > 128 || h.Any(char.IsControl)) ||
                 headers.Distinct(StringComparer.OrdinalIgnoreCase).Count() != headers.Length)
                 throw new ResultDataException(ResultDataError.InvalidHeaders);
-            columns = " (" + string.Join(", ", headers.Select(SqlIdentifierText.Format)) + ")";
+            return "(" + string.Join(", ", headers.Select(SqlIdentifierText.Format)) + ")";
         }
-        var values = Literals(table, options, cancellationToken);
-        var sql = new StringBuilder();
-        // SQL Server limits INSERT ... VALUES to 1000 rows per statement.
-        for (int start = 0; start < values.Count; start += 1000)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            sql.Append("INSERT INTO ").Append(name).Append(columns).AppendLine(" VALUES");
-            sql.Append(string.Join(",\n", values.Skip(start).Take(1000).Select(r => "(" + string.Join(", ", r) + ")")));
-            sql.AppendLine(";");
-        }
-        return Format(sql.ToString(), formatting, cancellationToken);
+        return "(" + string.Join(", ", Enumerable.Range(1, table.ColumnCount).Select(i => "Column" + i)) + ")";
     }
 
     /// <summary>Identifiers only, never arbitrary SQL. Always emits delimited components.</summary>

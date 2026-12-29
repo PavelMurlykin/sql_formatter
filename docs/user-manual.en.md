@@ -28,11 +28,11 @@ To use the parser in your C# project, add a reference to `src/TSqlFormatter.Core
 
 ## Local dotnet tool and CI examples
 
-The CLI packs as `TSqlFormatter.Tool` version `1.0.9` with the `tsqlformat` command. Building needs a .NET 10 SDK and running needs a .NET 10 Runtime; a .NET 8 Runtime alone is insufficient. From the repository root, build and install into a Git-ignored directory (PowerShell):
+The CLI packs as `TSqlFormatter.Tool` version `1.0.10` with the `tsqlformat` command. Building needs a .NET 10 SDK and running needs a .NET 10 Runtime; a .NET 8 Runtime alone is insufficient. From the repository root, build and install into a Git-ignored directory (PowerShell):
 
 ```powershell
 dotnet pack src/TSqlFormatter.Cli/TSqlFormatter.Cli.csproj -c Release -o release
-dotnet tool install TSqlFormatter.Tool --tool-path artifacts/tool-bin --source release --version 1.0.9
+dotnet tool install TSqlFormatter.Tool --tool-path artifacts/tool-bin --source release --version 1.0.10
 .\artifacts\tool-bin\tsqlformat.exe query.sql --check
 ```
 
@@ -44,7 +44,7 @@ The repository also has an active [GitHub Actions workflow](../.github/workflows
 
 ## Installers and local release
 
-The repository-root `release/` directory contains four version **1.0.9** packages and CLI `1.0.9`. Choose `TSqlFormatter.VS2022.vsix` for VS 2022 17.14 (x64), `TSqlFormatter.VS2026.vsix` for VS 2026 18.x (x64), `TSqlFormatter.SSMS20.vsix` for SSMS 20 (x86) or `TSqlFormatter.SSMS22.vsix` for SSMS 22 (x64). Running the extensions does not require the .NET 10 SDK.
+The repository-root `release/` directory contains four version **1.0.10** packages and CLI `1.0.10`. Choose `TSqlFormatter.VS2022.vsix` for VS 2022 17.14 (x64), `TSqlFormatter.VS2026.vsix` for VS 2026 18.x (x64), `TSqlFormatter.SSMS20.vsix` for SSMS 20 (x86) or `TSqlFormatter.SSMS22.vsix` for SSMS 22 (x64). Running the extensions does not require the .NET 10 SDK.
 
 Close the IDE before installation. For Visual Studio, open the corresponding VSIX. For SSMS 22, use the VSIX Installer from its installation directory. For SSMS 20, keep the VSIX beside `Install-SSMS20.ps1` and run `powershell -NoProfile -ExecutionPolicy Bypass -File .\Install-SSMS20.ps1` from that folder in an Administrator PowerShell. The script checks the generation and backs up an earlier installation when updating; the standard VSIX Installer does not work for this legacy shell. See the [installation guide](../release/README.en.md) for details and custom paths.
 
@@ -107,7 +107,7 @@ Write parameters as `$name$`. The first parameter is selected on insertion. In V
 
 ### SQL snippet library
 
-Version 1.0.9 includes 100 templates in eight categories and 45 alternative shortcuts. Open **SQL Formatter → Insert Snippet** and search by category, name, description or any shortcut. In SSMS 20 and 22, type a shortcut and press **Tab**. For an inline expression, type `SELECT now` and press **Tab** right after `now` to get `SELECT GETDATE()`. Both `DBNAME` and `SDB` at the start of a query insert `SELECT DB_NAME();`.
+Version 1.0.10 includes 100 templates in eight categories and 45 alternative shortcuts. Open **SQL Formatter → Insert Snippet** and search by category, name, description or any shortcut. In SSMS 20 and 22, type a shortcut and press **Tab**. For an inline expression, type `SELECT now` and press **Tab** right after `now` to get `SELECT GETDATE()`. Both `DBNAME` and `SDB` at the start of a query insert `SELECT DB_NAME();`.
 
 In SSMS the **Data** category is hidden in the picker and disabled for Tab by default. To enable its seven templates, open **Tools → Options → T-SQL Formatter (SSMS) → General → Quick SQL → Enable data modification snippets**. UPDATE and DELETE templates contain `WHERE 1 = 0`. Check the table and replace the predicate before executing. TRUNCATE applies to an entire table. This setting controls template categories. Review the SQL in your custom templates before running it.
 
@@ -174,6 +174,41 @@ For custom JSON snippets, set `shortcut` to a word made of letters, digits and u
 3. Place the caret immediately before or after `*` and press **Tab**. The resulting list shows visible columns in source and column order, for example `c.CustomerId, c.Name, c.[Order], o.OrderId, o.CustomerId, o.Amount`. Use `c.*` for one table only.
 
 For catalog-backed actions the extension reads the current database catalog over a separate connection. It never runs the SQL in the editor. Wait for the edit to appear. Changing the text or moving the caret discards the pending result.
+
+### Quick SQL editor commands
+
+In a query tab in SSMS 20 or 22, open **Tools → SQL Formatter → Quick SQL**. Enable **Expand SQL with Tab** under **Tools → Options → T-SQL Formatter (SSMS) → General → Quick SQL**. Use an ordinary stream selection. The editor commands support documents up to 256 Ki characters.
+
+| Shortcut | Action |
+| --- | --- |
+| **Ctrl+Alt+Shift+S** | Select the statement at the caret. Inside a block, select the innermost statement. |
+| **Ctrl+Alt+Shift+P** / **Ctrl+Alt+Shift+N** | Move to the start of the previous or next statement, including across `GO` boundaries. |
+| **Ctrl+Alt+Shift+M** | Jump between `BEGIN` or `CASE` and the matching `END`. In `INSERT … VALUES`, move from a column to its first-row value or from a value in any row back to its column. |
+| **Ctrl+Alt+Shift+Q** | Add schemas to table and view names. In a simple `SELECT`, prefix columns that have a unique source with the alias or table name. |
+
+Selection and navigation need a script that parses successfully. If another extension handles a shortcut, use its menu command in Quick SQL. To qualify names, connect to the target database, enable catalog reads and put the caret in the statement. For example, when `Orders` resolves to the `dbo` schema, `SELECT Amount FROM Orders AS o` becomes `SELECT o.Amount FROM dbo.Orders AS o`. Qualify ambiguous columns manually. The command skips complex scopes, temporary tables, cross-database references and statements following `USE`. Changing the tab, document, caret, selection or connection during lookup discards the result.
+
+#### Wrappers and user snippets
+
+Select text and choose **Quick SQL → Surround Selection**. Parentheses preserve expression precedence. Square brackets escape `]` and Unicode strings double embedded apostrophes. To wrap by typing, enable **Surround selection when typing**, which is off by default. With text selected, type `(`, `[` or `'`.
+
+Wrap a single `SELECT` in a CTE, `IF EXISTS` or a derived table. For `TRY/CATCH` or a transaction, select complete statements in one batch. The transaction template checks `@@TRANCOUNT`, skips the block if a transaction is already open and rolls back on error before rethrowing with `THROW`. The extension checks the generated syntax and inserts the text for review and manual execution.
+
+To create a personal template, select SQL and choose **Quick SQL → Create Snippet from Selection…**. Choose an unused shortcut of up to 64 characters. Start with a letter and use letters, digits and underscores. The command creates a new `snippet-<shortcut>.json` file in the user snippets directory. For example, save `SELECT DB_NAME() AS CurrentDb;` as `mydb8`, type `mydb8` and press **Tab**.
+
+#### Paste clipboard rows with Tab
+
+Copy rows from a result grid or a tab-separated table. Type the shortcut as a separate word and press **Tab**. Choose how to treat the first row and cell types, review the SQL and confirm the edit. Cancel keeps the original text. For `INSCL` and `TTCL` with Tab, turn on **Enable data modification snippets**, which is off by default. The paste commands are also available on the **SQL Formatter** menu.
+
+| Shortcut | Where to use it |
+| --- | --- |
+| `INCL` | After an expression, for example `WHERE ClientId INCL`. One column becomes an `IN (…)` list. |
+| `NINCL` | After an expression for `NOT IN (…)`. Check the list for `NULL`. |
+| `INSCL` | Start a statement with this shortcut to build an `INSERT`. Enter the target table in the dialog. |
+| `VALCL` | Start a statement or use after `(` for a `VALUES` block. For two columns, type `SELECT * FROM (VALCL`, press Tab and append `) AS v(Id, Label);`. |
+| `TTCL` | Start a statement to generate `SELECT … INTO #Clipboard`. Headers supply column names. Without headers the names are `Column1`, `Column2` and so on. |
+
+Check quoting, `NULL` and decimal separators in the preview. Rename the temporary table in the text before running the statement if needed. One **Ctrl+Z** undoes a paste. A user snippet with the same shortcut takes precedence.
 
 ### SQL command generation with Tab
 
@@ -317,7 +352,7 @@ SSMS integration remains experimental. Tested generations, close scenarios and c
 ## VS and SSMS: environments and dangerous commands
 
 Stage 10 is included in the ready-made `release/` packages dated 2026-12-27:
-VS VSIX 1.0.9 / SSMS 1.0.9. Install the package matching your IDE generation
+VS VSIX 1.0.10 / SSMS 1.0.10. Install the package matching your IDE generation
 and restart the IDE; these features do not require a source build. Package
 contents and actual checks are recorded in [release validation](../release/VALIDATION.md).
 
@@ -368,7 +403,7 @@ appears in the dialog. Actual evidence and limits are in
 
 ## VS and SSMS: saving a result grid
 
-In version 1.0.9, wait for **Results to Grid** to finish loading. Right-click the desired grid and choose **Save As → Excel (\*.xlsx)…**, **JSON (\*.json)…** or **XML (\*.xml)…**. Choose a destination and save the file. The command exports all rows and columns in that grid regardless of the selection. Save each grid separately when a query returns multiple results. The extension reads the grid without rerunning SQL or accessing the clipboard.
+In version 1.0.10, wait for **Results to Grid** to finish loading. Right-click the desired grid and choose **Save As → Excel (\*.xlsx)…**, **JSON (\*.json)…** or **XML (\*.xml)…**. Choose a destination and save the file. The command exports all rows and columns in that grid regardless of the selection. Save each grid separately when a query returns multiple results. The extension reads the grid without rerunning SQL or accessing the clipboard.
 
 * **XLSX** includes headers, numbers, Boolean values and dates. Long identifiers, exact numbers at risk of rounding, dates with offsets and timestamps finer than milliseconds are written as text. Strings starting with `=` stay text. SQL `NULL` produces a blank cell. Each sheet holds up to 1,048,575 data rows and repeats the headers. Use JSON or XML for cells longer than 32,767 characters or grids wider than 16,384 columns.
 * **JSON** contains an array of objects. A `bit` becomes `true` or `false` and SQL `NULL` becomes `null`. Large integers and decimals at risk of losing precision become strings. In JSON and XLSX, unnamed columns receive positional names (`Column1`, `Column2`) and duplicate names receive suffixes such as `_2` and `_3`.
@@ -379,7 +414,7 @@ JSON and XML use ISO 8601 dates. All three formats use Base64 for binary data. I
 ## VS and SSMS: query results through the clipboard
 
 Stage 11 is included in the ready-made `release/` packages dated 2026-12-27:
-**VS 1.0.9 / SSMS 1.0.9**, stages 1–11. Install the VSIX for your IDE generation
+**VS 1.0.10 / SSMS 1.0.10**, stages 1–11. Install the VSIX for your IDE generation
 and restart the IDE; use the bundled installer script for SSMS20. A source build
 is unnecessary. [Package validation](../release/VALIDATION.md) is separate from
 [the VS2022 implementation check](development/stage-11-validation.md).
@@ -530,7 +565,7 @@ A changed value for a listed rule becomes an active override. Importing, saving,
 editing and exporting a complete profile retain the full rule set. Use an extension
 or CLI build that understands `materializedDefaults` before importing such a file.
 
-This interface ships in VS **1.0.9** and SSMS **1.0.9** packages. Shared WinForms editor scenarios cover Russian/English and light/dark themes; this is separate from installed Visual Studio validation. See [UI validation](settings-ui-validation.md).
+This interface ships in VS **1.0.10** and SSMS **1.0.10** packages. Shared WinForms editor scenarios cover Russian/English and light/dark themes; this is separate from installed Visual Studio validation. See [UI validation](settings-ui-validation.md).
 
 ### Indentation units and formatting safety
 
@@ -1738,7 +1773,7 @@ The same section includes two more optional settings, both off by default.
 
 #### Comment between MATCHED and AND
 
-In version 1.0.9, open
+In version 1.0.10, open
 **Formatting → Data changes → MERGE → WHEN branches**.
 Select **Inline as /* … */** for this conversion. In the JSON `rules` object this is
 `"layout.mergeConditionComments": "inlineBlock"`.
@@ -1769,7 +1804,7 @@ protected regions remain intact.
 
 #### Consecutive comments
 
-In version 1.0.9, open **Global → Basics** and find
+In version 1.0.10, open **Global → Basics** and find
 `layout.combineCommentGroups` and `layout.quoteCommentedStarProjection`.
 Their default value is `false`.
 
@@ -1782,11 +1817,11 @@ a selection.
 The second setting works with the first. It wraps a recognized commented
 projection ending with an asterisk in backticks, for example
 ``/* `, p.price, p.*` */``. The asterisk stays in the text. The preview explains skips due to directives,
-embedded delimiters and unsuitable content. Version 1.0.9 includes both settings.
+embedded delimiters and unsuitable content. Version 1.0.10 includes both settings.
 
 #### Comment dividers and decoration
 
-In version 1.0.9, open **Global → Basics** and find
+In version 1.0.10, open **Global → Basics** and find
 **Normalize comment dividers and decoration** (`layout.normalizeCommentDecorations` in
 `rules`). It defaults to off.
 
@@ -1805,7 +1840,7 @@ decoration. Include the whole comment when formatting a selection.
 
 #### Nested REPLACE and protected regions
 
-In version 1.0.9, open **Global → Basics** and find
+In version 1.0.10, open **Global → Basics** and find
 **Nested REPLACE width**. Select
 **Fit the configured width** (`"layout.nestedReplace": "fitWidth"` in
 `rules`). Profiles without this key use `inherit`.

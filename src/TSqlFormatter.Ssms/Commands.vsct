@@ -13,17 +13,28 @@
         <CommandFlag>TextChanges</CommandFlag>
         <Strings><ButtonText>Save As</ButtonText></Strings>
       </Menu>
+      <Menu guid="guidCommandSet" id="menuQuickEditor" priority="0x0140" type="Menu">
+        <Parent guid="guidCommandSet" id="grpQuickRoot" />
+        <Strings><ButtonText>Quick SQL</ButtonText></Strings>
+      </Menu>
+      <Menu guid="guidCommandSet" id="menuQuickSurround" priority="0x0110" type="Menu">
+        <Parent guid="guidCommandSet" id="grpQuickEditor" />
+        <Strings><ButtonText>Surround Selection</ButtonText></Strings>
+      </Menu>
     </Menus>
     <Groups>
       <Group guid="guidCommandSet" id="grpResultGrid" priority="0x0700"><Parent guid="guidSqlEditor" id="menuResultGrid" /></Group>
       <Group guid="guidCommandSet" id="grpResultFormats" priority="0x0100"><Parent guid="guidCommandSet" id="menuSaveResults" /></Group>
       <Group guid="guidCommandSet" id="grpSqlFormatter" priority="0x0600"><Parent guid="guidCommandSet" id="menuSqlFormatter" /></Group>
+      <Group guid="guidCommandSet" id="grpQuickRoot" priority="0x0610"><Parent guid="guidCommandSet" id="menuSqlFormatter" /></Group>
       <Group guid="guidCommandSet" id="grpSettings" priority="0x0700"><Parent guid="guidCommandSet" id="menuSqlFormatter" /></Group>
       <Group guid="guidCommandSet" id="grpContext" priority="0x0700"><Parent guid="guidSHLMainMenu" id="IDM_VS_CTXT_CODEWIN" /></Group>
       <Group guid="guidCommandSet" id="grpExplorerFile" priority="0x0600"><Parent guid="guidSHLMainMenu" id="IDM_VS_CTXT_ITEMNODE" /></Group>
       <Group guid="guidCommandSet" id="grpExplorerFolder" priority="0x0600"><Parent guid="guidSHLMainMenu" id="IDM_VS_CTXT_FOLDERNODE" /></Group>
       <Group guid="guidCommandSet" id="grpExplorerProject" priority="0x0600"><Parent guid="guidSHLMainMenu" id="IDM_VS_CTXT_PROJNODE" /></Group>
       <Group guid="guidCommandSet" id="grpExplorerSolutionFolder" priority="0x0600"><Parent guid="guidSHLMainMenu" id="IDM_VS_CTXT_SOLNFOLDER" /></Group>
+      <Group guid="guidCommandSet" id="grpQuickEditor" priority="0x0100"><Parent guid="guidCommandSet" id="menuQuickEditor" /></Group>
+      <Group guid="guidCommandSet" id="grpQuickSurround" priority="0x0100"><Parent guid="guidCommandSet" id="menuQuickSurround" /></Group>
     </Groups>
     <Buttons>
       <Button guid="guidCommandSet" id="cmdSaveExcel" priority="0x0100" type="Button">
@@ -153,6 +164,91 @@
         <CommandFlag>TextChanges</CommandFlag>
         <Strings><ButtonText>Settings…</ButtonText><CanonicalName>SQLFormatter.Settings</CanonicalName><LocCanonicalName>SQLFormatter.Settings</LocCanonicalName></Strings>
       </Button>
+      <Button guid="guidCommandSet" id="cmdSelectStatement" priority="0x0100" type="Button">
+        <Parent guid="guidCommandSet" id="grpQuickEditor" />
+        <CommandFlag>TextChanges</CommandFlag><CommandFlag>DynamicVisibility</CommandFlag><CommandFlag>DefaultInvisible</CommandFlag>
+        <Strings><ButtonText>Select Statement</ButtonText><CanonicalName>SQLFormatter.SelectStatement</CanonicalName><LocCanonicalName>SQLFormatter.SelectStatement</LocCanonicalName></Strings>
+      </Button>
+      <Button guid="guidCommandSet" id="cmdPreviousStatement" priority="0x0101" type="Button">
+        <Parent guid="guidCommandSet" id="grpQuickEditor" />
+        <CommandFlag>TextChanges</CommandFlag><CommandFlag>DynamicVisibility</CommandFlag><CommandFlag>DefaultInvisible</CommandFlag>
+        <Strings><ButtonText>Previous Statement</ButtonText><CanonicalName>SQLFormatter.PreviousStatement</CanonicalName><LocCanonicalName>SQLFormatter.PreviousStatement</LocCanonicalName></Strings>
+      </Button>
+      <Button guid="guidCommandSet" id="cmdNextStatement" priority="0x0102" type="Button">
+        <Parent guid="guidCommandSet" id="grpQuickEditor" />
+        <CommandFlag>TextChanges</CommandFlag><CommandFlag>DynamicVisibility</CommandFlag><CommandFlag>DefaultInvisible</CommandFlag>
+        <Strings><ButtonText>Next Statement</ButtonText><CanonicalName>SQLFormatter.NextStatement</CanonicalName><LocCanonicalName>SQLFormatter.NextStatement</LocCanonicalName></Strings>
+      </Button>
+      <Button guid="guidCommandSet" id="cmdMatchPair" priority="0x0103" type="Button">
+        <Parent guid="guidCommandSet" id="grpQuickEditor" />
+        <CommandFlag>TextChanges</CommandFlag><CommandFlag>DynamicVisibility</CommandFlag><CommandFlag>DefaultInvisible</CommandFlag>
+        <Strings><ButtonText>Go to Matching Pair</ButtonText><CanonicalName>SQLFormatter.MatchPair</CanonicalName><LocCanonicalName>SQLFormatter.MatchPair</LocCanonicalName></Strings>
+      </Button>
+      <Button guid="guidCommandSet" id="cmdQualifyNames" priority="0x0104" type="Button">
+        <Parent guid="guidCommandSet" id="grpQuickEditor" />
+        <CommandFlag>TextChanges</CommandFlag><CommandFlag>DynamicVisibility</CommandFlag><CommandFlag>DefaultInvisible</CommandFlag>
+        <Strings><ButtonText>Qualify Object and Column Names</ButtonText><CanonicalName>SQLFormatter.QualifyNames</CanonicalName><LocCanonicalName>SQLFormatter.QualifyNames</LocCanonicalName></Strings>
+      </Button>
+      <Button guid="guidCommandSet" id="cmdParentheses" priority="0x0105" type="Button">
+        <Parent guid="guidCommandSet" id="grpQuickSurround" />
+        <CommandFlag>TextChanges</CommandFlag><CommandFlag>DynamicVisibility</CommandFlag><CommandFlag>DefaultInvisible</CommandFlag>
+        <Strings><ButtonText>Parentheses</ButtonText><CanonicalName>SQLFormatter.Parentheses</CanonicalName><LocCanonicalName>SQLFormatter.Parentheses</LocCanonicalName></Strings>
+      </Button>
+      <Button guid="guidCommandSet" id="cmdBrackets" priority="0x0106" type="Button">
+        <Parent guid="guidCommandSet" id="grpQuickSurround" />
+        <CommandFlag>TextChanges</CommandFlag><CommandFlag>DynamicVisibility</CommandFlag><CommandFlag>DefaultInvisible</CommandFlag>
+        <Strings><ButtonText>Square Brackets</ButtonText><CanonicalName>SQLFormatter.Brackets</CanonicalName><LocCanonicalName>SQLFormatter.Brackets</LocCanonicalName></Strings>
+      </Button>
+      <Button guid="guidCommandSet" id="cmdQuotedText" priority="0x0107" type="Button">
+        <Parent guid="guidCommandSet" id="grpQuickSurround" />
+        <CommandFlag>TextChanges</CommandFlag><CommandFlag>DynamicVisibility</CommandFlag><CommandFlag>DefaultInvisible</CommandFlag>
+        <Strings><ButtonText>Unicode String</ButtonText><CanonicalName>SQLFormatter.QuotedText</CanonicalName><LocCanonicalName>SQLFormatter.QuotedText</LocCanonicalName></Strings>
+      </Button>
+      <Button guid="guidCommandSet" id="cmdTryCatch" priority="0x0108" type="Button">
+        <Parent guid="guidCommandSet" id="grpQuickSurround" />
+        <CommandFlag>TextChanges</CommandFlag><CommandFlag>DynamicVisibility</CommandFlag><CommandFlag>DefaultInvisible</CommandFlag>
+        <Strings><ButtonText>TRY/CATCH Block</ButtonText><CanonicalName>SQLFormatter.TryCatch</CanonicalName><LocCanonicalName>SQLFormatter.TryCatch</LocCanonicalName></Strings>
+      </Button>
+      <Button guid="guidCommandSet" id="cmdTransaction" priority="0x0109" type="Button">
+        <Parent guid="guidCommandSet" id="grpQuickSurround" />
+        <CommandFlag>TextChanges</CommandFlag><CommandFlag>DynamicVisibility</CommandFlag><CommandFlag>DefaultInvisible</CommandFlag>
+        <Strings><ButtonText>Transaction with Error Handling</ButtonText><CanonicalName>SQLFormatter.Transaction</CanonicalName><LocCanonicalName>SQLFormatter.Transaction</LocCanonicalName></Strings>
+      </Button>
+      <Button guid="guidCommandSet" id="cmdCte" priority="0x010a" type="Button">
+        <Parent guid="guidCommandSet" id="grpQuickSurround" />
+        <CommandFlag>TextChanges</CommandFlag><CommandFlag>DynamicVisibility</CommandFlag><CommandFlag>DefaultInvisible</CommandFlag>
+        <Strings><ButtonText>Common Table Expression</ButtonText><CanonicalName>SQLFormatter.Cte</CanonicalName><LocCanonicalName>SQLFormatter.Cte</LocCanonicalName></Strings>
+      </Button>
+      <Button guid="guidCommandSet" id="cmdExists" priority="0x010b" type="Button">
+        <Parent guid="guidCommandSet" id="grpQuickSurround" />
+        <CommandFlag>TextChanges</CommandFlag><CommandFlag>DynamicVisibility</CommandFlag><CommandFlag>DefaultInvisible</CommandFlag>
+        <Strings><ButtonText>IF EXISTS</ButtonText><CanonicalName>SQLFormatter.Exists</CanonicalName><LocCanonicalName>SQLFormatter.Exists</LocCanonicalName></Strings>
+      </Button>
+      <Button guid="guidCommandSet" id="cmdDerivedTable" priority="0x010c" type="Button">
+        <Parent guid="guidCommandSet" id="grpQuickSurround" />
+        <CommandFlag>TextChanges</CommandFlag><CommandFlag>DynamicVisibility</CommandFlag><CommandFlag>DefaultInvisible</CommandFlag>
+        <Strings><ButtonText>Derived Table</ButtonText><CanonicalName>SQLFormatter.DerivedTable</CanonicalName><LocCanonicalName>SQLFormatter.DerivedTable</LocCanonicalName></Strings>
+      </Button>
+      <Button guid="guidCommandSet" id="cmdSaveSnippet" priority="0x010d" type="Button">
+        <Parent guid="guidCommandSet" id="grpQuickEditor" />
+        <CommandFlag>TextChanges</CommandFlag><CommandFlag>DynamicVisibility</CommandFlag><CommandFlag>DefaultInvisible</CommandFlag>
+        <Strings><ButtonText>Create Snippet from Selection…</ButtonText><CanonicalName>SQLFormatter.SaveSnippet</CanonicalName><LocCanonicalName>SQLFormatter.SaveSnippet</LocCanonicalName></Strings>
+      </Button>
+      <Button guid="guidCommandSet" id="cmdPasteNotIn" priority="0x01B3" type="Button">
+        <Parent guid="guidCommandSet" id="grpSqlFormatter" />
+        <CommandFlag>TextChanges</CommandFlag><CommandFlag>DynamicVisibility</CommandFlag><CommandFlag>DefaultInvisible</CommandFlag>
+        <Strings><ButtonText>Paste as NOT IN (…)</ButtonText><CanonicalName>SQLFormatter.PasteNotIn</CanonicalName><LocCanonicalName>SQLFormatter.PasteNotIn</LocCanonicalName></Strings>
+      </Button>
+      <Button guid="guidCommandSet" id="cmdPasteValues" priority="0x01B4" type="Button">
+        <Parent guid="guidCommandSet" id="grpSqlFormatter" />
+        <CommandFlag>TextChanges</CommandFlag><CommandFlag>DynamicVisibility</CommandFlag><CommandFlag>DefaultInvisible</CommandFlag>
+        <Strings><ButtonText>Paste VALUES rows</ButtonText><CanonicalName>SQLFormatter.PasteValues</CanonicalName><LocCanonicalName>SQLFormatter.PasteValues</LocCanonicalName></Strings>
+      </Button>
+      <Button guid="guidCommandSet" id="cmdPasteTempTable" priority="0x01B5" type="Button">
+        <Parent guid="guidCommandSet" id="grpSqlFormatter" />
+        <CommandFlag>TextChanges</CommandFlag><CommandFlag>DynamicVisibility</CommandFlag><CommandFlag>DefaultInvisible</CommandFlag>
+        <Strings><ButtonText>Create temporary table #Clipboard</ButtonText><CanonicalName>SQLFormatter.PasteTempTable</CanonicalName><LocCanonicalName>SQLFormatter.PasteTempTable</LocCanonicalName></Strings>
+      </Button>
     </Buttons>
   </Commands>
   <CommandPlacements>
@@ -171,6 +267,11 @@
   <KeyBindings>
     <KeyBinding guid="guidCommandSet" id="cmdFormatDocument" editor="GUID_TextEditorFactory" key1="F" mod1="Shift Alt" />
     <KeyBinding guid="guidCommandSet" id="cmdRefreshMetadata" editor="GUID_TextEditorFactory" key1="D" mod1="Ctrl Shift" />
+    <KeyBinding guid="guidCommandSet" id="cmdSelectStatement" editor="GUID_TextEditorFactory" key1="S" mod1="Ctrl Shift Alt" />
+    <KeyBinding guid="guidCommandSet" id="cmdPreviousStatement" editor="GUID_TextEditorFactory" key1="P" mod1="Ctrl Shift Alt" />
+    <KeyBinding guid="guidCommandSet" id="cmdNextStatement" editor="GUID_TextEditorFactory" key1="N" mod1="Ctrl Shift Alt" />
+    <KeyBinding guid="guidCommandSet" id="cmdMatchPair" editor="GUID_TextEditorFactory" key1="M" mod1="Ctrl Shift Alt" />
+    <KeyBinding guid="guidCommandSet" id="cmdQualifyNames" editor="GUID_TextEditorFactory" key1="Q" mod1="Ctrl Shift Alt" />
   </KeyBindings>
   <Symbols>
     <GuidSymbol name="guidSqlEditor" value="{33F13AC3-80BB-4ecb-85BC-225435603A5E}">
@@ -178,6 +279,28 @@
     </GuidSymbol>
     <GuidSymbol name="guidPackage" value="{908068E6-40D9-4543-AB9F-1B952930F1E3}" />
     <GuidSymbol name="guidCommandSet" value="{4EE4F956-58EC-490D-9DCA-D2D198570CEC}">
+      <IDSymbol name="cmdPasteNotIn" value="0x0293" />
+      <IDSymbol name="cmdPasteValues" value="0x0294" />
+      <IDSymbol name="cmdPasteTempTable" value="0x0295" />
+      <IDSymbol name="grpQuickRoot" value="0x02D4" />
+      <IDSymbol name="grpQuickEditor" value="0x02D5" />
+      <IDSymbol name="grpQuickSurround" value="0x02D6" />
+      <IDSymbol name="menuQuickEditor" value="0x02D7" />
+      <IDSymbol name="menuQuickSurround" value="0x02D8" />
+      <IDSymbol name="cmdSelectStatement" value="0x02C0" />
+      <IDSymbol name="cmdPreviousStatement" value="0x02C1" />
+      <IDSymbol name="cmdNextStatement" value="0x02C2" />
+      <IDSymbol name="cmdMatchPair" value="0x02C3" />
+      <IDSymbol name="cmdQualifyNames" value="0x02C4" />
+      <IDSymbol name="cmdParentheses" value="0x02C5" />
+      <IDSymbol name="cmdBrackets" value="0x02C6" />
+      <IDSymbol name="cmdQuotedText" value="0x02C7" />
+      <IDSymbol name="cmdTryCatch" value="0x02C8" />
+      <IDSymbol name="cmdTransaction" value="0x02C9" />
+      <IDSymbol name="cmdCte" value="0x02CA" />
+      <IDSymbol name="cmdExists" value="0x02CB" />
+      <IDSymbol name="cmdDerivedTable" value="0x02CC" />
+      <IDSymbol name="cmdSaveSnippet" value="0x02CD" />
       <IDSymbol name="menuSqlFormatter" value="0x1000" /><IDSymbol name="grpSqlFormatter" value="0x1020" /><IDSymbol name="grpContext" value="0x1040" />
       <IDSymbol name="cmdFormatProtectedRegion" value="0x0201" />
       <IDSymbol name="grpExplorerFile" value="0x1050" /><IDSymbol name="grpExplorerFolder" value="0x1051" /><IDSymbol name="grpExplorerProject" value="0x1052" /><IDSymbol name="grpExplorerSolutionFolder" value="0x1053" />

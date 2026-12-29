@@ -22,7 +22,7 @@ using IConnectionPointContainer = System.Runtime.InteropServices.ComTypes.IConne
 namespace TSqlFormatter.Ssms;
 
 /// <summary>One command filter per view. Snippet navigation takes precedence over query expansion.</summary>
-internal sealed class QuickSqlIntegration : IVsTextManagerEvents, IDisposable
+internal sealed partial class QuickSqlIntegration : IVsTextManagerEvents, IDisposable
 {
     private readonly IVsTextManager manager;
     private readonly IVsMonitorSelection selection;
@@ -49,8 +49,10 @@ internal sealed class QuickSqlIntegration : IVsTextManagerEvents, IDisposable
     internal QuickSqlIntegration(IVsTextManager manager, IVsMonitorSelection selection,
         IVsEditorAdaptersFactoryService adapters, ITextUndoHistoryRegistry undo, JoinableTaskFactory tasks,
         SsmsOptionsPage options, EnvDTE.DTE? dte, CancellationToken shutdown,
-        Func<TSqlFormatter.Core.Formatting.FormattingOptions> profile, Func<System.Windows.Forms.Form, System.Windows.Forms.DialogResult> showDialog)
+        Func<TSqlFormatter.Core.Formatting.FormattingOptions> profile, Func<System.Windows.Forms.Form, System.Windows.Forms.DialogResult> showDialog,
+        Func<ClipboardResultKind, ClipboardEditTarget, Task> paste)
     {
+        this.paste = paste;
         ThreadHelper.ThrowIfNotOnUIThread();
         this.manager = manager;
         this.selection = selection;
@@ -181,6 +183,11 @@ internal sealed class QuickSqlIntegration : IVsTextManagerEvents, IDisposable
                         Session.Dispose();
                         Session = null;
                     }
+                    if (command == VSConstants.VSStd2KCmdID.TYPECHAR && input != IntPtr.Zero &&
+                        owner.options.QuickSql && owner.options.SurroundSelection &&
+                        System.Runtime.InteropServices.Marshal.GetObjectForNativeVariant(input) is ushort typed &&
+                        owner.TrySurround(view, (char)typed))
+                        return VSConstants.S_OK;
                     if (command == VSConstants.VSStd2KCmdID.TAB && owner.TryExpand(view)) return VSConstants.S_OK;
                     if (command == VSConstants.VSStd2KCmdID.BACKTAB && owner.TryExpand(view, pick: true)) return VSConstants.S_OK;
                 }
@@ -225,6 +232,7 @@ internal sealed class QuickSqlIntegration : IVsTextManagerEvents, IDisposable
         Trace(plan?.Action.ToString() ?? "no expansion");
         if (plan == null || (pick && plan.Action != QuickSqlAction.Columns)) return false;
         Trace(pick ? "Column Picker" : "Tab");
+        if (plan.ClipboardKey is { } key) return BeginPaste(editor, snapshot, caret, plan, key);
         if (options.GenerateGroupBy && plan.GroupBy is { } group) return ApplyText(editor, snapshot, plan, group);
         if (plan.Command is { } kind && !CanGenerate(kind)) return false;
         if (plan.SnippetBody is { } body)

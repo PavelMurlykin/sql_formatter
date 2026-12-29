@@ -56,8 +56,16 @@ internal static class ClipboardResultsCommand
             {
                 var config = new SqlFormatterConfigurationResolver().ResolveForSqlFile(target!.Path, defaults);
                 if (!config.Succeeded) throw new ArgumentException(config.Diagnostics[0].Message);
-                return kind == ClipboardResultKind.In ? QueryResultSql.CreateIn(table, options, config.Options!, token) :
-                    QueryResultSql.CreateInsert(table, name, options, config.Options!, token);
+                var formatting = config.Options!;
+                return kind switch
+                {
+                    ClipboardResultKind.In => QueryResultSql.CreateIn(table, options, formatting, token),
+                    ClipboardResultKind.NotIn => QueryResultSql.CreateNotIn(table, options, formatting, token),
+                    ClipboardResultKind.Values => QueryResultSql.CreateValues(table, options, formatting, token),
+                    ClipboardResultKind.TempTable => QueryResultSql.CreateTempTable(table, options, formatting, token),
+                    ClipboardResultKind.Insert => QueryResultSql.CreateInsert(table, name, options, formatting, token),
+                    _ => throw new ArgumentOutOfRangeException(nameof(kind))
+                };
             }, token);
             await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(token);
             if (!target!.IsCurrent()) { Stale(notify); return; }

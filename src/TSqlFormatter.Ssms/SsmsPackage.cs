@@ -77,7 +77,10 @@ public sealed class SsmsPackage : AsyncPackage
             {
                 quickSql = new QuickSqlIntegration(textManager, monitorSelection, editorAdapters, undoRegistry,
                     JoinableTaskFactory, (SsmsOptionsPage)GetDialogPage(typeof(SsmsOptionsPage)), dte, DisposalToken,
-                    () => fullSettings.ResolveOptions(((SsmsOptionsPage)GetDialogPage(typeof(SsmsOptionsPage))).CreateOptions()), ShowDialog);
+                    () => fullSettings.ResolveOptions(((SsmsOptionsPage)GetDialogPage(typeof(SsmsOptionsPage))).CreateOptions()), ShowDialog,
+                    (kind, target) => ClipboardResultsCommand.RunAsync(kind, target,
+                        fullSettings.ResolveOptions(((SsmsOptionsPage)GetDialogPage(typeof(SsmsOptionsPage))).CreateOptions()),
+                        ShowDialog, IdeHostIntegration.Appearance(), ShowMessage, DisposalToken));
             }
             catch (Exception ex)
             {
@@ -196,6 +199,23 @@ public sealed class SsmsPackage : AsyncPackage
             AddClipboardCommand(commands, 0x0290, ClipboardResultKind.In, "Вставить как IN (…)", "Paste as IN (…)");
             AddClipboardCommand(commands, 0x0291, ClipboardResultKind.Insert, "Сформировать INSERT", "Generate INSERT");
             AddClipboardCommand(commands, 0x0292, ClipboardResultKind.Statistics, "Статистика выделенного (буфер обмена)", "Selection Statistics (Clipboard)");
+            AddClipboardCommand(commands, 0x0293, ClipboardResultKind.NotIn, "Вставить как NOT IN (…)", "Paste as NOT IN (…)");
+            AddClipboardCommand(commands, 0x0294, ClipboardResultKind.Values, "Вставить строки VALUES", "Paste VALUES rows");
+            AddClipboardCommand(commands, 0x0295, ClipboardResultKind.TempTable, "Создать временную таблицу #Clipboard", "Create temporary table #Clipboard");
+            RegisterEditorCommand(commands, 0x02C0, EditorCommand.SelectStatement, "Выделить оператор", "Select Statement");
+            RegisterEditorCommand(commands, 0x02C1, EditorCommand.PreviousStatement, "Предыдущий оператор", "Previous Statement");
+            RegisterEditorCommand(commands, 0x02C2, EditorCommand.NextStatement, "Следующий оператор", "Next Statement");
+            RegisterEditorCommand(commands, 0x02C3, EditorCommand.MatchPair, "Перейти к парной конструкции", "Go to Matching Pair");
+            RegisterEditorCommand(commands, 0x02C4, EditorCommand.QualifyNames, "Уточнить имена объектов и столбцов", "Qualify Object and Column Names");
+            RegisterEditorCommand(commands, 0x02C5, EditorCommand.Parentheses, "Круглые скобки", "Parentheses");
+            RegisterEditorCommand(commands, 0x02C6, EditorCommand.Brackets, "Квадратные скобки", "Square Brackets");
+            RegisterEditorCommand(commands, 0x02C7, EditorCommand.QuotedText, "Строка Unicode", "Unicode String");
+            RegisterEditorCommand(commands, 0x02C8, EditorCommand.TryCatch, "Блок TRY/CATCH", "TRY/CATCH Block");
+            RegisterEditorCommand(commands, 0x02C9, EditorCommand.Transaction, "Транзакция с обработкой ошибок", "Transaction with Error Handling");
+            RegisterEditorCommand(commands, 0x02CA, EditorCommand.Cte, "Общее табличное выражение", "Common Table Expression");
+            RegisterEditorCommand(commands, 0x02CB, EditorCommand.Exists, "Проверка IF EXISTS", "IF EXISTS");
+            RegisterEditorCommand(commands, 0x02CC, EditorCommand.DerivedTable, "Подзапрос в FROM", "Derived Table");
+            RegisterEditorCommand(commands, 0x02CD, EditorCommand.SaveSnippet, "Создать сниппет из выделения…", "Create Snippet from Selection…");
             ResultExportCommand.Register(commands, CommandSet, ShowMessage);
             var settings = new OleMenuCommand((_, _) => ShowSettings(false), new CommandID(CommandSet, 0x0400));
             settings.BeforeQueryStatus += (_, _) => settings.Text = SettingsAppearance.Text("Настройки…", "Settings…");
@@ -881,6 +901,23 @@ public sealed class SsmsPackage : AsyncPackage
         }
 
         return picker.ShowDialog() == System.Windows.Forms.DialogResult.OK;
+    }
+
+    private void RegisterEditorCommand(OleMenuCommandService commands, int id, EditorCommand action, string ru, string en)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        var command = new OleMenuCommand((_, _) =>
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            quickSql?.RunEditorCommand(action);
+        }, new CommandID(CommandSet, id));
+        command.BeforeQueryStatus += (_, _) =>
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            command.Text = SettingsAppearance.Text(ru, en);
+            command.Visible = command.Enabled = quickSql?.CommandsEnabled == true && ActiveQueryEditor.TryRead(textManager, out _, monitorSelection);
+        };
+        commands.AddCommand(command);
     }
 
     private void AddClipboardCommand(OleMenuCommandService commands, int id, ClipboardResultKind kind, string ru, string en)

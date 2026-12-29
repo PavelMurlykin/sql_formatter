@@ -38,6 +38,19 @@ public sealed class SnippetShortcuts
         return true;
     }
 
+    public bool TryClipboard(string text, int caret, out int start, out string? key)
+    {
+        key = null;
+        start = caret;
+        if (caret < 1 || caret > text.Length || caret < text.Length && IsPart(text[caret])) return false;
+        while (start > 0 && IsWord(text[start - 1])) start--;
+        if (caret - start is < 4 or > 5 || start > 0 && (IsPart(text[start - 1]) || text[start - 1] == '.')) return false;
+        var word = text.Substring(start, caret - start).ToUpperInvariant();
+        if (word is not ("INCL" or "NINCL" or "INSCL" or "VALCL" or "TTCL") || templates.ContainsKey(word)) return false;
+        key = word;
+        return true;
+    }
+
     private static bool IsTop(string key, out long count)
     {
         count = 0;
@@ -62,6 +75,14 @@ public sealed class SnippetShortcuts
                 if (previous == null || previous.TokenType is TSqlTokenType.Semicolon or TSqlTokenType.Go or TSqlTokenType.Begin)
                     return true;
 
+                if (TryClipboard(sql, caret, out _, out var key))
+                {
+                    if (key == "VALCL") return previous.TokenType == TSqlTokenType.LeftParenthesis;
+                    if (key is not ("INCL" or "NINCL")) return false;
+                    return previous.TokenType is TSqlTokenType.Identifier or TSqlTokenType.QuotedIdentifier or
+                        TSqlTokenType.Variable or TSqlTokenType.RightParenthesis or TSqlTokenType.Integer or
+                        TSqlTokenType.AsciiStringLiteral or TSqlTokenType.UnicodeStringLiteral or TSqlTokenType.End;
+                }
                 // Only expressions belong immediately after SELECT. Never consume a qualified name.
                 if (!templates.TryGetValue(token.Text, out var snippet)) return false;
                 string prior = previous.Text.ToUpperInvariant();

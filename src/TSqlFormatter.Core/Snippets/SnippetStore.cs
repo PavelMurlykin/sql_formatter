@@ -28,6 +28,25 @@ public sealed class SnippetStore
 
     public static IReadOnlyList<SqlSnippet> BuiltIn { get; } = LoadLibrary();
 
+    /// <summary>Save a user template without silently replacing a shortcut, alias or file.</summary>
+    public string SaveSelection(string key, string sql)
+    {
+        if (string.IsNullOrEmpty(key) || key.Length > 64 || !char.IsLetter(key[0]) ||
+            key.Any(c => !char.IsLetterOrDigit(c) && c != '_') || string.IsNullOrWhiteSpace(sql))
+            throw new ArgumentException("Use letters, digits and underscores, starting with a letter.");
+        var catalog = new SnippetShortcuts(Load());
+        if (catalog.TryFind(key, key.Length, out _, out _) || catalog.TryClipboard(key, key.Length, out _, out _))
+            throw new ArgumentException("This shortcut is already in use.");
+        var directory = _userDirectory ?? DefaultUserDirectory;
+        string path = Path.Combine(directory, "snippet-" + key + ".json");
+        var json = Newtonsoft.Json.JsonConvert.SerializeObject(new { name = key, shortcut = key, body = sql },
+            Newtonsoft.Json.Formatting.Indented);
+        using var stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+        using var writer = new StreamWriter(stream);
+        writer.Write(json);
+        return path;
+    }
+
     public IReadOnlyList<SqlSnippet> Load()
     {
         var merged = new Dictionary<string, SqlSnippet>(StringComparer.OrdinalIgnoreCase);

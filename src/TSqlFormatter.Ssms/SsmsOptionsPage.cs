@@ -44,6 +44,11 @@ public sealed class SsmsOptionsPage : DialogPage
         }
     }
 
+    [Category("Quick SQL"), DisplayName("Surround selection when typing")]
+    [Description("With Quick SQL enabled, type (, [ or a single quote to wrap an ordinary text selection.")]
+    [DefaultValue(false)]
+    public bool SurroundSelection { get; set; }
+
     [Category("Quick SQL"), DisplayName("Generate SQL commands")]
     [Description("Expand INSERT, UPDATE, EXEC and ALTER from metadata. INSERT and UPDATE also require data modification snippets.")]
     [DefaultValue(true)]
