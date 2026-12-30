@@ -27,7 +27,7 @@ public sealed class QuickSqlKeys
         new(0x0221, "Обновить метаданные", "Refresh metadata", "Ctrl+Shift+D"),
         new(0x0222, "Выбор столбцов", "Column picker"),
         new(0x02C0, "Выделить оператор", "Select Statement", "Ctrl+Shift+Alt+S"),
-        new(0x02C1, "Предыдущий оператор", "Previous Statement", "Ctrl+Shift+Alt+P"),
+        new(0x02C1, "Предыдущий оператор", "Previous Statement", "Ctrl+Shift+Alt+B"),
         new(0x02C2, "Следующий оператор", "Next Statement", "Ctrl+Shift+Alt+N"),
         new(0x02C3, "Перейти к парной конструкции", "Go to Matching Pair", "Ctrl+Shift+Alt+M"),
         new(0x02C4, "Уточнить имена объектов и столбцов", "Qualify Object and Column Names", "Ctrl+Shift+Alt+Q"),

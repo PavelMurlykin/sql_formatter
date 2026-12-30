@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Linq;
 using Microsoft.VisualStudio.PlatformUI;
 using Microsoft.VisualStudio.Shell;
+using TSqlFormatter.Configuration;
 
 namespace TSqlFormatter.IdeShared;
 
@@ -23,7 +24,7 @@ internal static class IdeHostIntegration
         ThreadHelper.ThrowIfNotOnUIThread();
         if (dte is null) return "";
         var command = dte.Commands.Item(commandSet.ToString("B"), 0x0200);
-        return command.Bindings is object[] bindings ? string.Join("; ", bindings.Cast<string>().Select(b => b.Substring(b.IndexOf("::", StringComparison.Ordinal) + 2))) : "";
+        return command.Bindings is object[] bindings ? SettingsPresentation.DisplayShortcut(bindings.OfType<string>()) : "";
     }
     internal static void SetShortcut(EnvDTE.DTE? dte, Guid commandSet, string shortcut)
     {

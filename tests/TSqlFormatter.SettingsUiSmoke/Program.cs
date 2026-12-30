@@ -26,6 +26,11 @@ internal static class Program
         {
             if (!passed) throw new InvalidOperationException(message);
         }
+        using (var clipboard = new QueryResultsOptionsWindow(ClipboardResultKind.In, 2, 1))
+        {
+            string expected = english ? "Clipboard TSV — rows 2, columns 1." : "Буфер TSV: строк 2, столбцов 1.";
+            Check(All(clipboard).OfType<Label>().Any(label => label.Text == expected), "Single-column IN preview");
+        }
         var tabs = All(editor).OfType<SettingsTabControl>().First();
         Check(tabs.TabPages.Count == 3, "Shared page changed");
         var source = new QuickSqlSettings { JoinRules = "dbo.Orders.UserId = dbo.Users.Id" };

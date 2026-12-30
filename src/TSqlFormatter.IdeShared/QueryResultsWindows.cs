@@ -24,7 +24,7 @@ internal sealed class QueryResultsOptionsWindow : Form
         var flow = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown,
             WrapContents = false, AutoScroll = true, Padding = new Padding(12) };
         flow.Controls.Add(new Label { AutoSize = true, Text = string.Format(T("Буфер TSV: строк {0}, столбцов {1}.",
-            "Clipboard TSV: {0} rows, {1} columns."), rows, columns) });
+            "Clipboard TSV — rows {0}, columns {1}."), rows, columns) });
         headers.Text = T("Первая строка — заголовки (по умолчанию все строки — данные)", "First row contains headers (all rows are data by default)");
         flow.Controls.Add(headers);
         text.Text = T("Все значения как текст, включая NULL", "All values as text, including NULL");

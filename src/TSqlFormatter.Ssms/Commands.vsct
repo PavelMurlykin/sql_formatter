@@ -268,7 +268,7 @@
     <KeyBinding guid="guidCommandSet" id="cmdFormatDocument" editor="GUID_TextEditorFactory" key1="F" mod1="Shift Alt" />
     <KeyBinding guid="guidCommandSet" id="cmdRefreshMetadata" editor="GUID_TextEditorFactory" key1="D" mod1="Ctrl Shift" />
     <KeyBinding guid="guidCommandSet" id="cmdSelectStatement" editor="GUID_TextEditorFactory" key1="S" mod1="Ctrl Shift Alt" />
-    <KeyBinding guid="guidCommandSet" id="cmdPreviousStatement" editor="GUID_TextEditorFactory" key1="P" mod1="Ctrl Shift Alt" />
+    <KeyBinding guid="guidCommandSet" id="cmdPreviousStatement" editor="GUID_TextEditorFactory" key1="B" mod1="Ctrl Shift Alt" />
     <KeyBinding guid="guidCommandSet" id="cmdNextStatement" editor="GUID_TextEditorFactory" key1="N" mod1="Ctrl Shift Alt" />
     <KeyBinding guid="guidCommandSet" id="cmdMatchPair" editor="GUID_TextEditorFactory" key1="M" mod1="Ctrl Shift Alt" />
     <KeyBinding guid="guidCommandSet" id="cmdQualifyNames" editor="GUID_TextEditorFactory" key1="Q" mod1="Ctrl Shift Alt" />

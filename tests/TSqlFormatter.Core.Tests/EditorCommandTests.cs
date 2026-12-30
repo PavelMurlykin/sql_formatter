@@ -46,6 +46,7 @@ public sealed class EditorCommandTests
     [InlineData("SELECT 'BEGIN| END';", EditorCommand.MatchPair, null)]
     [InlineData("BEGIN SELECT 1;| SELECT 2; END;", EditorCommand.SelectStatement, "SELECT 1;")]
     [InlineData("BEGIN SELECT 1; SELECT 2;| END;", EditorCommand.PreviousStatement, "SELECT 1;")]
+    [InlineData("BEGIN\r\n    SELECT 43 AS a;\r\n    |SELECT 71 AS b;\r\nEND;\r\nGO\r\nWITH q AS (SELECT 1 AS Id, 3 AS Qty) SELECT * FROM q;", EditorCommand.PreviousStatement, "SELECT 43 AS a;")]
     [InlineData("BEGIN TRY SELECT 1; END TRY BE|GIN CATCH THROW; END CATCH", EditorCommand.MatchPair, "END")]
     [InlineData("USE testdb; SELECT |1;", EditorCommand.QualifyNames, null)]
     [InlineData("|SELECT 1;", EditorCommand.PreviousStatement, null)]

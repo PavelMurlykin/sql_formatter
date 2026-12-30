@@ -12,6 +12,17 @@ public sealed class SettingsPresentation
         .ToDictionary(parts => parts[0], parts => parts.Skip(1).ToArray(), StringComparer.Ordinal);
 
     public SettingsPresentation(bool russian = true) { this.russian = russian; }
+
+    // IDE bindings can repeat the same gesture in multiple localized editor scopes.
+    public static string DisplayShortcut(IEnumerable<string> bindings)
+    {
+        var gestures = bindings.Select(binding =>
+        {
+            int separator = binding.IndexOf("::", StringComparison.Ordinal);
+            return (separator < 0 ? binding : binding.Substring(separator + 2)).Trim();
+        });
+        return string.Join("; ", gestures.Where(key => key.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase));
+    }
     public string Text(string ru, string en) => russian ? ru : en;
     public string Word(string id) => words.TryGetValue(id, out var pair) ? pair[russian ? 0 : 1]
         : throw new ArgumentException("Missing human-facing label: " + id, nameof(id));

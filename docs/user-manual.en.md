@@ -206,9 +206,11 @@ In a query tab in SSMS 20 or 22, open **Tools → SQL Formatter → Quick SQL**.
 | Shortcut | Action |
 | --- | --- |
 | **Ctrl+Alt+Shift+S** | Select the statement at the caret. Inside a block, select the innermost statement. |
-| **Ctrl+Alt+Shift+P** / **Ctrl+Alt+Shift+N** | Move to the start of the previous or next statement, including across `GO` boundaries. |
+| **Ctrl+Alt+Shift+B** / **Ctrl+Alt+Shift+N** | Move to the start of the previous or next statement, including across `GO` boundaries. |
 | **Ctrl+Alt+Shift+M** | Jump between `BEGIN` or `CASE` and the matching `END`. In `INSERT … VALUES`, move from a column to its first-row value or from a value in any row back to its column. |
 | **Ctrl+Alt+Shift+Q** | Add schemas to table and view names. In a simple `SELECT`, prefix columns that have a unique source with the alias or table name. |
+
+In SSMS 20 and 22, the editor command `Edit.PasteParameterTip` can take **Ctrl+Alt+Shift+P**, the default in the 1.0.12 package. Choose **SQL Formatter → Quick SQL → Previous Statement** to move back. To assign **Ctrl+Alt+Shift+B** in 1.0.12 or when the binding is empty after an upgrade, open **SQL Formatter → Settings… → Quick SQL → Keyboard shortcuts**, focus **Previous Statement**, press the shortcut and save. If SSMS reports a conflict, choose a free shortcut. In 1.0.12, **Reset** restores P.
 
 Selection and navigation need a script that parses successfully. If another extension handles a shortcut, use its menu command in Quick SQL. To qualify names, connect to the target database, enable catalog reads and put the caret in the statement. For example, when `Orders` resolves to the `dbo` schema, `SELECT Amount FROM Orders AS o` becomes `SELECT o.Amount FROM dbo.Orders AS o`. Qualify ambiguous columns manually. The command skips complex scopes, temporary tables, cross-database references and statements following `USE`. Changing the tab, document, caret, selection or connection during lookup discards the result.
 

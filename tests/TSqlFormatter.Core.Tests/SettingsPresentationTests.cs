@@ -7,6 +7,17 @@ namespace TSqlFormatter.Core.Tests;
 
 public sealed class SettingsPresentationTests
 {
+    [Fact]
+    public void Formatting_shortcut_is_shown_once_across_editor_scopes()
+    {
+        Assert.Equal("Shift+Alt+F; Ctrl+K, Ctrl+F", SettingsPresentation.DisplayShortcut(new[]
+        {
+            "Text Editor::Shift+Alt+F", "Редактор SQL::Shift+Alt+F", "Global::shift+alt+f",
+            "Ctrl+K, Ctrl+F", "Text Editor::"
+        }));
+        Assert.Equal("", SettingsPresentation.DisplayShortcut(Array.Empty<string>()));
+    }
+
     [Theory]
     [InlineData("VisualStudio")]
     [InlineData("Ssms")]
@@ -28,7 +39,7 @@ public sealed class SettingsPresentationTests
         {
             var quick = new Dictionary<string, string>
             {
-                ["cmdSelectStatement"] = "S", ["cmdPreviousStatement"] = "P", ["cmdNextStatement"] = "N",
+                ["cmdSelectStatement"] = "S", ["cmdPreviousStatement"] = "B", ["cmdNextStatement"] = "N",
                 ["cmdMatchPair"] = "M", ["cmdQualifyNames"] = "Q"
             };
             foreach (var item in quick)
