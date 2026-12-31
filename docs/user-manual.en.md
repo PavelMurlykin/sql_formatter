@@ -503,7 +503,9 @@ surrounding numeric whitespace. It accepts signs, digits and a decimal point,
 without grouping separators or exponents. Nonnumeric values, NULL and empty cells
 are skipped. The sum is exact; a numeric cell or final sum that cannot fit decimal
 without rounding rejects the report. Average is rounded to decimal precision
-(28–29 significant digits). With no numbers, sum is 0 and average is undefined.
+In SSMS 20 open **SQL Formatter → Settings… → Quick SQL**. In SSMS 22 open **Tools → Options → T-SQL Formatter (SSMS) → All settings → Quick SQL**. Under **General**, check **Expand shortcuts and SQL with Tab**. Under **Metadata**, enable **Read active database metadata**. Under **SQL generation**, enable **Generate INSERT, UPDATE, EXEC and ALTER**.
+
+For `INSERT` and `UPDATE`, also select **General → Allow Data snippets, INSERT and UPDATE with Tab** and save. This option is off by default. With the option on, Tab inserts editable SQL text. Check the filter before execution. Without a primary key, `UPDATE` inserts `WHERE 1 = 0` and a reminder to add a filter.
 For `1`, `2.5`, `NULL`, `text`, the result is 2 numeric cells, sum 3.5 and average
 1.75. This command also works without an open SQL document.
 
