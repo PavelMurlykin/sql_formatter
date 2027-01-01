@@ -8,8 +8,9 @@ locally without executing SQL or requiring a database connection.
 
 The current local release is **1.0.13**. The original extension roadmap (stages 1–12) is
 complete. Quick SQL stage 11 is in progress. The previous statement shortcut
-worked automatically on upgrade in SSMS 22. In the tested SSMS 20 profile the
-binding stayed empty. [Shortcut setup](docs/user-manual.en.md#quick-sql-editor-commands) · [Installed editor results](release/VALIDATION.md#stage-11)
+worked automatically after upgrading a new SSMS 20 keyboard profile and the tested SSMS 22 profile.
+In a second SSMS 20 profile, a shortcut cleared manually in 1.0.12 stayed unassigned.
+[Shortcut setup](docs/user-manual.en.md#quick-sql-editor-commands) · [Installed editor results](release/VALIDATION.md#stage-11)
 
 [Русское руководство](docs/user-manual.ru.md) · [English manual](docs/user-manual.en.md) ·
 [Changelog](CHANGELOG.md) · [План Quick SQL для SSMS](docs/development/quick-sql-plan.ru.md)
