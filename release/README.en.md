@@ -1,29 +1,29 @@
 # Installing T-SQL Formatter
 
-Version **1.0.12** includes four separate VSIX packages. Use the table below to select the installer for your IDE. For an upgrade from SSMS Quick SQL 1.0.11, back up your shortcuts and snippets before updating. [Upgrade instructions](../docs/user-manual.en.md#upgrading-quick-sql-from-1011) · [Verification results](VALIDATION.md)
+Version **1.0.13** includes four separate VSIX packages. Use the table below to select the installer for your IDE. For an upgrade from SSMS Quick SQL 1.0.11, back up your shortcuts and snippets before updating. [Upgrade instructions](../docs/user-manual.en.md#upgrading-quick-sql-from-1011) · [Verification results](VALIDATION.md)
 
 In SSMS 20 or 22, open **SQL Formatter → Settings… → Quick SQL → Snippets**. Duplicate `ssf`, give it a unique shortcut, save and try it with **Tab** in a query. [Settings, shortcuts and JSON transfer](../docs/user-manual.en.md#quick-sql-settings).
 
-To try **1.0.12** in SSMS 20 or 22, type `SELECT 1; SELECT 2;` and place the caret in the first statement. Press **Ctrl+Alt+Shift+S** and check that `SELECT 1;` is selected. Use **SQL Formatter → Quick SQL** for other commands. [Shortcuts and examples](../docs/user-manual.en.md#quick-sql-editor-commands).
+After upgrading to **1.0.13** in SSMS 20 or 22, type `SELECT 1; SELECT 2;` and place the caret at the start of the line. Press **Ctrl+Alt+Shift+N**, then **Ctrl+Alt+Shift+B**. The caret should move to the second `SELECT` and back to the first. If **Previous Statement** stays unassigned in SSMS 20, restore the shortcut in Quick SQL settings. [SSMS instructions](../docs/user-manual.en.md#quick-sql-editor-commands).
 
-After installing **1.0.12** in SSMS 20 or 22, connect to a database and type `EXEC dbo.GetClient` using an existing procedure name. Press **Tab** after the name and review the arguments. For `INSERT` and `UPDATE`, enable **Quick SQL → Enable data modification snippets**. See [SQL command generation and GROUP BY](../docs/user-manual.en.md#sql-command-generation-with-tab).
+After installing **1.0.13** in SSMS 20 or 22, connect to a database and type `EXEC dbo.GetClient` using an existing procedure name. Press **Tab** after the name and review the arguments. For `INSERT` and `UPDATE`, enable **Quick SQL → Enable data modification snippets**. See [SQL command generation and GROUP BY](../docs/user-manual.en.md#sql-command-generation-with-tab).
 
-In **1.0.12**, type `SELECT * FROM dbo.Clients p JOIN dbo.Contracts c` in a connected SSMS 20 or 22 query tab and press **Tab** immediately after `c`. A sole trusted foreign key expands automatically. In the picker, choose a row and press Enter. Esc dismisses the window. See [JOIN settings and mapping examples](../docs/user-manual.en.md#join-conditions-with-tab).
+In **1.0.13**, type `SELECT * FROM dbo.Clients p JOIN dbo.Contracts c` in a connected SSMS 20 or 22 query tab and press **Tab** immediately after `c`. A sole trusted foreign key expands automatically. In the picker, choose a row and press Enter. Esc dismisses the window. See [JOIN settings and mapping examples](../docs/user-manual.en.md#join-conditions-with-tab).
 
-In version 1.0.12 put the caret next to a SELECT star and press **Tab** to expand columns or **Shift+Tab** for [Column Picker](../docs/user-manual.en.md#star-expansion-and-column-picker). Supports CTEs, derived tables and table declarations in the same batch.
+In version 1.0.13 put the caret next to a SELECT star and press **Tab** to expand columns or **Shift+Tab** for [Column Picker](../docs/user-manual.en.md#star-expansion-and-column-picker). Supports CTEs, derived tables and table declarations in the same batch.
 
 Expansion of physical table columns uses the shared SQL Server catalog. Press **Ctrl+Shift+D** in a connected query tab to force a refresh. Clear **Quick SQL → Read catalog for * and JOIN** to turn off catalog reads.
 
-Version 1.0.12 includes 100 snippets, 8 categories and 45 aliases. Open SQL Formatter → Insert Snippet and search for `wrap`. The Data category in SSMS is disabled by default.
+Version 1.0.13 includes 100 snippets, 8 categories and 45 aliases. Open SQL Formatter → Insert Snippet and search for `wrap`. The Data category in SSMS is disabled by default.
 
-Version 1.0.12 for SSMS 20 and 22 expands built-in and custom shortcuts with Tab while offline. Try `ST250` for `SELECT TOP (250) * FROM ` or `SF` for a query with two fields. Tab and Shift+Tab switch fields and Esc ends editing. Expanding `*` or generating ON uses a separate connection to the current database catalog. See the [manual](../docs/user-manual.en.md#quick-sql-with-tab-in-ssms-20-and-22) for details and settings.
+Version 1.0.13 for SSMS 20 and 22 expands built-in and custom shortcuts with Tab while offline. Try `ST250` for `SELECT TOP (250) * FROM ` or `SF` for a query with two fields. Tab and Shift+Tab switch fields and Esc ends editing. Expanding `*` or generating ON uses a separate connection to the current database catalog. See the [manual](../docs/user-manual.en.md#quick-sql-with-tab-in-ssms-20-and-22) for details and settings.
 
 | IDE | File | Extension version |
 | --- | --- | --- |
-| Visual Studio 2022 17.14.x, x64 | `TSqlFormatter.VS2022.vsix` | 1.0.12 |
-| Visual Studio 2026 18.x, x64 | `TSqlFormatter.VS2026.vsix` | 1.0.12 |
-| SSMS 20.x, x86 | `TSqlFormatter.SSMS20.vsix` + `Install-SSMS20.ps1` | 1.0.12 |
-| SSMS 22.x, x64 | `TSqlFormatter.SSMS22.vsix` | 1.0.12 |
+| Visual Studio 2022 17.14.x, x64 | `TSqlFormatter.VS2022.vsix` | 1.0.13 |
+| Visual Studio 2026 18.x, x64 | `TSqlFormatter.VS2026.vsix` | 1.0.13 |
+| SSMS 20.x, x86 | `TSqlFormatter.SSMS20.vsix` + `Install-SSMS20.ps1` | 1.0.13 |
+| SSMS 22.x, x64 | `TSqlFormatter.SSMS22.vsix` | 1.0.13 |
 
 The ready-made extensions do not require the .NET 10 SDK. They target .NET Framework 4.7.2 and bundle the formatting dependencies. Update a VS 2022 version earlier than 17.14 to the 17.14 branch.
 
@@ -32,8 +32,8 @@ The ready-made extensions do not require the .NET 10 SDK. They target .NET Frame
 From the repository root, install the local build and check a file without writing it.
 
 ```powershell
-dotnet tool install TSqlFormatter.Tool --tool-path artifacts/tool-1.0.12 --source release --version 1.0.12
-.\artifacts\tool-1.0.12\tsqlformat.exe .\query.sql --check
+dotnet tool install TSqlFormatter.Tool --tool-path artifacts/tool-1.0.13 --source release --version 1.0.13
+.\artifacts\tool-1.0.13\tsqlformat.exe .\query.sql --check
 ```
 
 ## Visual Studio 2022 and 2026
@@ -211,4 +211,4 @@ with a BOM, check for `charset = utf-8-bom` and `end_of_line = crlf` in the
 
 The nearest `.tsqlformatter.json` overrides the selected IDE profile. For project settings, export your settings as native JSON under that name beside your SQL files, backing up existing configuration first.
 
-[Validation results](VALIDATION.md), [English manual](../docs/user-manual.en.md), [русская инструкция установки](README.ru.md). `release-manifest.json` records package and configuration SHA-256 values. The CLI package `TSqlFormatter.Tool.1.0.12.nupkg` requires the .NET 10 Runtime.
+[Validation results](VALIDATION.md), [English manual](../docs/user-manual.en.md), [русская инструкция установки](README.ru.md). `release-manifest.json` records package and configuration SHA-256 values. The CLI package `TSqlFormatter.Tool.1.0.13.nupkg` requires the .NET 10 Runtime.

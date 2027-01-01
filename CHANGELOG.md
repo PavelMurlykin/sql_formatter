@@ -1,11 +1,12 @@
 # Changelog
 
-The current local release is 1.0.12. The entries below describe locally built
+The current local release is 1.0.13. The entries below describe locally built
 packages and earlier previews.
 
-## Unreleased
+## Previous Statement shortcut in SSMS — 1.0.13
 
-- Use **Ctrl+Alt+Shift+B** for Previous Statement in SSMS. The default Text Editor profile reserves **Ctrl+Alt+Shift+P** for `Edit.PasteParameterTip`. [Instructions for 1.0.12](docs/user-manual.en.md#quick-sql-editor-commands)
+- Change the Text Editor default for Previous Statement to **Ctrl+Alt+Shift+B**. SSMS can reserve the old **Ctrl+Alt+Shift+P** for `Edit.PasteParameterTip`.
+- The shortcut worked automatically after upgrading the tested SSMS 22 profile. SSMS 20 kept the command unassigned after a temporary binding had been removed. [Restore the shortcut](docs/user-manual.en.md#quick-sql-editor-commands)
 - Show each distinct formatting shortcut once across editor scopes and label TSV row and column counts in English.
 - [Installed editor checks](release/VALIDATION.md#stage-11)
 
